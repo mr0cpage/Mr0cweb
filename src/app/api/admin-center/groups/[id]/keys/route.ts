@@ -23,11 +23,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const ids = Array.isArray(body.license_ids)
     ? [...new Set(body.license_ids.filter((x: unknown): x is string => typeof x === "string" && x.length <= 64))].slice(0, 500)
     : [];
-  if (!ids.length) return NextResponse.json({ error: "Chọn ít nhất một License Key." }, { status: 400 });
+  const keyValues = Array.isArray(body.license_keys)
+    ? [...new Set(body.license_keys.filter((x: unknown): x is string => typeof x === "string").map((x: string) => x.trim().toUpperCase()).filter(Boolean))].slice(0, 500)
+    : [];
+  if (!ids.length && !keyValues.length) return NextResponse.json({ error: "Nhập ít nhất một License Key." }, { status: 400 });
   const db = gate.admin!.db;
   const { data: group, error: groupError } = await db.from("license_key_groups").select("id").eq("id", id).maybeSingle();
   if (groupError || !group) return NextResponse.json({ error: "Không tìm thấy nhóm giấy phép." }, { status: 404 });
-  const { data: keys, error: keysError } = await db.from("license_keys").select("id").in("id", ids);
+  const { data: keys, error: keysError } = keyValues.length
+    ? await db.from("license_keys").select("id").in("key", keyValues)
+    : await db.from("license_keys").select("id").in("id", ids);
   if (keysError) return NextResponse.json({ error: keysError.message }, { status: 500 });
   const validIds = (keys || []).map((key) => key.id);
   if (!validIds.length) return NextResponse.json({ error: "Không tìm thấy License Key hợp lệ." }, { status: 404 });
