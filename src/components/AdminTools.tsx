@@ -157,7 +157,7 @@ export default function AdminTools({ products }: Props) {
     catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
   }
 
-  const tabs = [["dashboard","Bảng điều khiển của tôi"],["maintenance","Bảo trì"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
+  const tabs = [["dashboard","Bảng điều khiển"],["maintenance","Bảo trì"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Thống kê"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
   return <section style={{ display: "grid", gap: 16 }}>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
