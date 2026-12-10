@@ -5,7 +5,7 @@ type Notice={id:string;sender_user_id:string;sender_name:string;content:string};
 export default function InternalMessageToast({onOpen}:{onOpen:()=>void}){
  const [notice,setNotice]=useState<Notice|null>(null);
  useEffect(()=>{
-  let cursor:string|null=null,active=true;
+  let cursor:string|null=new Date().toISOString(),active=true;
   const poll=async()=>{
    try{
     const url="/api/internal/notifications"+(cursor?"?after="+encodeURIComponent(cursor):"");
@@ -14,7 +14,7 @@ export default function InternalMessageToast({onOpen}:{onOpen:()=>void}){
     const data=await res.json();
     if(!active)return;
     if(data.cursor)cursor=data.cursor;
-    const incoming=(data.messages||[]).filter((m:Notice)=>m.sender_user_id!==window.__mrocCurrentUserId);
+    const incoming=(data.messages||[]) as Notice[];
     if(incoming.length)setNotice(incoming[incoming.length-1]);
    }catch{}
   };
