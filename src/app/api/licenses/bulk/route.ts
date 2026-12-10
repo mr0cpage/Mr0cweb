@@ -83,7 +83,7 @@ function parseDuration(body: Record<string, unknown>): {
 // keys so the admin UI can export them as CSV; keys are never written to the
 // server log, only counts are.
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
