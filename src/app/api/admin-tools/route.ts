@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
-const TABLES = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries", "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_categories", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences", "api_access_key_usage"] as const;
+const TABLES = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries", "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_categories", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "global_device_bans", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences", "api_access_key_usage"] as const;
 
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin();
