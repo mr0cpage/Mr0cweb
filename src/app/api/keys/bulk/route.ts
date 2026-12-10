@@ -42,10 +42,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const { data: deleted, error } = await gate.admin!.db
-    .from("license_keys")
-    .delete()
-    .in("id", ids)
-    .select("id");
+    .rpc("delete_license_keys_with_getkey_links", { p_license_ids: ids });
 
   if (error) {
     return NextResponse.json(
@@ -54,7 +51,7 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  const deletedIds = (deleted ?? []).map((row) => row.id as string);
+  const deletedIds = (deleted ?? []).map((row: { deleted_id: string }) => row.deleted_id);
 
   return NextResponse.json({
     success_count: deletedIds.length,
