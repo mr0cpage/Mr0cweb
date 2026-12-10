@@ -108,7 +108,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("keys");
   const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
-  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission);
+  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || !!({ "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" } as Record<string,string>)[permission] && !!access?.permissions.includes(({ "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" } as Record<string,string>)[permission]);
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1227,13 +1227,13 @@ export default function Dashboard() {
                     Tạo và kiểm soát quyền sử dụng theo từng sản phẩm.
                   </p>
                 </div>
-                <button
+                {hasPermission("keys.manage") && (<button
                   className="primary"
                   type="button"
                   onClick={() => setShowCreate(!showCreate)}
                 >
                   <Plus size={17} /> Tạo Key mới
-                </button>
+                </button>)}
               </div>
 
               {showCreate && (
@@ -1548,7 +1548,7 @@ export default function Dashboard() {
                               title={
                                 item.status === "active" ? "Khóa" : "Mở khóa"
                               }
-                              onClick={() => toggleKey(item)}
+                              onClick={() = disabled={!hasPermission("keys.manage")}> toggleKey(item)}
                             >
                               {item.status === "active" ? (
                                 <Ban size={14} />
@@ -1586,7 +1586,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
-                              onClick={() => removeKey(item)}
+                              onClick={() = disabled={!hasPermission("keys.manage")}> removeKey(item)}
                             >
                               <Trash2 size={14} />
                             </button>
