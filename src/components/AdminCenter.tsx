@@ -32,7 +32,6 @@ export default function AdminCenter({ products }: Props) {
    try {
      if(tab==="system"){const d=await call("GET",undefined,"overview");setCounts(d.counts||{});setRows([]);}
      else {const d=await call("GET",undefined,tab);setRows(d.rows||[]);}
-     else {const d=await call("GET",undefined,tab);setRows(d.rows||[]);}
    } catch(e){setNotice(e instanceof Error?e.message:"Không tải được dữ liệu.");}
  },[call,tab]);
  useEffect(()=>{void load();},[load]);
