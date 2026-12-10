@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ rows: data ?? [] });
   }
   if (view === "search") {
-    const q = request.nextUrl.searchParams.get("q")?.trim().slice(0, 100) || "";
+    const q = (request.nextUrl.searchParams.get("q")?.trim().slice(0, 100) || "").replace(/[^a-zA-Z0-9 _-]/g, " ");
     if (q.length < 2) return NextResponse.json({ keys: [], products: [], devices: [] });
     const [keys, products, devices] = await Promise.all([
       db.from("license_keys").select("id,key,status,created_at,expires_at").ilike("key", "%" + q + "%").limit(30),
