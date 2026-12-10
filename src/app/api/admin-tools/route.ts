@@ -131,10 +131,12 @@ export async function POST(request: NextRequest) {
     const { data: backup, error } = await db.from("admin_backup_snapshots").select("payload").eq("id", id).single();
     if (error || !backup) return NextResponse.json({ error: "Không tìm thấy bản sao lưu." }, { status: 404 });
     const payload = backup.payload as Record<string, unknown>;
-    const restoreOrder = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const;\n    for (const table of restoreOrder) {
+    const restoreOrder = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const;
+    for (const table of restoreOrder) {
       const rows = payload[table];
       if (!Array.isArray(rows) || rows.length === 0) continue;
-      const conflict = table === "license_key_products" ? "license_id,product_id" : "id";\n      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: conflict });
+      const conflict = table === "license_key_products" ? "license_id,product_id" : "id";
+      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: conflict });
       if (restoreError) return NextResponse.json({ error: "Khôi phục " + table + " thất bại: " + restoreError.message }, { status: 500 });
     }
     await db.from("admin_backup_snapshots").update({ restored_at: new Date().toISOString() }).eq("id", id);
