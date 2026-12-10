@@ -1,0 +1,127 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin";
+
+export const dynamic = "force-dynamic";
+
+const TABLES = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const;
+
+export async function GET(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const db = gate.admin!.db;
+  const view = request.nextUrl.searchParams.get("view") || "activity";
+
+  if (view === "activity") {
+    const { data, error } = await db.from("admin_activity_logs").select("id,action,entity_type,entity_id,summary,created_at").order("created_at", { ascending: false }).limit(100);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ rows: data ?? [] });
+  }
+  if (view === "notifications") {
+    const { data, error } = await db.from("admin_notifications").select("*").order("created_at", { ascending: false }).limit(100);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ rows: data ?? [] });
+  }
+  if (view === "backups") {
+    const { data, error } = await db.from("admin_backup_snapshots").select("id,label,created_at,restored_at").order("created_at", { ascending: false }).limit(50);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ rows: data ?? [] });
+  }
+  if (view === "metrics") {
+    const [keys, products, devices, pool, claimed] = await Promise.all([
+      db.from("license_keys").select("id,status,created_at", { count: "exact" }),
+      db.from("products").select("id,is_active", { count: "exact" }),
+      db.from("license_devices").select("id", { count: "exact" }).eq("revoked", false),
+      db.from("getkey_link_pool").select("id", { count: "exact" }).is("claimed_at", null),
+      db.from("getkey_link_pool").select("id", { count: "exact" }).not("claimed_at", "is", null),
+    ]);
+    const errors = [keys.error, products.error, devices.error, pool.error, claimed.error].filter(Boolean);
+    if (errors.length) return NextResponse.json({ error: errors[0]!.message }, { status: 500 });
+    return NextResponse.json({
+      keys: keys.count ?? 0, activeKeys: (keys.data ?? []).filter((x) => x.status === "active").length,
+      products: products.count ?? 0, activeProducts: (products.data ?? []).filter((x) => x.is_active).length,
+      devices: devices.count ?? 0, getkeyAvailable: pool.count ?? 0, getkeyClaimed: claimed.count ?? 0,
+    });
+  }
+  if (view === "export") {
+    const payload: Record<string, unknown> = {};
+    for (const table of TABLES) {
+      const { data, error } = await db.from(table).select("*").limit(10000);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      payload[table] = data ?? [];
+    }
+    return NextResponse.json({ exported_at: new Date().toISOString(), version: 1, payload }, {
+      headers: { "Content-Disposition": 'attachment; filename="MR0C-backup.json"', "Cache-Control": "no-store" },
+    });
+  }
+  return NextResponse.json({ error: "View không hợp lệ." }, { status: 400 });
+}
+
+export async function POST(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const db = gate.admin!.db;
+  const body = await request.json().catch(() => ({}));
+  const action = typeof body.action === "string" ? body.action : "";
+
+  if (action === "notification") {
+    const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
+    const message = typeof body.message === "string" ? body.message.trim().slice(0, 1000) : "";
+    const kind = ["info", "success", "warning", "error"].includes(body.kind) ? body.kind : "info";
+    if (!title || !message) return NextResponse.json({ error: "Nhập tiêu đề và nội dung thông báo." }, { status: 400 });
+    const { data, error } = await db.from("admin_notifications").insert({ title, message, kind, created_by: gate.admin!.user.id }).select("*").single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ notification: data }, { status: 201 });
+  }
+
+  if (action === "backup") {
+    const payload: Record<string, unknown> = {};
+    for (const table of TABLES) {
+      const { data, error } = await db.from(table).select("*").limit(10000);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      payload[table] = data ?? [];
+    }
+    const label = typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 120) : "MR0C Backup " + new Date().toLocaleString("vi-VN");
+    const { data, error } = await db.from("admin_backup_snapshots").insert({ label, payload, created_by: gate.admin!.user.id }).select("id,label,created_at").single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await db.from("admin_activity_logs").insert({ action: "backup", entity_type: "backup", entity_id: data.id, summary: "Tạo bản sao lưu", actor_id: gate.admin!.user.id });
+    return NextResponse.json({ backup: data }, { status: 201 });
+  }
+
+  if (action === "restore") {
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) return NextResponse.json({ error: "Thiếu ID bản sao lưu." }, { status: 400 });
+    const { data: backup, error } = await db.from("admin_backup_snapshots").select("payload").eq("id", id).single();
+    if (error || !backup) return NextResponse.json({ error: "Không tìm thấy bản sao lưu." }, { status: 404 });
+    const payload = backup.payload as Record<string, unknown>;
+    for (const table of ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const) {
+      const rows = payload[table];
+      if (!Array.isArray(rows) || rows.length === 0) continue;
+      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: "id" });
+      if (restoreError) return NextResponse.json({ error: "Khôi phục " + table + " thất bại: " + restoreError.message }, { status: 500 });
+    }
+    await db.from("admin_backup_snapshots").update({ restored_at: new Date().toISOString() }).eq("id", id);
+    await db.from("admin_activity_logs").insert({ action: "restore", entity_type: "backup", entity_id: id, summary: "Khôi phục bản sao lưu (gộp dữ liệu, không xóa dữ liệu hiện có)", actor_id: gate.admin!.user.id });
+    return NextResponse.json({ ok: true, message: "Đã khôi phục dữ liệu từ bản sao lưu. Dữ liệu mới hơn không bị xóa." });
+  }
+  return NextResponse.json({ error: "Action không hợp lệ." }, { status: 400 });
+}
+
+export async function PATCH(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const db = gate.admin!.db;
+  const body = await request.json().catch(() => ({}));
+  if (body.action === "read-notification" && typeof body.id === "string") {
+    const { error } = await db.from("admin_notifications").update({ read_at: new Date().toISOString() }).eq("id", body.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "preferences") {
+    const theme = ["dark", "light", "system"].includes(body.theme) ? body.theme : "dark";
+    const widgets = Array.isArray(body.widgets) ? body.widgets.filter((x: unknown) => ["stats", "recent_activity", "notifications", "analytics"].includes(String(x))) : ["stats", "recent_activity", "notifications"];
+    const { error } = await db.from("admin_dashboard_preferences").upsert({ user_id: gate.admin!.user.id, theme, layout: { widgets }, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, theme, widgets });
+  }
+  return NextResponse.json({ error: "Action không hợp lệ." }, { status: 400 });
+}
