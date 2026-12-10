@@ -79,6 +79,14 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    const { getMaintenanceStatus } = await import("@/lib/maintenance");
+    const maintenance = await getMaintenanceStatus(productId);
+    if (maintenance.active) {
+      return NextResponse.json(
+        { valid: false, message: maintenance.message, code: "maintenance" },
+        { status: 503, headers }
+      );
+    }
 
     const { data, error } = await supabase.rpc("validate_license_device", {
       p_key: key,
