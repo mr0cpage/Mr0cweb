@@ -162,8 +162,13 @@ Thêm nút "GET KEY" ngay bên dưới ô nhập License Key (không thay thế 
 Khi bấm, gọi:
 POST https://mrocmanager.vercel.app/api/getkey
 Content-Type: application/json
-Body: { "product_id": "[PRODUCT_ID]" }
+Body: { "product_id": "[PRODUCT_ID]", "device_id": "STABLE_DEVICE_ID" }
 
+Use the exact same stable device_id used by /api/license/validate. Store it persistently (UUID in localStorage for web, browser.storage.local for extensions, app data for desktop). Never generate a new ID per request. The API requires device_id so a globally banned device cannot bypass the ban by requesting a GetKey link.
+
+Nếu API trả code "device_banned", hiển thị nguyên văn:
+"Thiết bị của bạn đã bị cấm do vi phạm"
+Không được thử đổi device_id để né trạng thái cấm.
 Nếu API trả HTTP thành công và { "ok": true, "url": "https://..." }:
 - Mở URL được trả về trong tab/cửa sổ phù hợp với nền tảng (web: window.open).
 - Không tự sửa, nối thêm hoặc rút gọn URL.
