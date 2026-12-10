@@ -1,0 +1,30 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+function cors(origin: string | null) {
+  return { "Access-Control-Allow-Origin": origin || "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Cache-Control": "no-store", Vary: "Origin" };
+}
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: cors(request.headers.get("origin")) });
+}
+export async function POST(request: NextRequest) {
+  const headers = cors(request.headers.get("origin"));
+  const body = await request.json().catch(() => ({}));
+  const productId = typeof body.product_id === "string" ? body.product_id.trim().toLowerCase() : "";
+  if (!/^[a-z0-9_-]{1,64}$/.test(productId)) return NextResponse.json({ ok: false, message: "Product ID không hợp lệ." }, { status: 400, headers });
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return NextResponse.json({ ok: false, message: "Server chưa cấu hình." }, { status: 500, headers });
+  const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data, error } = await db.rpc("claim_getkey_link", { p_product_id: productId });
+  if (error) {
+    console.error("GetKey claim error:", error.message);
+    return NextResponse.json({ ok: false, message: "Không thể lấy link lúc này." }, { status: 500, headers });
+  }
+  if (!data?.ok && data?.code === "empty") {
+    return NextResponse.json({ ok: false, code: "empty", message: "Key Hiện Tại Đã Hết , Chờ Admin Cập Nhật Thêm Key" }, { status: 404, headers });
+  }
+  if (!data?.ok) return NextResponse.json({ ok: false, message: "Không thể lấy link." }, { status: 400, headers });
+  return NextResponse.json({ ok: true, url: data.url, product_id: data.product_id }, { status: 200, headers });
+}
