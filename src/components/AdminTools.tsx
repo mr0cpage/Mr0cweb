@@ -17,6 +17,9 @@ export default function AdminTools({ products }: Props) {
   const [notifications, setNotifications] = useState<Row[]>([]);
   const [backups, setBackups] = useState<Row[]>([]);
   const [metrics, setMetrics] = useState<any>(null);
+  const [history, setHistory] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<any>({ keys: [], products: [], devices: [] });
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState("info");
@@ -37,13 +40,13 @@ export default function AdminTools({ products }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [m, a, n, b, stats] = await Promise.all([
+      const [m, a, n, b, stats, h, pref] = await Promise.all([
         request("/api/maintenance"), request("/api/admin-tools?view=activity"),
         request("/api/admin-tools?view=notifications"), request("/api/admin-tools?view=backups"),
         request("/api/admin-tools?view=metrics"),
       ]);
       setMaintenance({ ...m.settings, starts_at: m.settings.starts_at ? new Date(m.settings.starts_at).toISOString().slice(0,16) : "", ends_at: m.settings.ends_at ? new Date(m.settings.ends_at).toISOString().slice(0,16) : "" });
-      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats);
+      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);\n      if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
       setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
     } catch (e) { setNotice(e instanceof Error ? e.message : "Không tải được dữ liệu."); }
   }, [request, products]);
@@ -120,12 +123,12 @@ export default function AdminTools({ products }: Props) {
     finally { setBusy(false); }
   }
 
-  async function savePreferences() {
+  async function runSearch(e: React.FormEvent) {\n    e.preventDefault();\n    try { setSearchResults(await request("/api/admin-tools?view=search&q=" + encodeURIComponent(searchQuery))); }\n    catch (e) { setNotice(e instanceof Error ? e.message : "Tìm kiếm thất bại."); }\n  }\n\n  async function savePreferences() {
     try { await request("/api/admin-tools", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preferences", theme, widgets }) }); setNotice("Đã lưu tùy chỉnh dashboard."); }
     catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
   }
 
-  const tabs = [["maintenance","Bảo trì"],["activity","Nhật ký"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["settings","Tùy chỉnh"]];
+  const tabs = [["maintenance","Bảo trì"],["activity","Nhật ký"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["settings","Tùy chỉnh"]];
   return <section style={{ display: "grid", gap: 16 }}>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
@@ -151,6 +154,8 @@ export default function AdminTools({ products }: Props) {
       <div style={panel}><h3 style={{ margin: 0 }}>Giới hạn GetKey theo sản phẩm</h3><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Để trống để không giới hạn. Giới hạn tính theo ngày UTC và được kiểm tra đồng bộ ở database.</p>{products.map(p => <div key={p.id} style={{ display: "grid", gridTemplateColumns: "1fr minmax(90px,160px) auto", gap: 8, alignItems: "center" }}><b>{p.name}</b><input style={input} type="number" min="1" max="100000" placeholder="Không giới hạn" value={limits[p.id] ?? ""} onChange={e => setLimits(v => ({ ...v, [p.id]: e.target.value }))}/><button style={button} disabled={busy} onClick={() => void saveLimit(p)}>Lưu</button></div>)}</div>
     </>}
 
+    {tab === "search" && <div style={panel}><h2 style={{ margin: 0 }}>Tìm kiếm nâng cao</h2><form onSubmit={runSearch} style={{ display: "flex", gap: 8 }}><input style={input} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Tìm License Key, sản phẩm, thiết bị..." minLength={2}/><button style={button}>Tìm</button></form><h3>License Keys ({searchResults.keys?.length || 0})</h3>{(searchResults.keys || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.key}</b> · {x.status}</div>)}<h3>Sản phẩm ({searchResults.products?.length || 0})</h3>{(searchResults.products || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.name}</b> · {x.product_id} · {x.is_active ? "Đang bật" : "Đã tắt"}</div>)}<h3>Thiết bị ({searchResults.devices?.length || 0})</h3>{(searchResults.devices || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.device_name || x.device_id}</b> · {x.revoked ? "Đã thu hồi" : "Hoạt động"}</div>)}</div>}
+    {tab === "history" && <div style={panel}><h2 style={{ margin: 0 }}>Lịch sử GetKey</h2><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Danh sách link đã được cấp và link còn trong kho.</p>{history.map(x => <div key={x.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)", display: "grid", gap: 4 }}><b>{x.product_id}</b><a href={x.short_url} target="_blank" rel="noreferrer" style={{ color: "var(--blue)" }}>{x.short_url}</a><small style={{ color: "var(--muted)" }}>{x.claimed_at ? "Đã cấp: " + new Date(x.claimed_at).toLocaleString("vi-VN") : "Chưa cấp"} · Thêm: {new Date(x.created_at).toLocaleString("vi-VN")}</small></div>)}</div>}
     {tab === "activity" && <div style={panel}><h2 style={{ margin: 0 }}>Activity Log</h2>{activity.map(x => <div key={x.id} style={{ borderTop: "1px solid var(--line)", padding: "10px 0", fontSize: 13 }}><b>{x.summary}</b><div style={{ color: "var(--muted)" }}>{x.entity_type} · {x.action} · {new Date(x.created_at).toLocaleString("vi-VN")}</div></div>)}{!activity.length && <p>Chưa có hoạt động.</p>}</div>}
 
     {tab === "analytics" && <div style={panel}><h2 style={{ margin: 0 }}>Product Analytics</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>{Object.entries({ "Tổng License": metrics?.keys, "License hoạt động": metrics?.activeKeys, "Sản phẩm": metrics?.products, "Sản phẩm bật": metrics?.activeProducts, "Thiết bị hoạt động": metrics?.devices, "GetKey còn": metrics?.getkeyAvailable, "GetKey đã lấy": metrics?.getkeyClaimed }).map(([k,v]) => <div key={k} style={{ background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 10, padding: 14 }}><small style={{ color: "var(--muted)" }}>{k}</small><div style={{ fontSize: 24, fontWeight: 800 }}>{v ?? "—"}</div></div>)}</div></div>}
