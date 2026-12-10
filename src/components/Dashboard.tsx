@@ -92,7 +92,7 @@ export default function Dashboard() {
   const [session, setSession] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
-  const [products, setSản phẩm] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
@@ -107,7 +107,7 @@ export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Create key form
-  const [selectedSản phẩm, setSelectedSản phẩm] = useState<string[]>([]);
+  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [days, setDays] = useState("30");
   const [hours, setHours] = useState("0");
   const [minutes, setMinutes] = useState("0");
@@ -153,7 +153,7 @@ export default function Dashboard() {
 
   // Tạo giấy phép hàng loạt
   const [bulkQuantity, setBulkQuantity] = useState("10");
-  const [bulkSản phẩm, setBulkSản phẩm] = useState<string[]>([]);
+  const [bulkProducts, setBulkProducts] = useState<string[]>([]);
   const [bulkDeviceLimit, setBulkDeviceLimit] = useState("1");
   const [bulkDays, setBulkDays] = useState("30");
   const [bulkHours, setBulkHours] = useState("0");
@@ -213,7 +213,7 @@ export default function Dashboard() {
     });
   }, [statusFilter, productFilter, query]);
 
-  const loadSản phẩm = useCallback(async () => {
+  const loadProducts = useCallback(async () => {
     const params = new URLSearchParams();
     if (productQuery.trim()) params.set("q", productQuery.trim());
     if (productStatusFilter !== "all") params.set("status", productStatusFilter);
@@ -223,7 +223,7 @@ export default function Dashboard() {
       setError(data.error || "Không tải được sản phẩm.");
       return;
     }
-    setSản phẩm(data.products || []);
+    setProducts(data.products || []);
   }, [productQuery, productStatusFilter]);
 
   const loadDevices = useCallback(async () => {
@@ -242,9 +242,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (session) {
       loadKeys();
-      loadSản phẩm();
+      loadProducts();
     }
-  }, [session, loadKeys, loadSản phẩm]);
+  }, [session, loadKeys, loadProducts]);
 
   const loadShortlinks = useCallback(async () => {
     const params = new URLSearchParams();
@@ -458,7 +458,7 @@ export default function Dashboard() {
     await fetch("/api/auth/signout", { method: "POST" });
     await supabase.auth.signOut();
     setKeys([]);
-    setSản phẩm([]);
+    setProducts([]);
   }
 
   async function createKey(e: React.FormEvent) {
@@ -469,7 +469,7 @@ export default function Dashboard() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        product_ids: selectedSản phẩm,
+        product_ids: selectedProducts,
         device_limit: Number(deviceLimit),
         permanent,
         days: permanent ? 0 : Number(days),
@@ -484,7 +484,7 @@ export default function Dashboard() {
     } else {
       flash("Đã tạo Key: " + data.key.key);
       setShowCreate(false);
-      setSelectedSản phẩm([]);
+      setSelectedProducts([]);
       setDays("30");
       setHours("0");
       setMinutes("0");
@@ -662,7 +662,7 @@ export default function Dashboard() {
       setProdId("");
       setProdDescription("");
       setProdVersion("");
-      await loadSản phẩm();
+      await loadProducts();
     }
     setBusy(false);
   }
@@ -708,7 +708,7 @@ export default function Dashboard() {
   }
 
   function toggleBulkProduct(pid: string) {
-    setBulkSản phẩm((prev) =>
+    setBulkProducts((prev) =>
       prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
     );
   }
@@ -722,7 +722,7 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         quantity: Number(bulkQuantity),
-        product_ids: bulkSản phẩm,
+        product_ids: bulkProducts,
         device_limit: Number(bulkDeviceLimit),
         notes: bulkNotes || undefined,
         status: bulkStatus,
@@ -785,7 +785,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash(p.is_active ? "Đã vô hiệu hóa sản phẩm." : "Đã kích hoạt sản phẩm.");
-      await loadSản phẩm();
+      await loadProducts();
     }
     setBusy(false);
   }
@@ -803,7 +803,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash("Đã đổi tên sản phẩm.");
-      await loadSản phẩm();
+      await loadProducts();
     }
     setBusy(false);
   }
@@ -816,7 +816,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash("Đã xóa sản phẩm.");
-      await loadSản phẩm();
+      await loadProducts();
     }
     setBusy(false);
   }
@@ -886,7 +886,7 @@ export default function Dashboard() {
   }
 
   function toggleSelectProduct(pid: string) {
-    setSelectedSản phẩm((prev) =>
+    setSelectedProducts((prev) =>
       prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
     );
   }
@@ -1185,14 +1185,14 @@ export default function Dashboard() {
                             key={p.product_id}
                             className={
                               "check-item" +
-                              (selectedSản phẩm.includes(p.product_id)
+                              (selectedProducts.includes(p.product_id)
                                 ? " active"
                                 : "")
                             }
                           >
                             <input
                               type="checkbox"
-                              checked={selectedSản phẩm.includes(p.product_id)}
+                              checked={selectedProducts.includes(p.product_id)}
                               onChange={() => toggleSelectProduct(p.product_id)}
                             />
                             {p.name}
@@ -1559,7 +1559,7 @@ export default function Dashboard() {
                     placeholder="Tìm theo tên hoặc product_id..."
                     value={productQuery}
                     onChange={(e) => setProductQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && loadSản phẩm()}
+                    onKeyDown={(e) => e.key === "Enter" && loadProducts()}
                   />
                 </div>
                 <select
@@ -1574,7 +1574,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => loadSản phẩm()}
+                  onClick={() => loadProducts()}
                 >
                   <RefreshCw size={15} /> Làm mới
                 </button>
@@ -1774,12 +1774,12 @@ export default function Dashboard() {
                           key={p.product_id}
                           className={
                             "check-item" +
-                            (bulkSản phẩm.includes(p.product_id) ? " active" : "")
+                            (bulkProducts.includes(p.product_id) ? " active" : "")
                           }
                         >
                           <input
                             type="checkbox"
-                            checked={bulkSản phẩm.includes(p.product_id)}
+                            checked={bulkProducts.includes(p.product_id)}
                             onChange={() => toggleBulkProduct(p.product_id)}
                           />
                           {p.name}
