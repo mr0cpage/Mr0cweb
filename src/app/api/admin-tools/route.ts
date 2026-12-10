@@ -135,8 +135,7 @@ export async function POST(request: NextRequest) {
     for (const table of restoreOrder) {
       const rows = payload[table];
       if (!Array.isArray(rows) || rows.length === 0) continue;
-      const conflict = table === "license_key_products" ? "license_id,product_id" : "id";
-      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: conflict });
+      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: "id" });
       if (restoreError) return NextResponse.json({ error: "Khôi phục " + table + " thất bại: " + restoreError.message }, { status: 500 });
     }
     await db.from("admin_backup_snapshots").update({ restored_at: new Date().toISOString() }).eq("id", id);
