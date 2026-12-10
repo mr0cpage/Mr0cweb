@@ -4,8 +4,8 @@ import { Send, ImagePlus, Pin, Pencil, Trash2, Users, Shield, Plus, Check, BarCh
 
 type Mode = "chat" | "accounts";
 type Member = {user_id:string;username:string;admin_tag:string;display_name:string;avatar_url:string|null};
-type Poll = {id:string;question:string;created_by:string;options:{id:string;label:string}[];votes:{option_id:string;user_id:string}[]};
-type Message = {id:string;sender_user_id:string;sender_name:string;sender_tag:string;content:string;attachment_url:string|null;is_pinned:boolean;edited_at:string|null;revoked_at:string|null;created_at:string;poll:Poll|null};
+type Poll = {id:string;question:string;created_by:string|null;options:{id:string;label:string}[];votes:{option_id:string;user_id:string|null}[]};
+type Message = {id:string;sender_user_id:string|null;sender_name:string;sender_tag:string;content:string;attachment_url:string|null;is_pinned:boolean;edited_at:string|null;revoked_at:string|null;created_at:string;poll:Poll|null};
 type Account = Member & {permissions:string[];active:boolean;created_at:string};
 const permissions = [
  ["keys.view","Xem License"],["keys.manage","Tạo / sửa / xóa License"],
@@ -105,7 +105,7 @@ export default function InternalHub({mode}:{mode:Mode}){
   catch(e){setNotice(e instanceof Error?e.message:"Lưu tài khoản thất bại.");}
  }
  async function removeAccount(a:Account){
-  if(!window.confirm("Thu hồi tài khoản "+a.display_name+"? Tài khoản sẽ bị khóa khỏi Manager; có thể mở lại sau. Lịch sử chat được giữ lại."))return;
+  if(!window.confirm("Xóa vĩnh viễn tài khoản "+a.display_name+"? Không thể khôi phục tài khoản. Tin nhắn và bình chọn cũ vẫn được giữ lại."))return;
   try{await request("/api/subadmins?user_id="+encodeURIComponent(a.user_id),{method:"DELETE"});setNotice("Đã thu hồi tài khoản.");await loadAccounts();}
   catch(e){setNotice(e instanceof Error?e.message:"Thu hồi thất bại.");}
  }
