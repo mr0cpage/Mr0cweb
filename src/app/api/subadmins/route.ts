@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
     const permissions = Array.from(new Set(["chat.use", ...(Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p)) : ["keys.view","devices.view","products.view"])]));
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập phải có 3–32 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."},{status:400});
     if (!display_name) return NextResponse.json({error:"Nhập tên hiển thị."},{status:400});
+    if (avatar_url && !/^https:\/\//i.test(avatar_url)) return NextResponse.json({error:"Avatar phải là URL HTTPS."},{status:400});
     if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag) || ["OWNER","EVERYONE"].includes(admin_tag.toUpperCase())) return NextResponse.json({error:"ID quản trị không hợp lệ hoặc đã được dành riêng."},{status:400});
     if (password.length < 10) return NextResponse.json({error:"Mật khẩu phải có ít nhất 10 ký tự."},{status:400});
     const email = loginEmail(username);
