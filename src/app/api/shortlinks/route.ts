@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const records = Array.isArray(body.records) ? body.records : [];
   if (!records.length || records.length > 500) return NextResponse.json({ error: "Hãy gửi từ 1 đến 500 bản ghi." }, { status: 400 });
-  const normalized = records.map((item: unknown) => {
+  const normalized: { license_key: string; short_url: string }[] = records.map((item: unknown) => {
     const row = item as Record<string, unknown>;
     return { license_key: typeof row.license_key === "string" ? row.license_key.trim() : "", short_url: typeof row.short_url === "string" ? row.short_url.trim() : "" };
   });
