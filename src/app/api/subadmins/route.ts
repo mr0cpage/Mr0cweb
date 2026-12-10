@@ -69,8 +69,6 @@ export async function PATCH(request: NextRequest) {
     const username = safeText(body.username,32).toLowerCase();
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập không hợp lệ."},{status:400});
     updates.username = username;
-    const authUpdate = await db.auth.admin.updateUserById(user_id,{email:loginEmail(username)});
-    if (authUpdate.error) return NextResponse.json({error:authUpdate.error.message},{status:400});
   }
   if (body.admin_tag !== undefined) {
     const tag = safeText(body.admin_tag,24);
@@ -100,6 +98,13 @@ export async function PATCH(request: NextRequest) {
   const {data,error} = await db.from("manager_subaccounts").update(updates).eq("user_id",user_id)
     .select("user_id,username,admin_tag,display_name,avatar_url,permissions,active,created_at,updated_at").single();
   if (error) return NextResponse.json({error:error.message},{status:400});
+  if (typeof body.username === "string" && data.username !== current.username) {
+    const authUpdate = await db.auth.admin.updateUserById(user_id,{email:loginEmail(data.username)});
+    if (authUpdate.error) {
+      await db.from("manager_subaccounts").update({username:current.username}).eq("user_id",user_id);
+      return NextResponse.json({error:authUpdate.error.message},{status:400});
+    }
+  }
   await db.auth.admin.updateUserById(user_id,{user_metadata:{display_name:data.display_name}});
   await db.from("admin_activity_logs").insert({action:"update",entity_type:"subadmin",entity_id:user_id,summary:"Cập nhật quản trị phụ: "+data.display_name,actor_id:gate.admin!.user.id});
   return NextResponse.json({ok:true,account:data});
