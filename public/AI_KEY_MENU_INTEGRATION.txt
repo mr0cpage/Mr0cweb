@@ -156,6 +156,33 @@ Hãy tự kiểm tra các tình huống sau:
 [ ] Các chức năng cũ vẫn hoạt động sau khi xác thực thành công.
 
 --------------------------------------------------------------------------------
+H. NÚT GET KEY — LINK4M THEO SẢN PHẨM
+
+Thêm nút "GET KEY" ngay bên dưới ô nhập License Key (không thay thế nút xác nhận).
+Khi bấm, gọi:
+POST https://mrocmanager.vercel.app/api/getkey
+Content-Type: application/json
+Body: { "product_id": "[PRODUCT_ID]" }
+
+Nếu API trả HTTP thành công và { "ok": true, "url": "https://..." }:
+- Mở URL được trả về trong tab/cửa sổ phù hợp với nền tảng (web: window.open).
+- Không tự sửa, nối thêm hoặc rút gọn URL.
+- Không tự gọi lại API nhiều lần khi người dùng bấm liên tục; khóa nút trong lúc chờ.
+Nếu API trả code "empty" hoặc message:
+"Key Hiện Tại Đã Hết , Chờ Admin Cập Nhật Thêm Key"
+thì hiển thị nguyên văn thông báo đó.
+Nếu lỗi mạng/API, hiển thị lỗi dễ hiểu và cho phép thử lại.
+Không hardcode link, không tự chọn link ngẫu nhiên ở client. Máy chủ tự cấp đúng một link chưa dùng thuộc chính xác PRODUCT_ID.
+Không được lưu hoặc tái sử dụng link đã cấp. Mỗi link chỉ cấp một lần; backend quản lý việc đánh dấu đã dùng.
+Nếu người dùng nhập Key thủ công thì luồng xác thực License hiện có vẫn hoạt động độc lập.
+
+YÊU CẦU UI:
+- Nút GET KEY nằm ngay dưới ô nhập Key, dễ nhìn, đồng bộ giao diện.
+- Hiển thị trạng thái "Đang lấy link..." trong khi gọi API.
+- Nếu không còn link, hiển thị đúng thông báo tiếng Việt nêu trên.
+- Không để GET KEY tự động kích hoạt License; nó chỉ mở trang Link4m.
+
+--------------------------------------------------------------------------------
 G. KẾT QUẢ PHẢI TRẢ VỀ
 --------------------------------------------------------------------------------
 
