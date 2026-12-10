@@ -43,10 +43,11 @@ export default function AdminTools({ products }: Props) {
       const [m, a, n, b, stats, h, pref] = await Promise.all([
         request("/api/maintenance"), request("/api/admin-tools?view=activity"),
         request("/api/admin-tools?view=notifications"), request("/api/admin-tools?view=backups"),
-        request("/api/admin-tools?view=metrics"),
+        request("/api/admin-tools?view=metrics"), request("/api/admin-tools?view=getkey-history"), request("/api/admin-tools?view=preferences"),
       ]);
       setMaintenance({ ...m.settings, starts_at: m.settings.starts_at ? new Date(m.settings.starts_at).toISOString().slice(0,16) : "", ends_at: m.settings.ends_at ? new Date(m.settings.ends_at).toISOString().slice(0,16) : "" });
-      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);\n      if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
+      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);
+      if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
       setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
     } catch (e) { setNotice(e instanceof Error ? e.message : "Không tải được dữ liệu."); }
   }, [request, products]);
@@ -123,7 +124,13 @@ export default function AdminTools({ products }: Props) {
     finally { setBusy(false); }
   }
 
-  async function runSearch(e: React.FormEvent) {\n    e.preventDefault();\n    try { setSearchResults(await request("/api/admin-tools?view=search&q=" + encodeURIComponent(searchQuery))); }\n    catch (e) { setNotice(e instanceof Error ? e.message : "Tìm kiếm thất bại."); }\n  }\n\n  async function savePreferences() {
+  async function runSearch(e: React.FormEvent) {
+    e.preventDefault();
+    try { setSearchResults(await request("/api/admin-tools?view=search&q=" + encodeURIComponent(searchQuery))); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Tìm kiếm thất bại."); }
+  }
+
+  async function savePreferences() {
     try { await request("/api/admin-tools", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preferences", theme, widgets }) }); setNotice("Đã lưu tùy chỉnh dashboard."); }
     catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
   }
