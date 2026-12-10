@@ -20,6 +20,7 @@ export default function AdminTools({ products }: Props) {
   const [backups, setBackups] = useState<Row[]>([]);
   const [metrics, setMetrics] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
+  const [expiring, setExpiring] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any>({ keys: [], products: [], devices: [] });
   const [title, setTitle] = useState("");
@@ -43,13 +44,13 @@ export default function AdminTools({ products }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [m, a, n, b, stats, h, pref] = await Promise.all([
+      const [m, a, n, b, stats, h, pref, exp] = await Promise.all([
         request("/api/maintenance"), request("/api/admin-tools?view=activity"),
         request("/api/admin-tools?view=notifications"), request("/api/admin-tools?view=backups"),
-        request("/api/admin-tools?view=metrics"), request("/api/admin-tools?view=getkey-history"), request("/api/admin-tools?view=preferences"),
+        request("/api/admin-tools?view=metrics"), request("/api/admin-tools?view=getkey-history"), request("/api/admin-tools?view=preferences"), request("/api/admin-tools?view=expiring"),
       ]);
       setMaintenance({ ...m.settings, starts_at: toLocalInput(m.settings.starts_at), ends_at: toLocalInput(m.settings.ends_at) });
-      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);
+      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []); setExpiring(exp.rows || []);
       if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
       setLimits((current) => Object.keys(current).length ? current : Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
       setProductFields(Object.fromEntries(products.map((p) => [p.id, { name: p.name, description: p.description || "", version: p.current_version || "" }])));
@@ -157,7 +158,7 @@ export default function AdminTools({ products }: Props) {
     catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
   }
 
-  const tabs = [["dashboard","Bảng điều khiển"],["maintenance","Bảo trì"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Thống kê"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
+  const tabs = [["dashboard","Bảng điều khiển"],["maintenance","Bảo trì"],["expiring","Cảnh báo hết hạn"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Thống kê"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
   return <section style={{ display: "grid", gap: 16 }}>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
@@ -192,6 +193,7 @@ export default function AdminTools({ products }: Props) {
     </div>}
     {tab === "search" && <div style={panel}><h2 style={{ margin: 0 }}>Tìm kiếm nâng cao</h2><form onSubmit={runSearch} style={{ display: "flex", gap: 8 }}><input style={input} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Tìm License Key, sản phẩm, thiết bị..." minLength={2}/><button style={button}>Tìm</button></form><h3>License Keys ({searchResults.keys?.length || 0})</h3>{(searchResults.keys || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.key}</b> · {x.status}</div>)}<h3>Sản phẩm ({searchResults.products?.length || 0})</h3>{(searchResults.products || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.name}</b> · {x.product_id} · {x.is_active ? "Đang bật" : "Đã tắt"}</div>)}<h3>Thiết bị ({searchResults.devices?.length || 0})</h3>{(searchResults.devices || []).map((x:any) => <div key={x.id} style={{ padding: 8, borderTop: "1px solid var(--line)" }}><b>{x.device_name || x.device_id}</b> · {x.revoked ? "Đã thu hồi" : "Hoạt động"}</div>)}</div>}
     {tab === "history" && <div style={panel}><h2 style={{ margin: 0 }}>Lịch sử GetKey</h2><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Danh sách link đã được cấp và link còn trong kho.</p>{history.map(x => <div key={x.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)", display: "grid", gap: 4 }}><b>{x.product_id}</b><a href={x.short_url} target="_blank" rel="noreferrer" style={{ color: "var(--blue)" }}>{x.short_url}</a><small style={{ color: "var(--muted)" }}>{x.claimed_at ? "Đã cấp: " + new Date(x.claimed_at).toLocaleString("vi-VN") : "Chưa cấp"} · Thêm: {new Date(x.created_at).toLocaleString("vi-VN")}</small></div>)}</div>}
+    {tab === "expiring" && <div style={panel}><h2 style={{ margin: 0 }}>License sắp hết hạn</h2><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Các License đang hoạt động sẽ hết hạn trong 7 ngày tới.</p>{expiring.map((x:any) => <div key={x.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--line)", padding: "10px 0" }}><b className="mono">{x.key}</b><span>{new Date(x.expires_at).toLocaleString("vi-VN")}</span></div>)}{!expiring.length && <p>Không có License sắp hết hạn trong 7 ngày tới.</p>}</div>}
     {tab === "activity" && <div style={panel}><h2 style={{ margin: 0 }}>Nhật ký hoạt động</h2>{activity.map(x => <div key={x.id} style={{ borderTop: "1px solid var(--line)", padding: "10px 0", fontSize: 13 }}><b>{x.summary}</b><div style={{ color: "var(--muted)" }}>{x.entity_type} · {x.action} · {new Date(x.created_at).toLocaleString("vi-VN")}</div></div>)}{!activity.length && <p>Chưa có hoạt động.</p>}</div>}
 
     {tab === "analytics" && <div style={panel}><h2 style={{ margin: 0 }}>Thống kê sản phẩm</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>{Object.entries({ "Tổng License": metrics?.keys, "License hoạt động": metrics?.activeKeys, "Sản phẩm": metrics?.products, "Sản phẩm bật": metrics?.activeProducts, "Thiết bị hoạt động": metrics?.devices, "GetKey còn": metrics?.getkeyAvailable, "GetKey đã lấy": metrics?.getkeyClaimed }).map(([k,v]) => <div key={k} style={{ background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 10, padding: 14 }}><small style={{ color: "var(--muted)" }}>{k}</small><div style={{ fontSize: 24, fontWeight: 800 }}>{v ?? "—"}</div></div>)}</div></div>}
