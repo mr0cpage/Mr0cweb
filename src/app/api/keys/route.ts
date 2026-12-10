@@ -127,7 +127,7 @@ async function enrichKeys(
 }
 
 export async function GET(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.view");
 
   if (gate.response) return gate.response;
 
@@ -168,7 +168,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
 
   if (gate.response) return gate.response;
 
@@ -278,7 +278,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
 
   if (gate.response) return gate.response;
 
@@ -309,7 +309,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
 
   if (gate.response) return gate.response;
 
