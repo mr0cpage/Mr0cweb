@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Send, ImagePlus, Pin, Pencil, Trash2, Users, Shield, Plus, Check, BarChart3, X, Save, RefreshCw } from "lucide-react";
 
 type Mode = "chat" | "accounts";
@@ -30,7 +30,6 @@ export default function InternalHub({mode}:{mode:Mode}){
  const [file,setFile]=useState<File|null>(null);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
- const [toast,setToast]=useState<Message|null>(null);
  const [pollQuestion,setPollQuestion]=useState("");
  const [pollOptions,setPollOptions]=useState("Có\nKhông");
  const [showPoll,setShowPoll]=useState(false);
@@ -50,7 +49,6 @@ export default function InternalHub({mode}:{mode:Mode}){
     if(!initial&&previous.length&&next.length){
      const oldLast=previous[previous.length-1];
      const newLast=next[next.length-1];
-     if(oldLast.id!==newLast.id&&newLast.sender_user_id!==data.self?.user_id)setToast(newLast);
     }
     return next;
    });
@@ -59,7 +57,6 @@ export default function InternalHub({mode}:{mode:Mode}){
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
  useEffect(()=>{if(mode!=="chat")return;void refresh(true);const timer=setInterval(()=>void refresh(false),3500);return()=>clearInterval(timer);},[mode,refresh]);
- useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
  const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts")void loadAccounts();},[mode,loadAccounts]);
 
@@ -155,7 +152,6 @@ export default function InternalHub({mode}:{mode:Mode}){
  </section>;
 
  return <section style={{display:"grid",gap:12}}>
-  {toast&&<div role="status" style={{position:"sticky",top:8,zIndex:5,...panel,background:"var(--blue2)",color:"#fff",animation:"mrocSlideDown .35s ease-out",boxShadow:"0 12px 35px #0003"}}><b>Tin nhắn từ {toast.sender_name}</b><div style={{fontSize:13,marginTop:4}}>{toast.content||"Đã gửi một hình ảnh"}</div></div>}
   <div style={{...panel,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
    <div><b>Nhóm nội bộ MR0C</b><div style={{fontSize:12,color:"var(--muted)"}}>Phòng chat riêng của Chủ server và quản trị phụ.</div></div>
    <div style={{display:"flex",gap:7}}><button style={secondary} onClick={()=>setShowProfile(v=>!v)}>Hồ sơ của tôi</button><button style={secondary} onClick={()=>void refresh(true)}><RefreshCw size={15}/> Làm mới</button></div>
@@ -191,6 +187,5 @@ export default function InternalHub({mode}:{mode:Mode}){
     <small style={{color:"var(--muted)"}}>Enter để gửi · Shift+Enter xuống dòng · Ảnh tối đa 5 MB.</small>
    </div>
   </div>
-  <style>{`@keyframes mrocSlideDown{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}`}</style>
  </section>;
 }
