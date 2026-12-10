@@ -6,6 +6,7 @@ import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
+import WorkspaceHub from "@/components/WorkspaceHub";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -36,7 +37,7 @@ import {
   Link2,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace";
 
 type DeviceRow = {
   id: string;
@@ -1025,6 +1026,13 @@ export default function Dashboard() {
         </button>
         <button
           type="button"
+          className={"nav" + (tab === "workspace" ? " active" : "")}
+          onClick={() => navTo("workspace")}
+        >
+          <Layers3 size={17} /> Workspace mới
+        </button>
+        <button
+          type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
@@ -1057,7 +1065,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "admin"
+              {tab === "workspace"
+                ? "WORKSPACE / CÔNG CỤ MỚI"
+                : tab === "admin"
                 ? "QUẢN TRỊ / TRUNG TÂM ĐIỀU KHIỂN"
                 : tab === "getkey"
                 ? "GETKEY / KHO LIÊN KẾT"
@@ -1074,7 +1084,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "admin"
+              {tab === "workspace"
+                ? "MR0C Workspace"
+                : tab === "admin"
                 ? "Trung tâm quản trị"
                 : tab === "getkey"
                 ? "Quản lí link getkey"
@@ -1102,6 +1114,8 @@ export default function Dashboard() {
               {error || notice}
             </div>
           )}
+
+          {tab === "workspace" && <WorkspaceHub />}
 
           {/* ---------- KEYS / OVERVIEW ---------- */}
           {(tab === "keys" || tab === "overview") && (
