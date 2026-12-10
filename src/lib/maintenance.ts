@@ -61,7 +61,7 @@ export async function getMaintenanceStatus(productId: string): Promise<Maintenan
     (Array.isArray(data.product_ids) && data.product_ids.includes(productId));
 
   return {
-    active: Boolean(inScope && (start !== null || end !== null ? scheduled : data.enabled)),
+    active: Boolean(inScope && (scheduled || (data.enabled && start === null && (end === null || now < end)))),
     message: typeof data.message === "string" && data.message.trim()
       ? data.message.trim()
       : DEFAULT_MAINTENANCE_MESSAGE,
