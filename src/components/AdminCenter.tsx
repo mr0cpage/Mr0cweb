@@ -10,7 +10,7 @@ const field: React.CSSProperties = { width: "100%", padding: "9px 11px", borderR
 const btn: React.CSSProperties = { padding: "9px 13px", border: 0, borderRadius: 8, color: "#fff", background: "var(--blue2)", fontWeight: 700 };
 const tabs = [
  ["security","Bảo mật"],["releases","Phiên bản sản phẩm"],["api","Khóa API"],["webhooks","Webhook"],["tasks","Lịch tự động"],
- ["groups","Nhóm giấy phép"],["categories","Danh mục sản phẩm"],["flags","Bật/tắt tính năng"],["changelog","Lịch sử cập nhật"],["approvals","Duyệt thao tác"],["roles","Quyền quản trị"],["system","Tình trạng hệ thống"]
+ ["groups","Nhóm giấy phép"],["categories","Danh mục sản phẩm"],["flags","Bật/tắt tính năng"],["changelog","Lịch sử cập nhật"],["approvals","Xác nhận thao tác"],["system","Tình trạng hệ thống"]
 ] as const;
 
 export default function AdminCenter({ products }: Props) {
@@ -58,7 +58,6 @@ export default function AdminCenter({ products }: Props) {
   {tab==="categories"&&<><div style={box}><h3>Tạo danh mục sản phẩm</h3>{input("name","Tên danh mục")}{input("description","Mô tả")}<button style={btn} onClick={()=>void submit("create-category")}>Tạo danh mục</button></div><div style={box}>{rows.map(r=><div key={r.id}>{r.name} · {r.description}</div>)}</div></>}
   {tab==="flags"&&<div style={box}><h3>Bật/tắt tính năng theo sản phẩm</h3>{productSelect}<p>Chức năng này lưu cấu hình cờ tính năng cho từng sản phẩm. Chỉ có hiệu lực khi ứng dụng sản phẩm có tích hợp đọc cờ này.</p>{["download","updates","custom_skin","experimental"].map(k=><label key={k} style={{display:"flex",justifyContent:"space-between"}}>{({download:"Tải xuống",updates:"Cập nhật",custom_skin:"Giao diện tùy chỉnh",experimental:"Tính năng thử nghiệm"} as Record<string,string>)[k]}<input type="checkbox" onChange={e=>void patch({action:"toggle-feature",product_id:product,flag_key:k,label:k,is_enabled:e.target.checked})}/></label>)}</div>}
   {tab==="changelog"&&<><div style={box}><h3>Đăng bản cập nhật</h3>{input("version","Phiên bản")}{input("title","Tiêu đề")}{input("content","Nội dung cập nhật")}<button style={btn} onClick={()=>void submit("create-changelog")}>Đăng cập nhật</button></div><div style={box}>{rows.map(r=><div key={r.id}><b>{r.version} · {r.title}</b><p>{r.content}</p></div>)}</div></>}
-  {tab==="roles"&&<div style={box}><h3>Danh sách quyền quản trị</h3><p>Danh sách quyền phụ đang được lưu để chuẩn bị phân quyền chi tiết. Quyền đăng nhập thực tế hiện vẫn do vai trò quản trị chính trong tài khoản xác định; chưa tự động cấp quyền cho người dùng phụ.</p>{rows.map(r=><div key={r.id}>{r.role_name} · {r.user_id} · {r.is_active?"Đang bật":"Đã tắt"} · {JSON.stringify(r.permissions)}</div>)}{!rows.length&&"Chưa có cấu hình quyền phụ."}</div>}
   {tab==="approvals"&&<div style={box}><h3>Yêu cầu xác nhận thao tác</h3>{rows.map(r=><div key={r.id} style={{borderTop:"1px solid var(--line)",paddingTop:8}}><b>{r.summary}</b> · {r.status}<div>{r.status==="pending"&&<><button style={btn} onClick={()=>void patch({action:"review-approval",id:r.id,status:"approved"})}>Chấp thuận</button> <button style={btn} onClick={()=>void patch({action:"review-approval",id:r.id,status:"rejected"})}>Từ chối</button></>}</div></div>)}{!rows.length&&"Chưa có yêu cầu chờ duyệt."}</div>}
  </section>;
 }
