@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/browser";
 import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
+import AdminCenter from "@/components/AdminCenter";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -2264,7 +2265,7 @@ export default function Dashboard() {
           )}
 
           {/* ---------- ADMIN TOOLS ---------- */}
-          {tab === "admin" && <AdminTools products={products} />}
+          {tab === "admin" && <><AdminTools products={products} /><AdminCenter products={products} /></>}
 
           {/* ---------- GUIDE ---------- */}
           {tab === "guide" && (
