@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { randomBytes } from "crypto";
@@ -44,6 +45,7 @@ function parseDuration(body: Record<string, unknown>): {
   }
 
   const total = days * 86400 + hours * 3600 + minutes * 60 + seconds;
+
   if (total <= 0) {
     return {
       duration_seconds: null,
@@ -52,7 +54,6 @@ function parseDuration(body: Record<string, unknown>): {
     };
   }
 
-  // Cap at ~100 years
   if (total > 86400 * 36500) {
     return {
       duration_seconds: null,
@@ -65,7 +66,7 @@ function parseDuration(body: Record<string, unknown>): {
 }
 
 async function enrichKeys(
-  db: ReturnType<NonNullable<Awaited<ReturnType<typeof requireAdmin>>>["admin"]>["db"],
+  db: NonNullable<Awaited<ReturnType<typeof requireAdmin>>["admin"]>["db"],
   rows: Record<string, unknown>[]
 ) {
   if (!rows.length) return [];
@@ -82,17 +83,30 @@ async function enrichKeys(
     .select("license_id")
     .in("license_id", ids);
 
-  const productMap = new Map<string, { product_id: string; name: string; is_active: boolean; id: string }[]>();
+  const productMap = new Map<
+    string,
+    { product_id: string; name: string; is_active: boolean; id: string }[]
+  >();
+
   for (const link of links ?? []) {
     const lid = link.license_id as string;
     const prod = (link as { products?: unknown }).products;
+
     if (!prod || Array.isArray(prod)) continue;
-    const p = prod as { id: string; product_id: string; name: string; is_active: boolean };
+
+    const p = prod as {
+      id: string;
+      product_id: string;
+      name: string;
+      is_active: boolean;
+    };
+
     if (!productMap.has(lid)) productMap.set(lid, []);
     productMap.get(lid)!.push(p);
   }
 
   const countMap = new Map<string, number>();
+
   for (const d of deviceCounts ?? []) {
     const lid = d.license_id as string;
     countMap.set(lid, (countMap.get(lid) ?? 0) + 1);
@@ -101,6 +115,7 @@ async function enrichKeys(
   return rows.map((r) => {
     const id = r.id as string;
     const products = productMap.get(id) ?? [];
+
     return {
       ...r,
       products,
@@ -112,6 +127,7 @@ async function enrichKeys(
 
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin();
+
   if (gate.response) return gate.response;
 
   const status = request.nextUrl.searchParams.get("status");
@@ -128,6 +144,7 @@ export async function GET(request: NextRequest) {
   }
 
   const { data, error } = await query;
+
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -151,13 +168,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const gate = await requireAdmin();
+
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
   const deviceLimit = Number(body.device_limit);
+
   const productIds: string[] = Array.isArray(body.product_ids)
     ? body.product_ids
-        .map((p: unknown) => (typeof p === "string" ? p.trim().toLowerCase() : ""))
+        .map((p: unknown) =>
+          typeof p === "string" ? p.trim().toLowerCase() : ""
+        )
         .filter(Boolean)
     : [];
 
@@ -176,11 +197,11 @@ export async function POST(request: NextRequest) {
   }
 
   const duration = parseDuration(body);
+
   if (duration.error) {
     return NextResponse.json({ error: duration.error }, { status: 400 });
   }
 
-  // Verify products exist and are active
   const { data: products, error: prodErr } = await gate.admin!.db
     .from("products")
     .select("product_id, is_active")
@@ -191,6 +212,7 @@ export async function POST(request: NextRequest) {
   }
 
   const found = new Set((products ?? []).map((p) => p.product_id));
+
   for (const pid of productIds) {
     if (!found.has(pid)) {
       return NextResponse.json(
@@ -213,8 +235,12 @@ export async function POST(request: NextRequest) {
       activated_at: null,
       expires_at: null,
       created_by: gate.admin!.user.id,
-      // keep legacy column for compatibility
-      product: productIds.length > 1 ? "both" : productIds[0]?.includes("website") ? "website" : "extension",
+      product:
+        productIds.length > 1
+          ? "both"
+          : productIds[0]?.includes("website")
+            ? "website"
+            : "extension",
     })
     .select("*")
     .single();
@@ -236,22 +262,31 @@ export async function POST(request: NextRequest) {
     .insert(linkRows);
 
   if (linkErr) {
-    // rollback key
-    await gate.admin!.db.from("license_keys").delete().eq("id", inserted.id);
+    await gate.admin!.db
+      .from("license_keys")
+      .delete()
+      .eq("id", inserted.id);
+
     return NextResponse.json({ error: linkErr.message }, { status: 500 });
   }
 
   const enriched = await enrichKeys(gate.admin!.db, [inserted]);
+
   return NextResponse.json({ key: enriched[0] }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {
   const gate = await requireAdmin();
+
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
+
   if (!body.id || !["active", "revoked"].includes(body.status)) {
-    return NextResponse.json({ error: "Dữ liệu không hợp lệ." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Dữ liệu không hợp lệ." },
+      { status: 400 }
+    );
   }
 
   const { data, error } = await gate.admin!.db
@@ -266,23 +301,31 @@ export async function PATCH(request: NextRequest) {
   }
 
   const enriched = await enrichKeys(gate.admin!.db, [data]);
+
   return NextResponse.json({ key: enriched[0] });
 }
 
 export async function DELETE(request: NextRequest) {
   const gate = await requireAdmin();
+
   if (gate.response) return gate.response;
 
   const id = request.nextUrl.searchParams.get("id");
+
   if (!id) {
     return NextResponse.json({ error: "Thiếu ID." }, { status: 400 });
   }
 
-  // Cascade deletes license_key_products and license_devices via FK
-  const { error } = await gate.admin!.db.from("license_keys").delete().eq("id", id);
+  const { error } = await gate.admin!.db
+    .from("license_keys")
+    .delete()
+    .eq("id", id);
+
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });
+}
+nse.json({ ok: true });
 }
