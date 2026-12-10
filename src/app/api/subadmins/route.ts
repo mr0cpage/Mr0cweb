@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const admin_tag = safeText(body.admin_tag,24);
     const password = typeof body.password === "string" ? body.password : "";
     const avatar_url = safeText(body.avatar_url,500) || null;
-    const permissions = Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","keys.view","devices.view","products.view"];
+    const permissions = Array.from(new Set(["chat.use", ...(Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p)) : ["keys.view","devices.view","products.view"])]));
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập phải có 3–32 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."},{status:400});
     if (!display_name) return NextResponse.json({error:"Nhập tên hiển thị."},{status:400});
     if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag) || ["OWNER","EVERYONE"].includes(admin_tag.toUpperCase())) return NextResponse.json({error:"ID quản trị không hợp lệ hoặc đã được dành riêng."},{status:400});
@@ -89,7 +89,7 @@ export async function PATCH(request: NextRequest) {
   }
   if (body.permissions !== undefined) {
     if (!Array.isArray(body.permissions)) return NextResponse.json({error:"Danh sách quyền không hợp lệ."},{status:400});
-    updates.permissions = body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p));
+    updates.permissions = Array.from(new Set(["chat.use", ...body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p))]));
   }
   if (body.active !== undefined) updates.active = body.active === true;
   if (typeof body.password === "string" && body.password.length) {
