@@ -37,6 +37,7 @@ import {
   Power,
   ShieldOff,
   Link2,
+  Users,
 } from "lucide-react";
 
 type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins";
@@ -914,6 +915,10 @@ export default function Dashboard() {
   }
 
   function navTo(t: Tab) {
+    if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
+    if (t === "internal" && !hasPermission("chat.use")) return;
+    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
+    if (needed[t] && !hasPermission(needed[t]!)) return;
     setTab(t);
     setSidebarOpen(false);
   }
