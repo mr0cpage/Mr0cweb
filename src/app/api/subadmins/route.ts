@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const permissions = Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","keys.view","devices.view","products.view"];
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập phải có 3–32 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."},{status:400});
     if (!display_name) return NextResponse.json({error:"Nhập tên hiển thị."},{status:400});
-    if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag)) return NextResponse.json({error:"ID quản trị phải có 2–24 ký tự chữ, số, _ hoặc -."},{status:400});
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag) || ["OWNER","EVERYONE"].includes(admin_tag.toUpperCase())) return NextResponse.json({error:"ID quản trị không hợp lệ hoặc đã được dành riêng."},{status:400});
     if (password.length < 10) return NextResponse.json({error:"Mật khẩu phải có ít nhất 10 ký tự."},{status:400});
     const email = loginEmail(username);
     const created = await gate.admin!.db.auth.admin.createUser({
@@ -74,7 +74,7 @@ export async function PATCH(request: NextRequest) {
   }
   if (body.admin_tag !== undefined) {
     const tag = safeText(body.admin_tag,24);
-    if (!/^[A-Za-z0-9_-]{2,24}$/.test(tag)) return NextResponse.json({error:"ID quản trị không hợp lệ."},{status:400});
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(tag) || ["OWNER","EVERYONE"].includes(tag.toUpperCase())) return NextResponse.json({error:"ID quản trị không hợp lệ hoặc đã được dành riêng."},{status:400});
     updates.admin_tag = tag;
   }
   if (body.display_name !== undefined) {
@@ -119,7 +119,6 @@ export async function DELETE(request: NextRequest) {
     permissions:[], updated_at:new Date().toISOString()
   }).eq("user_id",user_id);
   if (updateError) return NextResponse.json({error:updateError.message},{status:500});
-  await db.auth.admin.updateUserById(user_id,{ban_duration:"876000h"});
   await db.from("admin_activity_logs").insert({action:"delete",entity_type:"subadmin",entity_id:user_id,summary:"Thu hồi tài khoản quản trị phụ: "+current.display_name,actor_id:gate.admin!.user.id});
   return NextResponse.json({ok:true,message:"Đã thu hồi tài khoản. Lịch sử chat được giữ lại."});
 }
