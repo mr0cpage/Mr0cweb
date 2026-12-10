@@ -11,6 +11,28 @@ export async function GET(request: NextRequest) {
   const db = gate.admin!.db;
   const view = request.nextUrl.searchParams.get("view") || "activity";
 
+  if (view === "preferences") {
+    const { data, error } = await db.from("admin_dashboard_preferences").select("*").eq("user_id", gate.admin!.user.id).maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ preferences: data });
+  }
+  if (view === "getkey-history") {
+    const { data, error } = await db.from("getkey_link_pool").select("id,product_id,short_url,created_at,claimed_at,created_by").order("claimed_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(300);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ rows: data ?? [] });
+  }
+  if (view === "search") {
+    const q = request.nextUrl.searchParams.get("q")?.trim().slice(0, 100) || "";
+    if (q.length < 2) return NextResponse.json({ keys: [], products: [], devices: [] });
+    const [keys, products, devices] = await Promise.all([
+      db.from("license_keys").select("id,key,status,created_at,expires_at").ilike("key", "%" + q + "%").limit(30),
+      db.from("products").select("id,name,product_id,is_active,current_version").or("name.ilike.%"+q+"%,product_id.ilike.%"+q+"%").limit(30),
+      db.from("license_devices").select("id,device_id,device_name,license_id,last_seen_at,revoked").or("device_id.ilike.%"+q+"%,device_name.ilike.%"+q+"%").limit(30),
+    ]);
+    const err = keys.error || products.error || devices.error;
+    if (err) return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ keys: keys.data ?? [], products: products.data ?? [], devices: devices.data ?? [] });
+  }
   if (view === "activity") {
     const { data, error } = await db.from("admin_activity_logs").select("id,action,entity_type,entity_id,summary,created_at").order("created_at", { ascending: false }).limit(100);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
