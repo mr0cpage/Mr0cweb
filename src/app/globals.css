@@ -732,6 +732,22 @@ tr:hover td {
   width: auto;
 }
 
+/* ---------- Progress bar (Link4m generation) ---------- */
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel3);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+  transition: width 0.2s ease;
+}
+
 /* ---------- Modal ---------- */
 .modal-backdrop {
   position: fixed;

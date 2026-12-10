@@ -1,5 +1,4 @@
-import { createAuthClient } from "@/lib/supabase/server";
-import { createClient } from "@supabase/supabase-js";
+import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 export async function requireAdmin() {
@@ -19,13 +18,7 @@ export async function requireAdmin() {
     };
   }
 
-  const db = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      auth: { autoRefreshToken: false, persistSession: false },
-    }
-  );
+  const db = createServiceClient();
 
   return { response: null, admin: { user, db } };
 }

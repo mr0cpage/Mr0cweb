@@ -60,6 +60,16 @@ type ShortlinkRow = {
   short_url: string | null;
   shortlink_created_at: string | null;
   shortlink_status: "linked" | "unlinked";
+  source: "manual" | "link4m" | null;
+  key_page_url: string | null;
+};
+
+type GenerateItem = { id: string; key: string };
+type GenerateResult = {
+  key: string;
+  short_url?: string;
+  key_page_url?: string;
+  error?: string;
 };
 
 type BulkResult = {
@@ -123,6 +133,16 @@ export default function Dashboard() {
   const [shortlinkImport, setShortlinkImport] = useState("");
   const [shortlinkStats, setShortlinkStats] = useState({ total: 0, linked: 0, unlinked: 0 });
 
+  // Link4m auto-generation (progress is driven client-side, one call per key)
+  const [genQuantity, setGenQuantity] = useState("10");
+  const [genRunning, setGenRunning] = useState(false);
+  const [genProgress, setGenProgress] = useState({ done: 0, total: 0, success: 0, fail: 0 });
+  const [genResults, setGenResults] = useState<GenerateResult[]>([]);
+  const [genWarning, setGenWarning] = useState("");
+
+  // Bulk delete (License Keys tab)
+  const [selectedKeyIds, setSelectedKeyIds] = useState<Set<string>>(new Set());
+
   // Bulk Generator
   const [bulkQuantity, setBulkQuantity] = useState("10");
   const [bulkProducts, setBulkProducts] = useState<string[]>([]);
@@ -171,8 +191,18 @@ export default function Dashboard() {
       setError(data.error || "Không tải được license keys.");
       return;
     }
-    setKeys(data.keys || []);
+    const nextKeys: LicenseKey[] = data.keys || [];
+    setKeys(nextKeys);
     setError("");
+    // Drop any selected id that no longer exists in the current list.
+    const validIds = new Set(nextKeys.map((k) => k.id));
+    setSelectedKeyIds((prev) => {
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next;
+    });
   }, [statusFilter, productFilter, query]);
 
   const loadProducts = useCallback(async () => {
@@ -222,6 +252,82 @@ export default function Dashboard() {
   useEffect(() => {
     if (session && tab === "shortlinks") loadShortlinks();
   }, [session, tab, loadShortlinks]);
+
+  async function generateShortlinks() {
+    const quantity = Number(genQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      flash("Số lượng phải là số nguyên dương.", true);
+      return;
+    }
+
+    setGenRunning(true);
+    setGenResults([]);
+    setGenWarning("");
+    setGenProgress({ done: 0, total: 0, success: 0, fail: 0 });
+
+    const pendingRes = await fetch(`/api/shortlinks/pending?limit=${quantity}`);
+    const pendingData = await pendingRes.json();
+    if (!pendingRes.ok) {
+      flash(pendingData.error || "Không lấy được danh sách Key.", true);
+      setGenRunning(false);
+      return;
+    }
+
+    const items: GenerateItem[] = pendingData.items || [];
+    const totalUnlinked: number = pendingData.total_unlinked ?? items.length;
+
+    if (!items.length) {
+      flash("Không còn Key nào chưa có Shortlink.", true);
+      setGenRunning(false);
+      return;
+    }
+
+    if (totalUnlinked < quantity) {
+      setGenWarning(
+        `Chỉ còn ${totalUnlinked} Key chưa có Shortlink (yêu cầu ${quantity}). Hệ thống sẽ chỉ tạo ${items.length} link.`
+      );
+    }
+
+    setGenProgress({ done: 0, total: items.length, success: 0, fail: 0 });
+
+    const results: GenerateResult[] = [];
+    let success = 0;
+    let fail = 0;
+
+    for (const item of items) {
+      try {
+        const res = await fetch("/api/shortlinks/generate-one", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ license_id: item.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          fail++;
+          results.push({ key: item.key, error: data.error || "Lỗi không xác định." });
+        } else {
+          success++;
+          results.push({
+            key: item.key,
+            short_url: data.short_url,
+            key_page_url: data.key_page_url,
+          });
+        }
+      } catch {
+        fail++;
+        results.push({ key: item.key, error: "Lỗi mạng khi gọi API." });
+      }
+      setGenProgress({ done: results.length, total: items.length, success, fail });
+      setGenResults([...results]);
+    }
+
+    setGenRunning(false);
+    flash(
+      `Hoàn tất tạo Shortlink: ${success} thành công, ${fail} thất bại.`,
+      success === 0 && fail > 0
+    );
+    loadShortlinks();
+  }
 
   useEffect(() => {
     if (session && tab === "devices") {
@@ -326,6 +432,53 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash("Đã xóa Key.");
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  function toggleSelectKey(id: string) {
+    setSelectedKeyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAllKeys() {
+    setSelectedKeyIds((prev) => {
+      if (keys.length > 0 && keys.every((k) => prev.has(k.id))) {
+        return new Set();
+      }
+      return new Set(keys.map((k) => k.id));
+    });
+  }
+
+  async function removeSelectedKeys() {
+    if (!selectedKeyIds.size) return;
+    if (
+      !confirm(
+        `Xóa vĩnh viễn ${selectedKeyIds.size} Key đã chọn? Hành động này không thể hoàn tác.`
+      )
+    )
+      return;
+    setBusy(true);
+    const ids = Array.from(selectedKeyIds);
+    const res = await fetch("/api/keys/bulk", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      flash(data.error || "Xóa hàng loạt thất bại.", true);
+    } else {
+      flash(
+        `Đã xóa ${data.success_count} Key` +
+          (data.failed_count ? `, ${data.failed_count} key không tìm thấy.` : ".")
+      );
+      setSelectedKeyIds(new Set());
       await loadKeys();
     }
     setBusy(false);
@@ -1044,10 +1197,44 @@ export default function Dashboard() {
                 </button>
               </div>
 
+              {selectedKeyIds.size > 0 && (
+                <div className="toolbar" style={{ marginBottom: 10 }}>
+                  <div>
+                    <strong>Đã chọn {selectedKeyIds.size} Key</strong>
+                  </div>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setSelectedKeyIds(new Set())}
+                      disabled={busy}
+                    >
+                      Bỏ chọn
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={removeSelectedKeys}
+                      disabled={busy}
+                    >
+                      <Trash2 size={15} /> Delete Selected
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
+                      <th style={{ width: 36 }}>
+                        <input
+                          type="checkbox"
+                          checked={keys.length > 0 && keys.every((k) => selectedKeyIds.has(k.id))}
+                          onChange={toggleSelectAllKeys}
+                          aria-label="Chọn tất cả"
+                        />
+                      </th>
                       <th>License Key</th>
                       <th>Sản phẩm</th>
                       <th>Trạng thái</th>
@@ -1062,13 +1249,21 @@ export default function Dashboard() {
                   <tbody>
                     {keys.length === 0 && (
                       <tr>
-                        <td colSpan={9}>
+                        <td colSpan={10}>
                           <div className="empty">Chưa có license key nào.</div>
                         </td>
                       </tr>
                     )}
                     {keys.map((item) => (
                       <tr key={item.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={selectedKeyIds.has(item.id)}
+                            onChange={() => toggleSelectKey(item.id)}
+                            aria-label={"Chọn " + item.key}
+                          />
+                        </td>
                         <td>
                           <span className="mono">{item.key}</span>
                         </td>
@@ -1605,6 +1800,102 @@ export default function Dashboard() {
               </div>
 
               <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
+                <h2>Tự động tạo Shortlink qua Link4m</h2>
+                <p className="muted">
+                  Lấy các License Key chưa có Shortlink, tạo trang hiển thị Key riêng
+                  (<code>/key/...</code>) rồi rút gọn qua Link4m. Cần cấu hình biến môi
+                  trường <code>LINK4M_API_TOKEN</code> trên Vercel trước khi dùng.
+                </p>
+                <div className="actions" style={{ marginTop: 10, flexWrap: "wrap" }}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={genQuantity}
+                    onChange={(e) => setGenQuantity(e.target.value)}
+                    style={{ width: 120 }}
+                    disabled={genRunning}
+                  />
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={genRunning}
+                    onClick={generateShortlinks}
+                  >
+                    {genRunning ? (
+                      "Đang tạo..."
+                    ) : (
+                      <>
+                        <Link2 size={15} /> Generate Shortlinks
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {genWarning && (
+                  <p className="muted" style={{ color: "var(--orange)", marginTop: 8 }}>
+                    {genWarning}
+                  </p>
+                )}
+
+                {genProgress.total > 0 && (
+                  <div style={{ marginTop: 12 }}>
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width:
+                            ((genProgress.done / genProgress.total) * 100).toFixed(2) + "%",
+                        }}
+                      />
+                    </div>
+                    <p className="muted" style={{ marginTop: 6, fontSize: 12.5 }}>
+                      Đã xử lý {genProgress.done}/{genProgress.total} — Thành công:{" "}
+                      {genProgress.success} — Thất bại: {genProgress.fail}
+                    </p>
+                  </div>
+                )}
+
+                {genResults.length > 0 && (
+                  <div className="table-wrap" style={{ marginTop: 12 }}>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>License Key</th>
+                          <th>Kết quả</th>
+                          <th>Short URL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {genResults.map((r, i) => (
+                          <tr key={i}>
+                            <td className="mono">{r.key}</td>
+                            <td>
+                              {r.error ? (
+                                <span className="badge revoked" title={r.error}>
+                                  Thất bại
+                                </span>
+                              ) : (
+                                <span className="badge active">Thành công</span>
+                              )}
+                              {r.error && (
+                                <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                                  {r.error}
+                                </div>
+                              )}
+                            </td>
+                            <td className="mono" style={{ maxWidth: 220, overflowWrap: "anywhere" }}>
+                              {r.short_url || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
                 <h2>Nhập các link đã được rút gọn trước đây</h2>
                 <p className="muted">Mỗi dòng theo định dạng <code>LICENSE_KEY | SHORT_URL</code>. Hệ thống chỉ ghi nhận link có sẵn, không gọi dịch vụ rút gọn. Key đã có bản ghi sẽ được bỏ qua và không bị ghi đè.</p>
                 <textarea
@@ -1645,16 +1936,30 @@ export default function Dashboard() {
                 <button type="button" className="secondary" onClick={loadShortlinks}><RefreshCw size={15} /> Làm mới</button>
               </div>
               <div className="table-wrap">
-                <table><thead><tr><th>License Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>URL đã lưu</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
+                <table><thead><tr><th>License Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
                   <tbody>
-                    {shortlinkRows.length === 0 && <tr><td colSpan={6}><div className="empty">Không có dữ liệu phù hợp.</div></td></tr>}
+                    {shortlinkRows.length === 0 && <tr><td colSpan={7}><div className="empty">Không có dữ liệu phù hợp.</div></td></tr>}
                     {shortlinkRows.map((row) => <tr key={row.id}>
                       <td className="mono">{row.key}</td>
                       <td><span className={"badge " + (row.status === "revoked" ? "revoked" : "active")}>{row.status}</span></td>
-                      <td><span className={"badge " + (row.shortlink_status === "linked" ? "active" : "pending")}>{row.shortlink_status === "linked" ? "Đã có link — bỏ qua" : "Chưa có link"}</span></td>
-                      <td className="mono" style={{ maxWidth: 260, overflowWrap: "anywhere" }}>{row.short_url || "—"}</td>
+                      <td>
+                        <span className={"badge " + (row.shortlink_status === "linked" ? "active" : "pending")}>{row.shortlink_status === "linked" ? "Đã có link" : "Chưa có link"}</span>
+                        {row.source === "link4m" && <span className="badge product" style={{ marginLeft: 6 }}>Link4m</span>}
+                      </td>
+                      <td className="mono" style={{ maxWidth: 220, overflowWrap: "anywhere" }}>{row.short_url || "—"}</td>
+                      <td className="mono" style={{ maxWidth: 220, overflowWrap: "anywhere" }}>{row.key_page_url || "—"}</td>
                       <td>{fmt(row.shortlink_created_at)}</td>
-                      <td>{row.short_url ? <button type="button" className="icon-btn" title="Sao chép URL" onClick={() => { navigator.clipboard.writeText(row.short_url!); flash("Đã sao chép URL."); }}><Copy size={14} /></button> : <span className="muted">Chưa ghi nhận</span>}</td>
+                      <td>
+                        <div className="actions">
+                          {row.short_url && (
+                            <button type="button" className="icon-btn" title="Sao chép Shortlink" onClick={() => { navigator.clipboard.writeText(row.short_url!); flash("Đã sao chép Shortlink."); }}><Copy size={14} /></button>
+                          )}
+                          {row.short_url && (
+                            <button type="button" className="icon-btn" title="Mở Shortlink" onClick={() => window.open(row.short_url!, "_blank", "noopener,noreferrer")}><Link2 size={14} /></button>
+                          )}
+                          {!row.short_url && <span className="muted">Chưa ghi nhận</span>}
+                        </div>
+                      </td>
                     </tr>)}
                   </tbody>
                 </table>
