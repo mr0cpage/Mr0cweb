@@ -95,6 +95,7 @@ Follow these rules exactly:
    product_id anywhere in the code.
 4. Implement a STABLE device_id generator appropriate for this platform:
    - Browser / web app: UUID stored in localStorage or IndexedDB.
+   - Reuse the same stable device_id across all MR0C-integrated products on the same device; do not create a new ID per product or license.
    - Browser extension: UUID stored in extension storage (not regenerated
      on every start).
    - Desktop app (Electron / Tauri / native): a machine-bound ID, or a UUID
