@@ -32,7 +32,7 @@ export async function GET(){
   }));
   const currentProfile=gate.admin!.profile;
   const self={user_id:gate.admin!.user.id,username:currentProfile?.username||"owner",admin_tag:currentProfile?.admin_tag||"OWNER",display_name:currentProfile?.display_name||(gate.admin!.user.user_metadata?.full_name as string)||"Chủ server",avatar_url:currentProfile?.avatar_url||(gate.admin!.user.user_metadata?.avatar_url as string)||null};
-  let ownerMember:Member | null = gate.admin!.role==="owner" ? self : null;
+  let ownerMember: {user_id:string;username:string;admin_tag:string;display_name:string;avatar_url:string|null} | null = gate.admin!.role==="owner" ? self : null;
   if(gate.admin!.role!=="owner"){
     const {data:authUsers}=await db.auth.admin.listUsers({page:1,perPage:1000});
     const ownerUser=authUsers?.users?.find(u=>u.app_metadata?.role==="admin");
