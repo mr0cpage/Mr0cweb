@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { Product } from "@/lib/types";
+
+type Props = { products: Product[] };
+type Row = { id: string; title?: string; message?: string; kind?: string; read_at?: string | null; created_at: string; summary?: string; action?: string; entity_type?: string; label?: string; restored_at?: string | null };
+const panel: React.CSSProperties = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 14, padding: 18, display: "grid", gap: 12 };
+const field: React.CSSProperties = { display: "grid", gap: 6, color: "var(--text2)", fontSize: 12 };
+const input: React.CSSProperties = { background: "var(--bg2)", border: "1px solid var(--line2)", borderRadius: 8, color: "var(--text)", padding: "10px 12px", width: "100%" };
+const button: React.CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px", color: "white", background: "var(--blue2)", fontWeight: 700, cursor: "pointer" };
+
+export default function AdminTools({ products }: Props) {
+  const [maintenance, setMaintenance] = useState<any>({ enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
+  const [events, setEvents] = useState<Row[]>([]);
+  const [activity, setActivity] = useState<Row[]>([]);
+  const [notifications, setNotifications] = useState<Row[]>([]);
+  const [backups, setBackups] = useState<Row[]>([]);
+  const [metrics, setMetrics] = useState<any>(null);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [kind, setKind] = useState("info");
+  const [label, setLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [theme, setTheme] = useState("dark");
+  const [widgets, setWidgets] = useState<string[]>(["stats", "recent_activity", "notifications", "analytics"]);
+  const [limits, setLimits] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState("maintenance");
+
+  const request = useCallback(async (url: string, init?: RequestInit) => {
+    const res = await fetch(url, init);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Yêu cầu thất bại.");
+    return data;
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const [m, a, n, b, stats] = await Promise.all([
+        request("/api/maintenance"), request("/api/admin-tools?view=activity"),
+        request("/api/admin-tools?view=notifications"), request("/api/admin-tools?view=backups"),
+        request("/api/admin-tools?view=metrics"),
+      ]);
+      setMaintenance({ ...m.settings, starts_at: m.settings.starts_at ? new Date(m.settings.starts_at).toISOString().slice(0,16) : "", ends_at: m.settings.ends_at ? new Date(m.settings.ends_at).toISOString().slice(0,16) : "" });
+      setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats);
+      setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không tải được dữ liệu."); }
+  }, [request, products]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+
+  async function saveMaintenance() {
+    setBusy(true); setNotice("");
+    try {
+      const data = await request("/api/maintenance", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...maintenance, starts_at: maintenance.starts_at ? new Date(maintenance.starts_at).toISOString() : null, ends_at: maintenance.ends_at ? new Date(maintenance.ends_at).toISOString() : null }) });
+      setMaintenance((v: any) => ({ ...v, ...data.settings, starts_at: data.settings.starts_at ? new Date(data.settings.starts_at).toISOString().slice(0,16) : "", ends_at: data.settings.ends_at ? new Date(data.settings.ends_at).toISOString().slice(0,16) : "" }));
+      setNotice("Đã lưu cấu hình bảo trì."); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Lưu thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function saveLimit(product: Product) {
+    setBusy(true);
+    try {
+      const raw = limits[product.id] ?? "";
+      const value = raw.trim() === "" ? null : Number(raw);
+      if (value !== null && (!Number.isInteger(value) || value < 1 || value > 100000)) throw new Error("Giới hạn phải từ 1 đến 100000 hoặc để trống.");
+      await request("/api/products/" + product.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ getkey_daily_limit: value }) });
+      setNotice("Đã cập nhật giới hạn GetKey cho " + product.name + "."); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Cập nhật thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function createNotification(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true);
+    try {
+      await request("/api/admin-tools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notification", title, message, kind }) });
+      setTitle(""); setMessage(""); setNotice("Đã tạo thông báo."); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Tạo thông báo thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function markRead(id: string) {
+    try { await request("/api/admin-tools", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "read-notification", id }) }); await load(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Cập nhật thất bại."); }
+  }
+
+  async function createBackup() {
+    setBusy(true);
+    try {
+      await request("/api/admin-tools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "backup", label }) });
+      setLabel(""); setNotice("Đã tạo bản sao lưu database."); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Sao lưu thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function restoreBackup(id: string) {
+    if (!confirm("Khôi phục sẽ gộp dữ liệu từ bản sao lưu, không xóa dữ liệu hiện tại. Tiếp tục?")) return;
+    setBusy(true);
+    try { const d = await request("/api/admin-tools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "restore", id }) }); setNotice(d.message); await load(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Khôi phục thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function exportBackup() {
+    try { const res = await fetch("/api/admin-tools?view=export"); if (!res.ok) throw new Error("Xuất dữ liệu thất bại."); const blob = await res.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "MR0C-backup.json"; a.click(); URL.revokeObjectURL(url); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Xuất dữ liệu thất bại."); }
+  }
+
+  async function importBackup(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text());
+      const data = await request("/api/admin-tools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "import-backup", payload: parsed.payload ?? parsed, label: file.name }) });
+      setNotice("Đã nhập bản sao lưu: " + data.backup.label); await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "File sao lưu không hợp lệ."); }
+    finally { setBusy(false); }
+  }
+
+  async function savePreferences() {
+    try { await request("/api/admin-tools", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preferences", theme, widgets }) }); setNotice("Đã lưu tùy chỉnh dashboard."); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
+  }
+
+  const tabs = [["maintenance","Bảo trì"],["activity","Nhật ký"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["settings","Tùy chỉnh"]];
+  return <section style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
+      <button type="button" onClick={() => void load()} style={{ ...button, marginLeft: "auto", background: "var(--panel2)", border: "1px solid var(--line2)" }}>Làm mới</button>
+    </div>
+    {notice && <div role="status" style={{ ...panel, color: "var(--text2)" }}>{notice}</div>}
+
+    {tab === "maintenance" && <>
+      <div style={panel}>
+        <h2 style={{ margin: 0 }}>Maintenance Mode</h2>
+        <p style={{ color: "var(--muted)", margin: 0, fontSize: 13 }}>Khóa License Validation và GET KEY trong phạm vi đã chọn. Dữ liệu và kho link được giữ nguyên.</p>
+        <label style={{ ...field, display: "flex", alignItems: "center", gap: 10 }}><input type="checkbox" checked={!!maintenance.enabled} onChange={e => setMaintenance((v: any) => ({ ...v, enabled: e.target.checked }))} style={{ width: 18 }} /> Bật bảo trì thủ công</label>
+        <label style={field}>Thông báo hiển thị<input style={input} maxLength={500} value={maintenance.message || ""} onChange={e => setMaintenance((v: any) => ({ ...v, message: e.target.value }))} /></label>
+        <label style={field}>Phạm vi<select style={input} value={maintenance.scope || "all"} onChange={e => setMaintenance((v: any) => ({ ...v, scope: e.target.value }))}><option value="all">Toàn bộ sản phẩm</option><option value="selected">Chỉ sản phẩm đã chọn</option></select></label>
+        {maintenance.scope === "selected" && <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>{products.map(p => <label key={p.id} style={{ ...field, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={(maintenance.product_ids || []).includes(p.product_id)} onChange={e => setMaintenance((v: any) => ({ ...v, product_ids: e.target.checked ? [...(v.product_ids || []), p.product_id] : (v.product_ids || []).filter((x: string) => x !== p.product_id) }))} />{p.name}</label>)}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+          <label style={field}>Bắt đầu (để trống = không đặt lịch)<input type="datetime-local" style={input} value={maintenance.starts_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, starts_at: e.target.value }))} /></label>
+          <label style={field}>Kết thúc<input type="datetime-local" style={input} value={maintenance.ends_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, ends_at: e.target.value }))} /></label>
+        </div>
+        <button disabled={busy} style={button} onClick={() => void saveMaintenance()}>Lưu cấu hình bảo trì</button>
+      </div>
+      <div style={panel}><h3 style={{ margin: 0 }}>Lịch sử bảo trì</h3>{events.length ? events.map((x:any) => <div key={x.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 9, fontSize: 12 }}><b>{x.action}</b> · {new Date(x.created_at).toLocaleString("vi-VN")}<div style={{ color: "var(--muted)" }}>{JSON.stringify(x.details)}</div></div>) : <p style={{ color: "var(--muted)" }}>Chưa có lịch sử.</p>}</div>
+      <div style={panel}><h3 style={{ margin: 0 }}>Giới hạn GetKey theo sản phẩm</h3><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Để trống để không giới hạn. Giới hạn tính theo ngày UTC và được kiểm tra đồng bộ ở database.</p>{products.map(p => <div key={p.id} style={{ display: "grid", gridTemplateColumns: "1fr minmax(90px,160px) auto", gap: 8, alignItems: "center" }}><b>{p.name}</b><input style={input} type="number" min="1" max="100000" placeholder="Không giới hạn" value={limits[p.id] ?? ""} onChange={e => setLimits(v => ({ ...v, [p.id]: e.target.value }))}/><button style={button} disabled={busy} onClick={() => void saveLimit(p)}>Lưu</button></div>)}</div>
+    </>}
+
+    {tab === "activity" && <div style={panel}><h2 style={{ margin: 0 }}>Activity Log</h2>{activity.map(x => <div key={x.id} style={{ borderTop: "1px solid var(--line)", padding: "10px 0", fontSize: 13 }}><b>{x.summary}</b><div style={{ color: "var(--muted)" }}>{x.entity_type} · {x.action} · {new Date(x.created_at).toLocaleString("vi-VN")}</div></div>)}{!activity.length && <p>Chưa có hoạt động.</p>}</div>}
+
+    {tab === "analytics" && <div style={panel}><h2 style={{ margin: 0 }}>Product Analytics</h2><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>{Object.entries({ "Tổng License": metrics?.keys, "License hoạt động": metrics?.activeKeys, "Sản phẩm": metrics?.products, "Sản phẩm bật": metrics?.activeProducts, "Thiết bị hoạt động": metrics?.devices, "GetKey còn": metrics?.getkeyAvailable, "GetKey đã lấy": metrics?.getkeyClaimed }).map(([k,v]) => <div key={k} style={{ background: "var(--bg2)", border: "1px solid var(--line)", borderRadius: 10, padding: 14 }}><small style={{ color: "var(--muted)" }}>{k}</small><div style={{ fontSize: 24, fontWeight: 800 }}>{v ?? "—"}</div></div>)}</div></div>}
+
+    {tab === "notifications" && <>
+      <form onSubmit={createNotification} style={panel}><h2 style={{ margin: 0 }}>Tạo thông báo Admin</h2><label style={field}>Tiêu đề<input style={input} value={title} onChange={e => setTitle(e.target.value)} maxLength={120} required /></label><label style={field}>Nội dung<textarea style={input} value={message} onChange={e => setMessage(e.target.value)} maxLength={1000} required /></label><label style={field}>Loại<select style={input} value={kind} onChange={e => setKind(e.target.value)}><option value="info">Thông tin</option><option value="success">Thành công</option><option value="warning">Cảnh báo</option><option value="error">Lỗi</option></select></label><button style={button} disabled={busy}>Tạo thông báo</button></form>
+      <div style={panel}><h3 style={{ margin: 0 }}>Thông báo</h3>{notifications.map(n => <div key={n.id} style={{ borderTop: "1px solid var(--line)", padding: 10, opacity: n.read_at ? .65 : 1 }}><b>{n.title}</b> · {n.kind}<p style={{ margin: "5px 0" }}>{n.message}</p><small style={{ color: "var(--muted)" }}>{new Date(n.created_at).toLocaleString("vi-VN")}</small>{!n.read_at && <button style={{ ...button, marginLeft: 10, padding: "5px 9px" }} onClick={() => void markRead(n.id)}>Đánh dấu đã đọc</button>}</div>)}</div>
+    </>}
+
+    {tab === "backup" && <>
+      <div style={panel}><h2 style={{ margin: 0 }}>Sao lưu và xuất dữ liệu</h2><label style={field}>Tên bản sao lưu<input style={input} value={label} onChange={e => setLabel(e.target.value)} placeholder="Ví dụ: Trước khi cập nhật"/></label><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button style={button} disabled={busy} onClick={() => void createBackup()}>Tạo bản sao lưu trong database</button><button style={button} onClick={() => void exportBackup()}>Xuất JSON về máy</button></div><label style={field}>Nhập file JSON sao lưu<input style={input} type="file" accept="application/json,.json" onChange={e => void importBackup(e.target.files?.[0])}/></label></div>
+      <div style={panel}><h3 style={{ margin: 0 }}>Bản sao lưu đã tạo</h3>{backups.map(b => <div key={b.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", borderTop: "1px solid var(--line)", padding: "10px 0" }}><div><b>{b.label}</b><div style={{ color: "var(--muted)", fontSize: 12 }}>{new Date(b.created_at).toLocaleString("vi-VN")} {b.restored_at ? "· Đã khôi phục" : ""}</div></div><button style={button} disabled={busy} onClick={() => void restoreBackup(b.id)}>Khôi phục</button></div>)}</div>
+    </>}
+
+    {tab === "settings" && <div style={panel}><h2 style={{ margin: 0 }}>Tùy chỉnh dashboard</h2><label style={field}>Giao diện<select style={input} value={theme} onChange={e => setTheme(e.target.value)}><option value="dark">Tối</option><option value="light">Sáng</option><option value="system">Theo thiết bị</option></select></label><div style={{ display: "grid", gap: 8 }}>{[["stats","Thẻ thống kê"],["recent_activity","Hoạt động gần đây"],["notifications","Thông báo"],["analytics","Phân tích"]].map(([id,name]) => <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={widgets.includes(id)} onChange={e => setWidgets(v => e.target.checked ? [...v,id] : v.filter(x => x !== id))}/>{name}</label>)}</div><button style={button} onClick={() => void savePreferences()}>Lưu tùy chỉnh</button></div>}
+  </section>;
+}
