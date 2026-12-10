@@ -8,7 +8,7 @@ export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
@@ -77,7 +77,7 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
