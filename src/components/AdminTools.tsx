@@ -51,13 +51,21 @@ export default function AdminTools({ products }: Props) {
       setMaintenance({ ...m.settings, starts_at: toLocalInput(m.settings.starts_at), ends_at: toLocalInput(m.settings.ends_at) });
       setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);
       if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
-      setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
+      setLimits((current) => Object.keys(current).length ? current : Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
       setProductFields(Object.fromEntries(products.map((p) => [p.id, { name: p.name, description: p.description || "", version: p.current_version || "" }])));
     } catch (e) { setNotice(e instanceof Error ? e.message : "Không tải được dữ liệu."); }
   }, [request, products]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme !== "system") { root.dataset.theme = theme; return; }
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => { root.dataset.theme = media.matches ? "light" : "dark"; };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme]);
 
   async function saveMaintenance() {
     setBusy(true); setNotice("");
@@ -84,7 +92,7 @@ export default function AdminTools({ products }: Props) {
   async function saveProductSettings(product: Product) {
     setBusy(true);
     try {
-      const fields = productFields[product.id];
+      const fields = productFields[product.id] || { name: product.name, description: product.description || "", version: product.current_version || "" };
       await request("/api/products/" + product.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: fields.name, description: fields.description, current_version: fields.version }) });
       setNotice("Đã lưu cài đặt sản phẩm " + product.name + ".");
     } catch (e) { setNotice(e instanceof Error ? e.message : "Lưu cài đặt thất bại."); }
