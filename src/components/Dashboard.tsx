@@ -8,6 +8,7 @@ import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
 import WorkspaceHub from "@/components/WorkspaceHub";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
+import InternalHub from "@/components/InternalHub";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -38,7 +39,7 @@ import {
   Link2,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins";
 
 type DeviceRow = {
   id: string;
@@ -103,6 +104,9 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
+  const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
+  const isOwner = access?.isOwner === true;
+  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission);
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -190,6 +194,20 @@ export default function Dashboard() {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
+  useEffect(() => {
+    if (!session) { setAccess(null); return; }
+    let active = true;
+    fetch("/api/internal/access").then(async res => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
+      if (active) {
+        setAccess({ isOwner: data.isOwner === true, permissions: data.permissions || [] });
+        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view")) setTab("internal");
+      }
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
+    return () => { active = false; };
+  }, [session]);
+
   const loadKeys = useCallback(async () => {
     const params = new URLSearchParams();
     if (statusFilter !== "all") params.set("status", statusFilter);
@@ -242,11 +260,11 @@ export default function Dashboard() {
   }, [deviceQuery, deviceProductFilter]);
 
   useEffect(() => {
-    if (session) {
-      loadKeys();
-      loadProducts();
+    if (session && access) {
+      if (hasPermission("keys.view")) loadKeys();
+      if (hasPermission("products.view")) loadProducts();
     }
-  }, [session, loadKeys, loadProducts]);
+  }, [session, access, loadKeys, loadProducts]);
 
   const loadShortlinks = useCallback(async () => {
     const params = new URLSearchParams();
@@ -448,8 +466,10 @@ export default function Dashboard() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    const loginValue = email.trim();
+    const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
     const { error: err } = await supabase.auth.signInWithPassword({
-      email,
+      email: loginEmail,
       password,
     });
     if (err) setError(err.message);
@@ -925,12 +945,12 @@ export default function Dashboard() {
           </p>
           <form onSubmit={login} className="stack">
             <label>
-              Email Admin
+              Email Chủ server / Tên đăng nhập quản trị phụ
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@example.com"
+                placeholder="Email hoặc username"
                 required
               />
             </label>
@@ -983,6 +1003,7 @@ export default function Dashboard() {
         </div>
 
         <div className="side-label">KHÔNG GIAN LÀM VIỆC</div>
+        {hasPermission("keys.view") && (
         <button
           type="button"
           className={"nav" + (tab === "overview" || tab === "keys" ? " active" : "")}
@@ -990,6 +1011,8 @@ export default function Dashboard() {
         >
           <Layers3 size={17} /> Danh sách giấy phép
         </button>
+        )}
+        {hasPermission("products.view") && (
         <button
           type="button"
           className={"nav" + (tab === "products" ? " active" : "")}
@@ -997,6 +1020,8 @@ export default function Dashboard() {
         >
           <Package size={17} /> Sản phẩm
         </button>
+        )}
+        {hasPermission("keys.manage") && (
         <button
           type="button"
           className={"nav" + (tab === "bulk" ? " active" : "")}
@@ -1004,6 +1029,8 @@ export default function Dashboard() {
         >
           <Layers3 size={17} /> Tạo giấy phép hàng loạt
         </button>
+        )}
+        {hasPermission("devices.view") && (
         <button
           type="button"
           className={"nav" + (tab === "devices" ? " active" : "")}
@@ -1011,6 +1038,8 @@ export default function Dashboard() {
         >
           <Smartphone size={17} /> Quản lý thiết bị
         </button>
+        )}
+        {hasPermission("shortlinks.view") && (
         <button
           type="button"
           className={"nav" + (tab === "shortlinks" ? " active" : "")}
@@ -1018,6 +1047,8 @@ export default function Dashboard() {
         >
           <Link2 size={17} /> Quản lý liên kết rút gọn
         </button>
+        )}
+        {hasPermission("getkey.view") && (
         <button
           type="button"
           className={"nav" + (tab === "getkey" ? " active" : "")}
@@ -1025,6 +1056,8 @@ export default function Dashboard() {
         >
           <Link2 size={17} /> Quản lí link getkey
         </button>
+        )}
+        {isOwner && (
         <button
           type="button"
           className={"nav" + (tab === "workspace" ? " active" : "")}
@@ -1032,6 +1065,8 @@ export default function Dashboard() {
         >
           <Layers3 size={17} /> Workspace mới
         </button>
+        )}
+        {isOwner && (
         <button
           type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
@@ -1039,6 +1074,8 @@ export default function Dashboard() {
         >
           <ShieldCheck size={17} /> Công cụ quản trị
         </button>
+        )}
+        {hasPermission("keys.view") && (
         <button
           type="button"
           className={"nav" + (tab === "guide" ? " active" : "")}
@@ -1046,7 +1083,18 @@ export default function Dashboard() {
         >
           <BookOpen size={17} /> Hướng dẫn tích hợp
         </button>
+        )}
 
+        {hasPermission("chat.use") && (
+          <button type="button" className={"nav" + (tab === "internal" ? " active" : "")} onClick={() => navTo("internal")}>
+            <Users size={17} /> Nhóm nội bộ
+          </button>
+        )}
+        {isOwner && (
+          <button type="button" className={"nav" + (tab === "subadmins" ? " active" : "")} onClick={() => navTo("subadmins")}>
+            <ShieldCheck size={17} /> Quản lý cấp dưới
+          </button>
+        )}
         <div className="side-bottom">
           <div className="secure">
             <ShieldCheck size={18} />
@@ -1067,7 +1115,11 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "workspace"
+              {tab === "internal"
+                ? "NHÓM NỘI BỘ / CHAT RIÊNG"
+                : tab === "subadmins"
+                ? "QUẢN TRỊ / QUẢN LÝ CẤP DƯỚI"
+                : tab === "workspace"
                 ? "WORKSPACE / CÔNG CỤ MỚI"
                 : tab === "admin"
                 ? "QUẢN TRỊ / TRUNG TÂM ĐIỀU KHIỂN"
@@ -1086,7 +1138,11 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "workspace"
+              {tab === "internal"
+                ? "Nhóm nội bộ"
+                : tab === "subadmins"
+                ? "Quản lý cấp dưới"
+                : tab === "workspace"
                 ? "MR0C Workspace"
                 : tab === "admin"
                 ? "Trung tâm quản trị"
@@ -2279,6 +2335,9 @@ export default function Dashboard() {
               </div>
             </>
           )}
+
+          {tab === "internal" && <InternalHub mode="chat" />}
+          {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
           {/* ---------- ADMIN TOOLS ---------- */}
           {tab === "admin" && <><AdminTools products={products} /><AdminCenter products={products} /></>}
