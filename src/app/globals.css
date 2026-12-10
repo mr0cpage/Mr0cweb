@@ -918,3 +918,36 @@ code {
   border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --bg2: #ffffff;
+  --panel: #ffffff;
+  --panel2: #edf2f8;
+  --panel3: #e5ebf4;
+  --line: #d8e0eb;
+  --line2: #c3cfde;
+  --muted: #66758b;
+  --text: #172235;
+  --text2: #34445b;
+  --blue: #4668dc;
+  --blue2: #4668dc;
+  --green: #16865f;
+  --green2: #16865f;
+  --red: #d94458;
+  --orange: #b76b22;
+  --purple: #7654c5;
+  --shadow: 0 18px 50px rgba(31, 48, 76, 0.12);
+}
+:root[data-theme="light"] body { background: var(--bg); color: var(--text); }
+:root[data-theme="light"] .sidebar { background: linear-gradient(180deg, #fff 0%, #f5f7fb 100%); }
+:root[data-theme="light"] input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] textarea { background: #fff; color: var(--text); border-color: var(--line2); }
+:root[data-theme="light"] .login-card { background: #fff; border-color: var(--line); }
+:root[data-theme="light"] th { background: #edf2f8; color: #66758b; }
+:root[data-theme="light"] td { border-bottom-color: #e4eaf2; }
+:root[data-theme="light"] .nav { color: #53627a; }
+:root[data-theme="light"] .nav.active { color: #3655be; background: rgba(70, 104, 220, .10); }
+:root[data-theme="light"] .modal { background: #fff; }
