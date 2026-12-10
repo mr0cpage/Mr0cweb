@@ -73,9 +73,12 @@ export async function DELETE(request: NextRequest) {
   }
 
   const rawIds: unknown[] = Array.isArray(body.ids) ? body.ids : [];
-  const ids: string[] = Array.from(
-    new Set(rawIds.filter((id): id is string => typeof id === "string" && id.length > 0))
-  );
+  const ids: string[] = [];
+  for (const value of rawIds) {
+    if (typeof value === "string" && value.length > 0 && !ids.includes(value)) {
+      ids.push(value);
+    }
+  }
   if (!ids.length) return NextResponse.json({ error: "Chưa chọn link nào để xóa." }, { status: 400 });
   if (ids.length > 1000) return NextResponse.json({ error: "Chỉ có thể xóa tối đa 1000 link mỗi lần." }, { status: 400 });
 
