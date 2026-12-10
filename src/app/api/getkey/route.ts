@@ -17,6 +17,11 @@ export async function POST(request: NextRequest) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return NextResponse.json({ ok: false, message: "Server chưa cấu hình." }, { status: 500, headers });
   const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { getMaintenanceStatus } = await import("@/lib/maintenance");
+  const maintenance = await getMaintenanceStatus(productId);
+  if (maintenance.active) {
+    return NextResponse.json({ ok: false, code: "maintenance", message: maintenance.message }, { status: 503, headers });
+  }
   const { data, error } = await db.rpc("claim_getkey_link", { p_product_id: productId });
   if (error) {
     console.error("GetKey claim error:", error.message);
