@@ -31,8 +31,12 @@ export async function GET(){
     return {...m,attachment_url,poll:pollData.find(p=>p.message_id===m.id)||null};
   }));
   const currentProfile=gate.admin!.profile;
-  const self={user_id:gate.admin!.user.id,username:currentProfile?.username||"owner",admin_tag:currentProfile?.admin_tag||"OWNER",display_name:currentProfile?.display_name||(gate.admin!.user.user_metadata?.full_name as string)||"Chủ server",avatar_url:currentProfile?.avatar_url||null};
-  const members=[self,...(accounts||[]).filter(a=>a.user_id!==self.user_id)];
+  const self={user_id:gate.admin!.user.id,username:currentProfile?.username||"owner",admin_tag:currentProfile?.admin_tag||"OWNER",display_name:currentProfile?.display_name||(gate.admin!.user.user_metadata?.full_name as string)||"Chủ server",avatar_url:currentProfile?.avatar_url||(gate.admin!.user.user_metadata?.avatar_url as string)||null};
+  const {data:authUsers}=await db.auth.admin.listUsers({page:1,perPage:1000});
+  const ownerUser=authUsers?.users?.find(u=>u.app_metadata?.role==="admin");
+  const ownerMember=ownerUser?{user_id:ownerUser.id,username:"owner",admin_tag:"OWNER",display_name:(ownerUser.user_metadata?.full_name as string)||"Chủ server",avatar_url:(ownerUser.user_metadata?.avatar_url as string)||null}:null;
+  const members=[...(ownerMember?[ownerMember]:[]),...(accounts||[]).filter(a=>a.user_id!==ownerMember?.user_id)];
+  if(!members.some(m=>m.user_id===self.user_id))members.push(self);
   return NextResponse.json({messages:enriched,members,self,role:gate.admin!.role,permissions:gate.admin!.permissions});
 }
 
@@ -123,10 +127,10 @@ export async function POST(request:NextRequest){
 
   if(action==="delete-poll"){
     const poll_id=textValue(body.poll_id,80);
-    const {data:poll,error}=await db.from("manager_chat_polls").select("id,created_by").eq("id",poll_id).single();
+    const {data:poll,error}=await db.from("manager_chat_polls").select("id,created_by,message_id").eq("id",poll_id).single();
     if(error||!poll)return jsonError("Không tìm thấy bình chọn.",404);
     if(poll.created_by!==user.id&&gate.admin!.role!=="owner")return jsonError("Chỉ người tạo hoặc Chủ server mới được xóa bình chọn.",403);
-    const {error:deleteError}=await db.from("manager_chat_polls").delete().eq("id",poll_id);
+    const {error:deleteError}=await db.from("manager_chat_messages").delete().eq("id",poll.message_id);
     if(deleteError)return jsonError(deleteError.message,500);
     return NextResponse.json({ok:true});
   }
