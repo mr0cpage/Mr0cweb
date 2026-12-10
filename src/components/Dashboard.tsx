@@ -137,6 +137,7 @@ export default function Dashboard() {
   const [getkeyRows, setGetkeyRows] = useState<any[]>([]);
   const [getkeyProduct, setGetkeyProduct] = useState("");
   const [getkeyLinks, setGetkeyLinks] = useState("");
+  const [selectedGetkeyIds, setSelectedGetkeyIds] = useState<Set<string>>(new Set());
 
   // Link4m auto-generation (progress is driven client-side, one call per key)
   const [genQuantity, setGenQuantity] = useState("10");
@@ -258,8 +259,59 @@ export default function Dashboard() {
     const res = await fetch("/api/getkey-links");
     const data = await res.json();
     if (!res.ok) { flash(data.error || "Không tải được kho GetKey.", true); return; }
-    setGetkeyRows(data.rows || []);
+    const rows = data.rows || [];
+    setGetkeyRows(rows);
+    const validIds = new Set(rows.map((row: any) => row.id));
+    setSelectedGetkeyIds((prev) => new Set([...prev].filter((id) => validIds.has(id))));
   }, []);
+
+  function toggleGetkeySelection(id: string) {
+    setSelectedGetkeyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllGetkeyLinks() {
+    setSelectedGetkeyIds((prev) =>
+      getkeyRows.length > 0 && getkeyRows.every((row) => prev.has(row.id))
+        ? new Set()
+        : new Set(getkeyRows.map((row) => row.id))
+    );
+  }
+
+  async function deleteGetkeyLinks(all = false) {
+    const ids = Array.from(selectedGetkeyIds);
+    if (!all && !ids.length) {
+      flash("Hãy chọn ít nhất một link để xóa.", true);
+      return;
+    }
+    const description = all ? "toàn bộ link trong kho GetKey" : ids.length + " link đã chọn";
+    if (!confirm("Xóa " + description + "? Hành động này không thể hoàn tác.")) return;
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/getkey-links", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(all ? { all: true } : { ids }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash(data.error || "Xóa link GetKey thất bại.", true);
+        return;
+      }
+      setSelectedGetkeyIds(new Set());
+      flash("Đã xóa " + (data.deleted || 0) + " link khỏi kho GetKey.");
+      await loadGetkeyLinks();
+    } catch {
+      flash("Lỗi mạng khi xóa link GetKey.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function addGetkeyLinks() {
     const links = getkeyLinks.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
@@ -2055,10 +2107,29 @@ export default function Dashboard() {
                 </div>
                 <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>
               </div>
-              <div className="toolbar"><div><h2>Kho Link GetKey</h2><p className="muted">Link đã cấp được đánh dấu đã dùng và không thể cấp lại.</p></div><button className="secondary" type="button" onClick={loadGetkeyLinks}><RefreshCw size={15}/> Làm mới</button></div>
-              <div className="table-wrap"><table><thead><tr><th>Link4m</th><th>Sản phẩm</th><th>Trạng thái</th><th>Ngày thêm</th><th>Ngày cấp</th></tr></thead><tbody>
-                {getkeyRows.length === 0 && <tr><td colSpan={5}><div className="empty">Kho GetKey đang trống.</div></td></tr>}
-                {getkeyRows.map((r) => <tr key={r.id}><td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td></tr>)}
+              <div className="toolbar">
+                <div><h2>Kho Link GetKey</h2><p className="muted">Link đã cấp được đánh dấu đã dùng và không thể cấp lại.</p></div>
+                <div className="actions">
+                  <button className="secondary" type="button" onClick={loadGetkeyLinks}><RefreshCw size={15}/> Làm mới</button>
+                  <button className="danger" type="button" disabled={busy || getkeyRows.length === 0} onClick={() => deleteGetkeyLinks(true)}><Trash2 size={15}/> Xóa hết</button>
+                </div>
+              </div>
+              {selectedGetkeyIds.size > 0 && (
+                <div className="toolbar" style={{ marginBottom: 10 }}>
+                  <strong>Đã chọn {selectedGetkeyIds.size} link</strong>
+                  <div className="actions">
+                    <button className="secondary" type="button" disabled={busy} onClick={() => setSelectedGetkeyIds(new Set())}>Bỏ chọn</button>
+                    <button className="danger" type="button" disabled={busy} onClick={() => deleteGetkeyLinks(false)}><Trash2 size={15}/> Xóa đã chọn</button>
+                  </div>
+                </div>
+              )}
+              <div className="table-wrap"><table><thead><tr><th style={{ width: 36 }}><input type="checkbox" checked={getkeyRows.length > 0 && getkeyRows.every((r) => selectedGetkeyIds.has(r.id))} onChange={toggleAllGetkeyLinks} aria-label="Chọn tất cả link GetKey"/></th><th>Link4m</th><th>Sản phẩm</th><th>Trạng thái</th><th>Ngày thêm</th><th>Ngày cấp</th><th>Thao tác</th></tr></thead><tbody>
+                {getkeyRows.length === 0 && <tr><td colSpan={7}><div className="empty">Kho GetKey đang trống.</div></td></tr>}
+                {getkeyRows.map((r) => <tr key={r.id}>
+                  <td><input type="checkbox" checked={selectedGetkeyIds.has(r.id)} onChange={() => toggleGetkeySelection(r.id)} aria-label={"Chọn link " + r.short_url}/></td>
+                  <td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td>
+                  <td><button type="button" className="danger" disabled={busy} onClick={() => { setSelectedGetkeyIds(new Set([r.id])); void deleteGetkeyLinks(false); }}><Trash2 size={14}/> Xóa</button></td>
+                </tr>)}
               </tbody></table></div>
             </>
           )}
