@@ -1997,7 +1997,34 @@ export default function Dashboard() {
             </>
           )}
 
-          {/* ---------- GETKEY LINK POOL ---------- */}\n          {tab === "getkey" && (\n            <>\n              <div className="panel" style={{ padding: 20, marginBottom: 18 }}>\n                <h2>Thêm Link4m vào kho GetKey</h2>\n                <p className="muted">Mỗi link được gắn với một sản phẩm. Mỗi lượt GET KEY chỉ cấp một link chưa dùng thuộc đúng sản phẩm đó.</p>\n                <div className="field" style={{ marginTop: 12 }}>\n                  <label>Sản phẩm</label>\n                  <select value={getkeyProduct} onChange={(e) => setGetkeyProduct(e.target.value)} style={{ width: "100%" }}>\n                    <option value="">-- Chọn sản phẩm --</option>\n                    {products.map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}\n                  </select>\n                </div>\n                <div className="field" style={{ marginTop: 12 }}>\n                  <label>Danh sách Link4m (mỗi dòng một link)</label>\n                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\\nhttps://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />\n                </div>\n                <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>\n              </div>\n              <div className="toolbar"><div><h2>Kho Link GetKey</h2><p className="muted">Link đã cấp được đánh dấu đã dùng và không thể cấp lại.</p></div><button className="secondary" type="button" onClick={loadGetkeyLinks}><RefreshCw size={15}/> Làm mới</button></div>\n              <div className="table-wrap"><table><thead><tr><th>Link4m</th><th>Sản phẩm</th><th>Trạng thái</th><th>Ngày thêm</th><th>Ngày cấp</th></tr></thead><tbody>\n                {getkeyRows.length === 0 && <tr><td colSpan={5}><div className="empty">Kho GetKey đang trống.</div></td></tr>}\n                {getkeyRows.map((r) => <tr key={r.id}><td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td></tr>)}\n              </tbody></table></div>\n            </>\n          )}\n\n          {/* ---------- DEVICE MANAGER ---------- */}
+          {/* ---------- GETKEY LINK POOL ---------- */}
+          {tab === "getkey" && (
+            <>
+              <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
+                <h2>Thêm Link4m vào kho GetKey</h2>
+                <p className="muted">Mỗi link được gắn với một sản phẩm. Mỗi lượt GET KEY chỉ cấp một link chưa dùng thuộc đúng sản phẩm đó.</p>
+                <div className="field" style={{ marginTop: 12 }}>
+                  <label>Sản phẩm</label>
+                  <select value={getkeyProduct} onChange={(e) => setGetkeyProduct(e.target.value)} style={{ width: "100%" }}>
+                    <option value="">-- Chọn sản phẩm --</option>
+                    {products.map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}
+                  </select>
+                </div>
+                <div className="field" style={{ marginTop: 12 }}>
+                  <label>Danh sách Link4m (mỗi dòng một link)</label>
+                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\\nhttps://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />
+                </div>
+                <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>
+              </div>
+              <div className="toolbar"><div><h2>Kho Link GetKey</h2><p className="muted">Link đã cấp được đánh dấu đã dùng và không thể cấp lại.</p></div><button className="secondary" type="button" onClick={loadGetkeyLinks}><RefreshCw size={15}/> Làm mới</button></div>
+              <div className="table-wrap"><table><thead><tr><th>Link4m</th><th>Sản phẩm</th><th>Trạng thái</th><th>Ngày thêm</th><th>Ngày cấp</th></tr></thead><tbody>
+                {getkeyRows.length === 0 && <tr><td colSpan={5}><div className="empty">Kho GetKey đang trống.</div></td></tr>}
+                {getkeyRows.map((r) => <tr key={r.id}><td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td></tr>)}
+              </tbody></table></div>
+            </>
+          )}
+
+          {/* ---------- DEVICE MANAGER ---------- */}
           {tab === "devices" && (
             <>
               <div className="toolbar">
