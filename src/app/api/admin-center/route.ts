@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
 import { requireAdmin } from "@/lib/admin";
+import { validateWebhookUrl, queueWebhookEvent } from "@/lib/webhooks";
+import { getNextCronRun, isValidCron } from "@/lib/scheduler";
 
 export const dynamic = "force-dynamic";
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
@@ -60,7 +62,7 @@ export async function POST(request: NextRequest) {
     const secret = "mroc_" + randomBytes(30).toString("base64url");
     const { data, error } = await db.from("api_access_keys").insert({
       name, key_prefix: secret.slice(0, 13), key_hash: createHash("sha256").update(secret).digest("hex"),
-      scopes: Array.isArray(body.scopes) ? body.scopes.filter((x: unknown) => typeof x === "string").slice(0, 20) : [],
+      scopes: (Array.isArray(body.scopes) ? body.scopes : typeof body.scopes === "string" ? body.scopes.split(",") : ["products:read"]).map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 20),
       rate_limit_per_minute: Math.min(10000, Math.max(1, Number(body.rate_limit_per_minute) || 60)),
       expires_at: body.expires_at || null, created_by: userId,
     }).select("id,name,key_prefix,created_at").single();
@@ -72,9 +74,9 @@ export async function POST(request: NextRequest) {
   if (action === "create-webhook") {
     const name = String(body.name || "").trim().slice(0, 80);
     const endpoint = String(body.endpoint_url || "").trim();
-    let parsed: URL;
-    try { parsed = new URL(endpoint); } catch { return fail("Địa chỉ nhận thông báo không hợp lệ."); }
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return fail("Địa chỉ nhận thông báo phải dùng HTTPS và không chứa thông tin đăng nhập.");
+    if (!name) return fail("Nhập tên webhook.");
+    const unsafe = await validateWebhookUrl(endpoint);
+    if (unsafe) return fail(unsafe);
     const secret = randomBytes(32).toString("hex");
     const { data, error } = await db.from("webhook_endpoints").insert({ name, endpoint_url: endpoint, signing_secret: secret, events: Array.isArray(body.events) ? body.events.filter((x: unknown) => typeof x === "string").slice(0, 30) : [], created_by: userId }).select("id,name,endpoint_url,events,is_active,created_at").single();
     if (error) return fail(error.message, 500);
@@ -92,6 +94,7 @@ export async function POST(request: NextRequest) {
     if (error) return fail(error.message, 500);
     await db.from("product_releases").update({ is_latest: false }).eq("product_id", product_id).neq("id", data.id);
     await db.from("products").update({ current_version: version }).eq("product_id", product_id);
+    await queueWebhookEvent(db, "release.published", { product_id, version, title, release_id: data.id });
     return NextResponse.json({ release: data }, { status: 201 });
   }
 
@@ -99,8 +102,11 @@ export async function POST(request: NextRequest) {
     const name = String(body.name || "").trim().slice(0, 100);
     const task_type = String(body.task_type || "");
     const schedule = String(body.schedule || "").trim().slice(0, 100);
-    if (!name || !schedule || !["backup","cleanup","report"].includes(task_type)) return fail("Thông tin lịch tự động không hợp lệ.");
-    const { data, error } = await db.from("scheduled_tasks").insert({ name, task_type, schedule, timezone: "Asia/Ho_Chi_Minh", config: body.config && typeof body.config === "object" ? body.config : {}, created_by: userId }).select("*").single();
+    const timezone = typeof body.timezone === "string" ? body.timezone : "Asia/Ho_Chi_Minh";
+    if (!name || !isValidCron(schedule) || !["backup","cleanup","report"].includes(task_type)) return fail("Thông tin lịch không hợp lệ. Dùng cron 5 trường, ví dụ 0 2 * * *.");
+    const next_run_at = getNextCronRun(schedule, timezone);
+    if (!next_run_at) return fail("Không tính được thời điểm chạy tiếp theo. Kiểm tra múi giờ và lịch cron.");
+    const { data, error } = await db.from("scheduled_tasks").insert({ name, task_type, schedule, timezone, next_run_at, config: body.config && typeof body.config === "object" ? body.config : {}, created_by: userId }).select("*").single();
     if (error) return fail(error.message, 500);
     return NextResponse.json({ task: data }, { status: 201 });
   }
