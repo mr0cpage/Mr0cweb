@@ -45,7 +45,7 @@ export function getNextCronRun(expression: string, timezone = "Asia/Ho_Chi_Minh"
     const parts = formatter.formatToParts(new Date(ts));
     const get = (type: string) => parts.find(p => p.type === type)?.value || "";
     const m = Number(get("minute")), h = Number(get("hour")), d = Number(get("day")), mo = Number(get("month"));
-    const wd = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[get("weekday")];
+    const wd = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[get("weekday")] ?? -1;
     const dayMatches = dom.values.has(d), weekMatches = dow.values.has(wd);
     const calendarMatches = dom.wildcard ? weekMatches : dow.wildcard ? dayMatches : dayMatches || weekMatches;
     if (minute.values.has(m) && hour.values.has(h) && month.values.has(mo) && calendarMatches) return new Date(ts).toISOString();
