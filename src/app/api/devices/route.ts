@@ -32,6 +32,12 @@ export async function GET(request: NextRequest) {
   }
 
   const rows = data ?? [];
+  const deviceIds = Array.from(new Set(rows.map((r) => r.device_id as string)));
+  const { data: bans, error: banError } = deviceIds.length
+    ? await gate.admin!.db.from("global_device_bans").select("device_id,created_at").in("device_id", deviceIds)
+    : { data: [], error: null };
+  if (banError) return NextResponse.json({ error: banError.message }, { status: 500 });
+  const bannedAt = new Map((bans ?? []).map((b) => [b.device_id as string, b.created_at as string]));
   const licenseIds = Array.from(
     new Set(rows.map((r) => r.license_id as string))
   );
@@ -63,8 +69,9 @@ export async function GET(request: NextRequest) {
       device_name: r.device_name,
       first_seen_at: r.first_seen_at,
       last_seen_at: r.last_seen_at,
-      revoked: r.revoked ?? false,
-      revoked_at: r.revoked_at ?? null,
+      banned: bannedAt.has(r.device_id as string),
+      revoked: bannedAt.has(r.device_id as string),
+      revoked_at: bannedAt.get(r.device_id as string) ?? null,
       license_key: license?.key ?? null,
       license_status: license?.status ?? null,
       device_limit: license?.device_limit ?? null,
