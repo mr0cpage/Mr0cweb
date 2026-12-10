@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     releases: { table: "product_releases", columns: "id,product_id,version,title,notes,is_latest,min_supported_version,released_at", order: "released_at" },
     api: { table: "api_access_keys", columns: "id,name,key_prefix,scopes,rate_limit_per_minute,is_active,expires_at,last_used_at,created_at,revoked_at", order: "created_at" },
     webhooks: { table: "webhook_endpoints", columns: "id,name,endpoint_url,events,is_active,created_at,updated_at", order: "created_at" },
-    deliveries: { table: "webhook_deliveries", columns: "id,endpoint_id,event_type,response_status,success,attempt_count,response_excerpt,created_at", order: "created_at" },
+    deliveries: { table: "webhook_deliveries", columns: "id,endpoint_id,event_type,response_status,success,attempt_count,response_excerpt,last_error,next_attempt_at,delivered_at,created_at", order: "created_at" },
     tasks: { table: "scheduled_tasks", columns: "id,name,task_type,schedule,timezone,config,is_active,last_run_at,next_run_at,last_status,created_at", order: "created_at" },
     groups: { table: "license_key_groups", columns: "id,name,description,color,created_at", order: "created_at" },
     categories: { table: "product_categories", columns: "id,name,description,sort_order,created_at", order: "sort_order" },
