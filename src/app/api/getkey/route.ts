@@ -13,11 +13,16 @@ export async function POST(request: NextRequest) {
   const headers = cors(request.headers.get("origin"));
   const body = await request.json().catch(() => ({}));
   const productId = typeof body.product_id === "string" ? body.product_id.trim().toLowerCase() : "";
+  const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
   if (!/^[a-z0-9_-]{1,64}$/.test(productId)) return NextResponse.json({ ok: false, message: "Product ID không hợp lệ." }, { status: 400, headers });
+  if (!deviceId || deviceId.length > 128) return NextResponse.json({ ok: false, code: "missing_device_id", message: "Thiếu mã thiết bị ổn định để xác thực." }, { status: 400, headers });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return NextResponse.json({ ok: false, message: "Server chưa cấu hình." }, { status: 500, headers });
   const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: deviceBan, error: banError } = await db.from("global_device_bans").select("device_id").eq("device_id", deviceId).maybeSingle();
+  if (banError) return NextResponse.json({ ok: false, message: "Không thể kiểm tra trạng thái thiết bị." }, { status: 500, headers });
+  if (deviceBan) return NextResponse.json({ ok: false, code: "device_banned", message: "Thiết bị của bạn đã bị cấm do vi phạm" }, { status: 403, headers });
   const { getMaintenanceStatus } = await import("@/lib/maintenance");
   const maintenance = await getMaintenanceStatus(productId);
   if (maintenance.active) {
