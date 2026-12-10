@@ -1549,7 +1549,8 @@ export default function Dashboard() {
                               title={
                                 item.status === "active" ? "Khóa" : "Mở khóa"
                               }
-                              onClick={() = disabled={!hasPermission("keys.manage")}> toggleKey(item)}
+                              disabled={!hasPermission("keys.manage")}
+                              onClick={() => toggleKey(item)}
                             >
                               {item.status === "active" ? (
                                 <Ban size={14} />
@@ -1561,6 +1562,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Gia hạn"
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => {
                                 setRenewKey(item);
                                 setRDays("30");
@@ -1576,6 +1578,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Đổi giới hạn thiết bị"
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => {
                                 setEditLimitKey(item);
                                 setNewLimit(String(item.device_limit));
@@ -1587,7 +1590,8 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
-                              onClick={() = disabled={!hasPermission("keys.manage")}> removeKey(item)}
+                              disabled={!hasPermission("keys.manage")}
+                              onClick={() => removeKey(item)}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1770,7 +1774,8 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Đổi tên"
-                              onClick={() = disabled={!isOwner}> renameProduct(p)}
+                              disabled={!isOwner}
+                              onClick={() => renameProduct(p)}
                             >
                               <Pencil size={14} />
                             </button>
@@ -1778,7 +1783,8 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title={p.is_active ? "Vô hiệu hóa" : "Kích hoạt"}
-                              onClick={() = disabled={!isOwner}> toggleProduct(p)}
+                              disabled={!isOwner}
+                              onClick={() => toggleProduct(p)}
                             >
                               <Power size={14} />
                             </button>
@@ -1786,7 +1792,8 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
-                              onClick={() = disabled={!isOwner}> deleteProduct(p)}
+                              disabled={!isOwner}
+                              onClick={() => deleteProduct(p)}
                             >
                               <Trash2 size={14} />
                             </button>
