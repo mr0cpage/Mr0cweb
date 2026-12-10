@@ -70,8 +70,12 @@ Response (failure):
   "message": "Human-readable reason",
   "code": "expired" | "revoked" | "device_limit" | "product_not_entitled"
          | "product_not_found" | "product_disabled" | "not_found"
-         | "missing_params" | "server_error"
+         | "missing_params" | "device_banned" | "server_error"
 }
+
+If code is "device_banned", display exactly: "Thiết bị của bạn đã bị cấm do vi phạm".
+The ban applies to this stable device_id across every key and product. Do not
+try another key to bypass it.
 
 Always check the boolean "valid" field. Treat any non-2xx HTTP status as a
 failed validation as well.
