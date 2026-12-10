@@ -1,0 +1,175 @@
+================================================================================
+MR0C LICENSE MANAGER — KEY ENTRY MENU / STARTUP GATE PROMPT
+================================================================================
+
+MỤC ĐÍCH
+Bạn sẽ tích hợp một màn hình nhập License Key vào MÃ NGUỒN HIỆN CÓ của sản phẩm.
+Màn hình nhập Key phải xuất hiện đầu tiên. Chỉ sau khi máy chủ MR0C xác nhận Key
+hợp lệ cho đúng sản phẩm, màn hình nhập Key mới được ẩn và menu/game chính hiện ra.
+
+Hãy đọc toàn bộ mã nguồn trước khi sửa. Đây là yêu cầu chỉnh sửa trực tiếp sản phẩm
+hiện có, KHÔNG phải tạo một ứng dụng demo mới.
+
+--------------------------------------------------------------------------------
+A. THÔNG TIN SẢN PHẨM — NGƯỜI DÙNG ĐIỀN
+--------------------------------------------------------------------------------
+
+PRODUCT NAME: [NHẬP TÊN SẢN PHẨM]
+PRODUCT ID:   [NHẬP CHÍNH XÁC PRODUCT_ID TRONG MR0C MANAGER]
+
+Không tự đoán, tự tạo hoặc tự đổi PRODUCT_ID. Giá trị gửi lên API phải trùng
+từng ký tự với product_id đã đăng ký trong MR0C License Manager.
+
+--------------------------------------------------------------------------------
+B. GIAO DIỆN VÀ LUỒNG BẮT BUỘC
+--------------------------------------------------------------------------------
+
+1. Khi mở sản phẩm lần đầu hoặc chưa có trạng thái Key hợp lệ:
+   - Chỉ hiển thị màn hình / menu nhập License Key.
+   - Ẩn menu chính, menu game và các tính năng được bảo vệ.
+   - Có ô nhập Key, nút "XÁC NHẬN" / "ACTIVATE", trạng thái đang kiểm tra
+     và khu vực hiển thị lỗi.
+   - Không hiển thị menu chính phía sau màn hình nhập Key theo cách người dùng
+     vẫn có thể bấm hoặc sử dụng nó.
+
+2. Khi người dùng gửi Key:
+   - Chuẩn hóa khoảng trắng ở đầu/cuối; không tự sửa nội dung Key.
+   - Gọi API xác thực ở Phần C.
+   - Trong lúc chờ phản hồi, khóa nút gửi để tránh gửi lặp và hiển thị trạng thái
+     đang xác thực.
+   - Chỉ khi phản hồi có valid === true mới chuyển sang trạng thái đã kích hoạt.
+
+3. Khi xác thực thành công:
+   - Lưu Key theo cách phù hợp với nền tảng để có thể xác thực lại khi mở ứng dụng.
+   - Ẩn hoàn toàn menu nhập Key.
+   - Hiển thị / khởi tạo menu chính và các chức năng hiện có.
+   - Không tạo menu chính lần thứ hai nếu nó đã tồn tại.
+   - Giữ nguyên trạng thái, giao diện và mọi chức năng cũ của sản phẩm.
+
+4. Khi xác thực thất bại:
+   - Giữ nguyên màn hình nhập Key.
+   - Không mở menu chính và không cho truy cập các chức năng được bảo vệ.
+   - Hiển thị message từ máy chủ nếu có; nếu không, hiển thị thông báo dễ hiểu.
+   - Cho phép người dùng sửa Key và thử lại.
+
+5. Khi mở sản phẩm ở những lần tiếp theo:
+   - Nếu đã lưu Key, gửi Key đó lên máy chủ để xác thực lại trước khi hiện menu chính.
+   - Trong thời gian xác thực lại, tiếp tục giữ menu chính ở trạng thái ẩn/khóa.
+   - Nếu Key không còn hợp lệ, hết hạn, bị thu hồi hoặc lỗi xác thực thì quay lại
+     màn hình nhập Key và khóa các chức năng được bảo vệ.
+   - Không chỉ dựa vào một cờ localStorage kiểu "activated=true" để cấp quyền.
+
+--------------------------------------------------------------------------------
+C. API XÁC THỰC LICENSE MR0C
+--------------------------------------------------------------------------------
+
+Method: POST
+URL:
+https://mrocmanager.vercel.app/api/license/validate
+
+Headers:
+Content-Type: application/json
+
+Body:
+{
+  "key": "LICENSE_KEY_USER_ENTERED",
+  "product_id": "[PRODUCT_ID]",
+  "device_id": "STABLE_DEVICE_ID",
+  "device_name": "OPTIONAL_DEVICE_NAME"
+}
+
+Quy tắc:
+- key: Key do người dùng nhập hoặc Key đã lưu để xác thực lại.
+- product_id: chính xác PRODUCT ID ở Phần A.
+- device_id: mã thiết bị ổn định, được lưu và tái sử dụng qua các lần mở app.
+- device_name: tùy chọn, có thể là tên nền tảng/thiết bị.
+
+Phản hồi thành công mẫu:
+{
+  "valid": true,
+  "message": "License valid",
+  "expires_at": "2027-01-15T10:30:00.000Z",
+  "product_id": "[PRODUCT_ID]",
+  "activated_at": "2026-12-10T08:00:00.000Z",
+  "is_permanent": false,
+  "device_limit": 2
+}
+
+Phản hồi thất bại mẫu:
+{
+  "valid": false,
+  "message": "Human-readable reason",
+  "code": "expired"
+}
+
+Chỉ coi là thành công khi data.valid === true VÀ phản hồi HTTP thành công.
+Mọi trường hợp khác đều phải giữ menu chính bị khóa.
+
+--------------------------------------------------------------------------------
+D. DEVICE ID ỔN ĐỊNH
+--------------------------------------------------------------------------------
+
+Tạo device_id phù hợp với nền tảng và lưu bền vững:
+- Web: UUID lưu trong localStorage hoặc IndexedDB.
+- Browser extension: UUID lưu trong browser.storage.local.
+- Desktop: UUID lưu trong thư mục dữ liệu người dùng của ứng dụng.
+- Mobile: UUID lưu trong local/secure storage phù hợp.
+
+Không tạo UUID mới ở mỗi lần gọi API, mỗi lần tải lại trang hoặc mỗi lần mở app.
+Không dùng giá trị do người dùng tùy ý nhập làm device_id.
+
+--------------------------------------------------------------------------------
+E. YÊU CẦU TÍCH HỢP VÀ BẢO TOÀN MÃ NGUỒN
+--------------------------------------------------------------------------------
+
+1. Phân tích cấu trúc dự án và xác định chính xác điểm khởi động ứng dụng,
+   nơi tạo menu chính và nơi quản lý trạng thái giao diện.
+2. Gắn màn hình nhập Key vào luồng khởi động hiện có. Đảm bảo menu chính chưa
+   được hiển thị hoặc chưa thể tương tác cho đến khi xác thực thành công.
+3. Tái sử dụng hệ thống UI, style, framework và quy ước code đang có. Thiết kế
+   màn hình nhập Key đồng bộ với giao diện hiện tại.
+4. Không xóa, đổi tên, viết lại hoặc làm hỏng menu, tính năng, phím tắt,
+   cấu hình hay dữ liệu hiện có.
+5. Không tạo menu chính trùng lặp sau khi xác thực.
+6. Xử lý lỗi mạng, JSON lỗi, timeout và phản hồi không hợp lệ một cách an toàn.
+   Khi không thể xác thực, không được tự cho phép truy cập.
+7. Không hardcode một Key mẫu hoặc tự tạo Key hợp lệ.
+8. Không đặt Supabase Service Role Key, mật khẩu Admin hay bí mật phía máy chủ
+   trong mã client.
+9. Không giả lập phản hồi valid:true, không bỏ qua API và không mở khóa khi
+   API trả valid:false.
+10. Không tự ý thay đổi endpoint hoặc cấu trúc request đã nêu ở Phần C.
+
+--------------------------------------------------------------------------------
+F. KIỂM TRA TRƯỚC KHI BÀN GIAO
+--------------------------------------------------------------------------------
+
+Hãy tự kiểm tra các tình huống sau:
+[ ] Mở lần đầu: chỉ thấy màn hình nhập Key.
+[ ] Nhập Key hợp lệ đúng sản phẩm: menu nhập Key biến mất, menu chính xuất hiện.
+[ ] Nhập Key sai: báo lỗi, menu chính vẫn bị khóa.
+[ ] Key thuộc sản phẩm khác: không được mở menu chính.
+[ ] Key hết hạn hoặc bị thu hồi: không được mở menu chính.
+[ ] Mất mạng / API lỗi: không được mở menu chính.
+[ ] Tải lại hoặc mở lại ứng dụng: xác thực lại trước khi mở menu chính.
+[ ] Menu chính chỉ được khởi tạo một lần.
+[ ] Các chức năng cũ vẫn hoạt động sau khi xác thực thành công.
+
+--------------------------------------------------------------------------------
+G. KẾT QUẢ PHẢI TRẢ VỀ
+--------------------------------------------------------------------------------
+
+Sau khi hoàn tất:
+1. Liệt kê rõ các file đã sửa và file mới đã tạo.
+2. Trả về TOÀN BỘ nội dung của từng file đã sửa/tạo, không dùng dấu "...",
+   không lược bỏ phần code cũ và không chỉ gửi snippet.
+3. Nếu có thể, đóng gói toàn bộ dự án đã sửa thành file ZIP.
+4. Nêu rõ cách cài đặt/chạy và kết quả kiểm tra.
+5. Nếu có lỗi build hoặc kiểm tra chưa chạy được, nói rõ, không được tuyên bố
+   đã kiểm tra thành công khi chưa thực sự chạy.
+
+Bắt đầu bằng việc đọc mã nguồn hiện tại, sau đó mới chỉnh sửa trực tiếp.
+
+================================================================================
+END OF PROMPT
+================================================================================
