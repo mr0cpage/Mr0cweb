@@ -92,7 +92,7 @@ export default function Dashboard() {
   const [session, setSession] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setSản phẩm] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
@@ -107,7 +107,7 @@ export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Create key form
-  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
+  const [selectedSản phẩm, setSelectedSản phẩm] = useState<string[]>([]);
   const [days, setDays] = useState("30");
   const [hours, setHours] = useState("0");
   const [minutes, setMinutes] = useState("0");
@@ -123,7 +123,7 @@ export default function Dashboard() {
   const [productQuery, setProductQuery] = useState("");
   const [productStatusFilter, setProductStatusFilter] = useState("all");
 
-  // Device Manager
+  // Quản lý thiết bị
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [deviceQuery, setDeviceQuery] = useState("");
   const [deviceProductFilter, setDeviceProductFilter] = useState("all");
@@ -148,12 +148,12 @@ export default function Dashboard() {
   const [genResults, setGenResults] = useState<GenerateResult[]>([]);
   const [genWarning, setGenWarning] = useState("");
 
-  // Bulk delete (License Keys tab)
+  // Bulk delete (Danh sách giấy phép tab)
   const [selectedKeyIds, setSelectedKeyIds] = useState<Set<string>>(new Set());
 
-  // Bulk Generator
+  // Tạo giấy phép hàng loạt
   const [bulkQuantity, setBulkQuantity] = useState("10");
-  const [bulkProducts, setBulkProducts] = useState<string[]>([]);
+  const [bulkSản phẩm, setBulkSản phẩm] = useState<string[]>([]);
   const [bulkDeviceLimit, setBulkDeviceLimit] = useState("1");
   const [bulkDays, setBulkDays] = useState("30");
   const [bulkHours, setBulkHours] = useState("0");
@@ -213,7 +213,7 @@ export default function Dashboard() {
     });
   }, [statusFilter, productFilter, query]);
 
-  const loadProducts = useCallback(async () => {
+  const loadSản phẩm = useCallback(async () => {
     const params = new URLSearchParams();
     if (productQuery.trim()) params.set("q", productQuery.trim());
     if (productStatusFilter !== "all") params.set("status", productStatusFilter);
@@ -223,7 +223,7 @@ export default function Dashboard() {
       setError(data.error || "Không tải được sản phẩm.");
       return;
     }
-    setProducts(data.products || []);
+    setSản phẩm(data.products || []);
   }, [productQuery, productStatusFilter]);
 
   const loadDevices = useCallback(async () => {
@@ -242,9 +242,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (session) {
       loadKeys();
-      loadProducts();
+      loadSản phẩm();
     }
-  }, [session, loadKeys, loadProducts]);
+  }, [session, loadKeys, loadSản phẩm]);
 
   const loadShortlinks = useCallback(async () => {
     const params = new URLSearchParams();
@@ -458,7 +458,7 @@ export default function Dashboard() {
     await fetch("/api/auth/signout", { method: "POST" });
     await supabase.auth.signOut();
     setKeys([]);
-    setProducts([]);
+    setSản phẩm([]);
   }
 
   async function createKey(e: React.FormEvent) {
@@ -469,7 +469,7 @@ export default function Dashboard() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        product_ids: selectedProducts,
+        product_ids: selectedSản phẩm,
         device_limit: Number(deviceLimit),
         permanent,
         days: permanent ? 0 : Number(days),
@@ -484,7 +484,7 @@ export default function Dashboard() {
     } else {
       flash("Đã tạo Key: " + data.key.key);
       setShowCreate(false);
-      setSelectedProducts([]);
+      setSelectedSản phẩm([]);
       setDays("30");
       setHours("0");
       setMinutes("0");
@@ -662,7 +662,7 @@ export default function Dashboard() {
       setProdId("");
       setProdDescription("");
       setProdVersion("");
-      await loadProducts();
+      await loadSản phẩm();
     }
     setBusy(false);
   }
@@ -708,7 +708,7 @@ export default function Dashboard() {
   }
 
   function toggleBulkProduct(pid: string) {
-    setBulkProducts((prev) =>
+    setBulkSản phẩm((prev) =>
       prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
     );
   }
@@ -722,7 +722,7 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         quantity: Number(bulkQuantity),
-        product_ids: bulkProducts,
+        product_ids: bulkSản phẩm,
         device_limit: Number(bulkDeviceLimit),
         notes: bulkNotes || undefined,
         status: bulkStatus,
@@ -785,7 +785,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash(p.is_active ? "Đã vô hiệu hóa sản phẩm." : "Đã kích hoạt sản phẩm.");
-      await loadProducts();
+      await loadSản phẩm();
     }
     setBusy(false);
   }
@@ -803,7 +803,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash("Đã đổi tên sản phẩm.");
-      await loadProducts();
+      await loadSản phẩm();
     }
     setBusy(false);
   }
@@ -816,7 +816,7 @@ export default function Dashboard() {
     if (!res.ok) flash(data.error, true);
     else {
       flash("Đã xóa sản phẩm.");
-      await loadProducts();
+      await loadSản phẩm();
     }
     setBusy(false);
   }
@@ -886,7 +886,7 @@ export default function Dashboard() {
   }
 
   function toggleSelectProduct(pid: string) {
-    setSelectedProducts((prev) =>
+    setSelectedSản phẩm((prev) =>
       prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
     );
   }
@@ -976,45 +976,45 @@ export default function Dashboard() {
           </div>
           <div>
             <b>MR0C</b>
-            <span>LICENSE MANAGER</span>
+            <span>QUẢN LÝ GIẤY PHÉP</span>
           </div>
         </div>
 
-        <div className="side-label">WORKSPACE</div>
+        <div className="side-label">KHÔNG GIAN LÀM VIỆC</div>
         <button
           type="button"
           className={"nav" + (tab === "overview" || tab === "keys" ? " active" : "")}
           onClick={() => navTo("keys")}
         >
-          <Layers3 size={17} /> License Keys
+          <Layers3 size={17} /> Danh sách giấy phép
         </button>
         <button
           type="button"
           className={"nav" + (tab === "products" ? " active" : "")}
           onClick={() => navTo("products")}
         >
-          <Package size={17} /> Products
+          <Package size={17} /> Sản phẩm
         </button>
         <button
           type="button"
           className={"nav" + (tab === "bulk" ? " active" : "")}
           onClick={() => navTo("bulk")}
         >
-          <Layers3 size={17} /> Bulk Generator
+          <Layers3 size={17} /> Tạo giấy phép hàng loạt
         </button>
         <button
           type="button"
           className={"nav" + (tab === "devices" ? " active" : "")}
           onClick={() => navTo("devices")}
         >
-          <Smartphone size={17} /> Device Manager
+          <Smartphone size={17} /> Quản lý thiết bị
         </button>
         <button
           type="button"
           className={"nav" + (tab === "shortlinks" ? " active" : "")}
           onClick={() => navTo("shortlinks")}
         >
-          <Link2 size={17} /> Shortlink Manager
+          <Link2 size={17} /> Quản lý liên kết rút gọn
         </button>
         <button
           type="button"
@@ -1035,7 +1035,7 @@ export default function Dashboard() {
           className={"nav" + (tab === "guide" ? " active" : "")}
           onClick={() => navTo("guide")}
         >
-          <BookOpen size={17} /> Integration Guide
+          <BookOpen size={17} /> Hướng dẫn tích hợp
         </button>
 
         <div className="side-bottom">
@@ -1143,7 +1143,7 @@ export default function Dashboard() {
 
               <div className="toolbar">
                 <div>
-                  <h2>License Keys</h2>
+                  <h2>Danh sách giấy phép</h2>
                   <p className="muted">
                     Tạo và kiểm soát quyền sử dụng theo từng sản phẩm.
                   </p>
@@ -1175,7 +1175,7 @@ export default function Dashboard() {
                     <div className="check-list">
                       {products.filter((p) => p.is_active).length === 0 && (
                         <span className="muted">
-                          Chưa có sản phẩm active. Hãy thêm ở tab Products.
+                          Chưa có sản phẩm active. Hãy thêm ở tab Sản phẩm.
                         </span>
                       )}
                       {products
@@ -1185,14 +1185,14 @@ export default function Dashboard() {
                             key={p.product_id}
                             className={
                               "check-item" +
-                              (selectedProducts.includes(p.product_id)
+                              (selectedSản phẩm.includes(p.product_id)
                                 ? " active"
                                 : "")
                             }
                           >
                             <input
                               type="checkbox"
-                              checked={selectedProducts.includes(p.product_id)}
+                              checked={selectedSản phẩm.includes(p.product_id)}
                               onChange={() => toggleSelectProduct(p.product_id)}
                             />
                             {p.name}
@@ -1559,7 +1559,7 @@ export default function Dashboard() {
                     placeholder="Tìm theo tên hoặc product_id..."
                     value={productQuery}
                     onChange={(e) => setProductQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && loadProducts()}
+                    onKeyDown={(e) => e.key === "Enter" && loadSản phẩm()}
                   />
                 </div>
                 <select
@@ -1574,7 +1574,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => loadProducts()}
+                  onClick={() => loadSản phẩm()}
                 >
                   <RefreshCw size={15} /> Làm mới
                 </button>
@@ -1764,7 +1764,7 @@ export default function Dashboard() {
                   <div className="check-list">
                     {products.filter((p) => p.is_active).length === 0 && (
                       <span className="muted">
-                        Chưa có sản phẩm active. Hãy thêm ở tab Products.
+                        Chưa có sản phẩm active. Hãy thêm ở tab Sản phẩm.
                       </span>
                     )}
                     {products
@@ -1774,12 +1774,12 @@ export default function Dashboard() {
                           key={p.product_id}
                           className={
                             "check-item" +
-                            (bulkProducts.includes(p.product_id) ? " active" : "")
+                            (bulkSản phẩm.includes(p.product_id) ? " active" : "")
                           }
                         >
                           <input
                             type="checkbox"
-                            checked={bulkProducts.includes(p.product_id)}
+                            checked={bulkSản phẩm.includes(p.product_id)}
                             onChange={() => toggleBulkProduct(p.product_id)}
                           />
                           {p.name}
@@ -2152,7 +2152,7 @@ export default function Dashboard() {
             <>
               <div className="toolbar">
                 <div>
-                  <h2>Device Manager</h2>
+                  <h2>Quản lý thiết bị</h2>
                   <p className="muted">
                     Toàn bộ thiết bị đã đăng ký trên mọi License. Thu hồi
                     riêng từng thiết bị mà không ảnh hưởng License hay thiết
@@ -2270,17 +2270,17 @@ export default function Dashboard() {
           {/* ---------- GUIDE ---------- */}
           {tab === "guide" && (
             <div className="guide-card">
-              <h2>AI / Developer Integration Guide</h2>
+              <h2>AI / Developer Hướng dẫn tích hợp</h2>
               <p className="muted">
-                Tải file hướng dẫn đầy đủ để đưa cho AI hoặc developer khi tích
-                hợp license vào sản phẩm mới.
+                Tải tài liệu hướng dẫn để gửi cho công cụ AI hoặc người phát triển khi tích
+                hợp giấy phép vào sản phẩm mới.
               </p>
               <ul>
-                <li>API endpoint validate license</li>
-                <li>Request / response JSON chuẩn</li>
-                <li>Cách quản lý device_id ổn định</li>
-                <li>Quy tắc bảo mật quan trọng</li>
-                <li>Ví dụ code TypeScript / JavaScript</li>
+                <li>Địa chỉ API xác thực giấy phép</li>
+                <li>Cấu trúc dữ liệu gửi và nhận chuẩn</li>
+                <li>Cách quản lý mã thiết bị ổn định</li>
+                <li>Các nguyên tắc bảo mật quan trọng</li>
+                <li>Ví dụ mã TypeScript / JavaScript</li>
               </ul>
               <div>
                 <button
