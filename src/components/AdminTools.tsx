@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import type { Product } from "@/lib/types";
 
 type Props = { products: Product[] };
 type Row = { id: string; title?: string; message?: string; kind?: string; read_at?: string | null; created_at: string; summary?: string; action?: string; entity_type?: string; label?: string; restored_at?: string | null };
-const panel: React.CSSProperties = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 14, padding: 18, display: "grid", gap: 12 };
-const field: React.CSSProperties = { display: "grid", gap: 6, color: "var(--text2)", fontSize: 12 };
-const input: React.CSSProperties = { background: "var(--bg2)", border: "1px solid var(--line2)", borderRadius: 8, color: "var(--text)", padding: "10px 12px", width: "100%" };
-const button: React.CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px", color: "white", background: "var(--blue2)", fontWeight: 700, cursor: "pointer" };
+const panel: CSSProperties = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 14, padding: 18, display: "grid", gap: 12 };
+const field: CSSProperties = { display: "grid", gap: 6, color: "var(--text2)", fontSize: 12 };
+const input: CSSProperties = { background: "var(--bg2)", border: "1px solid var(--line2)", borderRadius: 8, color: "var(--text)", padding: "10px 12px", width: "100%" };
+const button: CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px", color: "white", background: "var(--blue2)", fontWeight: 700, cursor: "pointer" };
 
 export default function AdminTools({ products }: Props) {
   const [maintenance, setMaintenance] = useState<any>({ enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
@@ -89,7 +90,7 @@ export default function AdminTools({ products }: Props) {
     finally { setBusy(false); }
   }
 
-  async function createNotification(e: React.FormEvent) {
+  async function createNotification(e: FormEvent) {
     e.preventDefault(); setBusy(true);
     try {
       await request("/api/admin-tools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "notification", title, message, kind }) });
@@ -136,7 +137,7 @@ export default function AdminTools({ products }: Props) {
     finally { setBusy(false); }
   }
 
-  async function runSearch(e: React.FormEvent) {
+  async function runSearch(e: FormEvent) {
     e.preventDefault();
     try { setSearchResults(await request("/api/admin-tools?view=search&q=" + encodeURIComponent(searchQuery))); }
     catch (e) { setNotice(e instanceof Error ? e.message : "Tìm kiếm thất bại."); }
