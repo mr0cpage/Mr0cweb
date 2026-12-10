@@ -17,7 +17,8 @@ export async function GET(){
     db.from("manager_subaccounts").select("user_id,username,admin_tag,display_name,avatar_url,active").eq("active",true).order("display_name")
   ]);
   if(error||accountsError)return jsonError((error||accountsError)!.message,500);
-  const ids=(messages||[]).map(m=>m.id);
+  const orderedMessages=(messages||[]).reverse();
+  const ids=orderedMessages.map(m=>m.id);
   const [{data:polls},{data:options},{data:votes}] = await Promise.all([
     db.from("manager_chat_polls").select("*").in("message_id",ids.length?ids:["00000000-0000-0000-0000-000000000000"]),
     db.from("manager_chat_poll_options").select("*"),
@@ -25,7 +26,7 @@ export async function GET(){
   ]);
   const pollIds=(polls||[]).map(p=>p.id);
   const pollData=(polls||[]).map(p=>({...p,options:(options||[]).filter(o=>o.poll_id===p.id),votes:(votes||[]).filter(v=>v.poll_id===p.id)}));
-  const enriched=await Promise.all((messages||[]).map(async m=>{
+  const enriched=await Promise.all(orderedMessages.map(async m=>{
     let attachment_url=null;
     if(m.attachment_path){const signed=await db.storage.from("admin-chat-media").createSignedUrl(m.attachment_path,3600);attachment_url=signed.data?.signedUrl||null;}
     return {...m,attachment_url,poll:pollData.find(p=>p.message_id===m.id)||null};
