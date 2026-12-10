@@ -1,0 +1,125 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import { requireAdmin } from "@/lib/admin";
+
+export const dynamic = "force-dynamic";
+const ALLOWED_PERMISSIONS = ["chat.use","chat.moderate","keys.view","keys.manage","devices.view","devices.manage","products.view","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","workspace.view","workspace.manage"] as const;
+const LOGIN_DOMAIN = "accounts.mroc.internal";
+const loginEmail = (username: string) => username.toLowerCase() + "@" + LOGIN_DOMAIN;
+const safeText = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
+
+export async function GET() {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const { data, error } = await gate.admin!.db.from("manager_subaccounts")
+    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,active,created_at,updated_at")
+    .order("created_at",{ascending:false});
+  if (error) return NextResponse.json({error:error.message},{status:500});
+  return NextResponse.json({accounts:data ?? [], availablePermissions:ALLOWED_PERMISSIONS});
+}
+
+export async function POST(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const body = await request.json().catch(()=>({}));
+  const action = safeText(body.action,40);
+  if (action === "create") {
+    const username = safeText(body.username,32).toLowerCase();
+    const display_name = safeText(body.display_name,60);
+    const admin_tag = safeText(body.admin_tag,24);
+    const password = typeof body.password === "string" ? body.password : "";
+    const avatar_url = safeText(body.avatar_url,500) || null;
+    const permissions = Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","keys.view","devices.view","products.view"];
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập phải có 3–32 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."},{status:400});
+    if (!display_name) return NextResponse.json({error:"Nhập tên hiển thị."},{status:400});
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag)) return NextResponse.json({error:"ID quản trị phải có 2–24 ký tự chữ, số, _ hoặc -."},{status:400});
+    if (password.length < 10) return NextResponse.json({error:"Mật khẩu phải có ít nhất 10 ký tự."},{status:400});
+    const email = loginEmail(username);
+    const created = await gate.admin!.db.auth.admin.createUser({
+      email, password, email_confirm:true,
+      app_metadata:{role:"admin_sub"},
+      user_metadata:{display_name}
+    });
+    if (created.error || !created.data.user) return NextResponse.json({error:created.error?.message || "Không tạo được tài khoản."},{status:400});
+    const {error} = await gate.admin!.db.from("manager_subaccounts").insert({
+      user_id:created.data.user.id, username, admin_tag, display_name, avatar_url, permissions,
+      created_by:gate.admin!.user.id
+    });
+    if (error) {
+      await gate.admin!.db.auth.admin.deleteUser(created.data.user.id);
+      return NextResponse.json({error:error.message},{status:400});
+    }
+    await gate.admin!.db.from("admin_activity_logs").insert({action:"create",entity_type:"subadmin",entity_id:created.data.user.id,summary:"Tạo quản trị phụ: "+display_name,actor_id:gate.admin!.user.id});
+    return NextResponse.json({ok:true,account:{user_id:created.data.user.id,username,admin_tag,display_name,avatar_url,permissions,active:true}},{status:201});
+  }
+  return NextResponse.json({error:"Action không hợp lệ."},{status:400});
+}
+
+export async function PATCH(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const body = await request.json().catch(()=>({}));
+  const user_id = safeText(body.user_id,80);
+  if (!user_id) return NextResponse.json({error:"Thiếu tài khoản."},{status:400});
+  const db = gate.admin!.db;
+  const {data:current,error:readError} = await db.from("manager_subaccounts").select("*").eq("user_id",user_id).single();
+  if (readError || !current) return NextResponse.json({error:"Không tìm thấy quản trị phụ."},{status:404});
+  const updates: Record<string,unknown> = {updated_at:new Date().toISOString()};
+  if (body.username !== undefined) {
+    const username = safeText(body.username,32).toLowerCase();
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập không hợp lệ."},{status:400});
+    updates.username = username;
+    const authUpdate = await db.auth.admin.updateUserById(user_id,{email:loginEmail(username)});
+    if (authUpdate.error) return NextResponse.json({error:authUpdate.error.message},{status:400});
+  }
+  if (body.admin_tag !== undefined) {
+    const tag = safeText(body.admin_tag,24);
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(tag)) return NextResponse.json({error:"ID quản trị không hợp lệ."},{status:400});
+    updates.admin_tag = tag;
+  }
+  if (body.display_name !== undefined) {
+    const name = safeText(body.display_name,60);
+    if (!name) return NextResponse.json({error:"Tên hiển thị không được trống."},{status:400});
+    updates.display_name = name;
+  }
+  if (body.avatar_url !== undefined) {
+    const avatar = safeText(body.avatar_url,500);
+    if (avatar && !/^https:\/\//i.test(avatar)) return NextResponse.json({error:"Avatar phải là URL HTTPS."},{status:400});
+    updates.avatar_url = avatar || null;
+  }
+  if (body.permissions !== undefined) {
+    if (!Array.isArray(body.permissions)) return NextResponse.json({error:"Danh sách quyền không hợp lệ."},{status:400});
+    updates.permissions = body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p));
+  }
+  if (body.active !== undefined) updates.active = body.active === true;
+  if (typeof body.password === "string" && body.password.length) {
+    if (body.password.length < 10) return NextResponse.json({error:"Mật khẩu mới phải có ít nhất 10 ký tự."},{status:400});
+    const authUpdate = await db.auth.admin.updateUserById(user_id,{password:body.password});
+    if (authUpdate.error) return NextResponse.json({error:authUpdate.error.message},{status:400});
+  }
+  const {data,error} = await db.from("manager_subaccounts").update(updates).eq("user_id",user_id)
+    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,active,created_at,updated_at").single();
+  if (error) return NextResponse.json({error:error.message},{status:400});
+  await db.auth.admin.updateUserById(user_id,{user_metadata:{display_name:data.display_name}});
+  await db.from("admin_activity_logs").insert({action:"update",entity_type:"subadmin",entity_id:user_id,summary:"Cập nhật quản trị phụ: "+data.display_name,actor_id:gate.admin!.user.id});
+  return NextResponse.json({ok:true,account:data});
+}
+
+export async function DELETE(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+  const user_id = safeText(request.nextUrl.searchParams.get("user_id"),80);
+  if (!user_id || user_id === gate.admin!.user.id) return NextResponse.json({error:"Tài khoản không hợp lệ."},{status:400});
+  const db = gate.admin!.db;
+  const {data:current,error} = await db.from("manager_subaccounts").select("user_id,display_name").eq("user_id",user_id).single();
+  if (error || !current) return NextResponse.json({error:"Không tìm thấy quản trị phụ."},{status:404});
+  const suffix = randomBytes(4).toString("hex");
+  const {error:updateError} = await db.from("manager_subaccounts").update({
+    active:false, username:"disabled_"+suffix, admin_tag:"disabled_"+suffix.slice(0,8),
+    permissions:[], updated_at:new Date().toISOString()
+  }).eq("user_id",user_id);
+  if (updateError) return NextResponse.json({error:updateError.message},{status:500});
+  await db.auth.admin.updateUserById(user_id,{ban_duration:"876000h"});
+  await db.from("admin_activity_logs").insert({action:"delete",entity_type:"subadmin",entity_id:user_id,summary:"Thu hồi tài khoản quản trị phụ: "+current.display_name,actor_id:gate.admin!.user.id});
+  return NextResponse.json({ok:true,message:"Đã thu hồi tài khoản. Lịch sử chat được giữ lại."});
+}
