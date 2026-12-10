@@ -30,7 +30,9 @@ export async function requireAdmin(permission?: string) {
   }
 
   const permissions = Array.isArray(profile.permissions) ? profile.permissions.filter((x: unknown): x is string => typeof x === "string") : [];
-  if (!permissions.includes(permission) && !permissions.includes("*")) {
+  const implied: Record<string, string[]> = { "keys.view":["keys.manage"], "devices.view":["devices.manage"], "getkey.view":["getkey.manage"], "shortlinks.view":["shortlinks.manage"], "workspace.view":["workspace.manage"] };
+  const granted = permissions.includes(permission) || permissions.includes("*") || (implied[permission] || []).some(p => permissions.includes(p));
+  if (!granted) {
     return { response: NextResponse.json({ error: "Bạn không được cấp quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
   }
 
