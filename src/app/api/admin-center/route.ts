@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     const secret = "mroc_" + randomBytes(30).toString("base64url");
     const { data, error } = await db.from("api_access_keys").insert({
       name, key_prefix: secret.slice(0, 13), key_hash: createHash("sha256").update(secret).digest("hex"),
-      scopes: (Array.isArray(body.scopes) ? body.scopes : typeof body.scopes === "string" ? body.scopes.split(",") : ["products:read"]).map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 20),
+      scopes: (() => { const values = (Array.isArray(body.scopes) ? body.scopes : typeof body.scopes === "string" ? body.scopes.split(",") : []).map((x: unknown) => String(x).trim()).filter((x: string) => x === "*" || /^[a-z0-9:_-]{1,64}$/i.test(x)).slice(0, 20); return values.length ? values : ["products:read"]; })(),
       rate_limit_per_minute: Math.min(10000, Math.max(1, Number(body.rate_limit_per_minute) || 60)),
       expires_at: body.expires_at || null, created_by: userId,
     }).select("id,name,key_prefix,created_at").single();
