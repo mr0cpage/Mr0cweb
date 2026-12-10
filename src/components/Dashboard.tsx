@@ -51,6 +51,7 @@ type DeviceRow = {
   first_seen_at: string;
   last_seen_at: string;
   revoked: boolean;
+  banned: boolean;
   revoked_at: string | null;
   license_key: string | null;
   license_status: string | null;
@@ -693,8 +694,8 @@ export default function Dashboard() {
   }
 
   async function revokeDevice(d: DeviceRow) {
-    if (!confirm(`Thu hồi thiết bị ${d.device_id}? Thiết bị này sẽ không thể xác thực License nữa.`))
-      return;
+    const action = d.banned ? "bỏ cấm" : "cấm";
+    if (!confirm(`${action === "cấm" ? "Cấm" : "Bỏ cấm"} thiết bị ${d.device_id} trên TOÀN BỘ sản phẩm và License?`)) return;
     setBusy(true);
     const res = await fetch("/api/devices/revoke", {
       method: "POST",
@@ -704,29 +705,7 @@ export default function Dashboard() {
     const data = await res.json();
     if (!res.ok) flash(data.error, true);
     else {
-      flash("Đã thu hồi thiết bị.");
-      await loadDevices();
-    }
-    setBusy(false);
-  }
-
-  async function revokeAllDevicesOfLicense(d: DeviceRow) {
-    if (
-      !confirm(
-        `Thu hồi TẤT CẢ thiết bị của License ${d.license_key ?? d.license_id}?`
-      )
-    )
-      return;
-    setBusy(true);
-    const res = await fetch("/api/devices/revoke-all", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ license_id: d.license_id }),
-    });
-    const data = await res.json();
-    if (!res.ok) flash(data.error, true);
-    else {
-      flash(`Đã thu hồi ${data.revoked_count} thiết bị.`);
+      flash(data.banned ? "Đã cấm thiết bị trên toàn hệ thống." : "Đã bỏ cấm thiết bị trên toàn hệ thống.");
       await loadDevices();
     }
     setBusy(false);
@@ -2241,9 +2220,7 @@ export default function Dashboard() {
                 <div>
                   <h2>Quản lý thiết bị</h2>
                   <p className="muted">
-                    Toàn bộ thiết bị đã đăng ký trên mọi License. Thu hồi
-                    riêng từng thiết bị mà không ảnh hưởng License hay thiết
-                    bị khác.
+                    Toàn bộ thiết bị đã đăng ký trên mọi License. Cấm một Device ID sẽ chặn thiết bị đó ở tất cả License và sản phẩm.
                   </p>
                 </div>
               </div>
@@ -2317,29 +2294,21 @@ export default function Dashboard() {
                         <td>{fmt(d.last_seen_at)}</td>
                         <td>
                           <span
-                            className={"badge " + (d.revoked ? "revoked" : "active")}
+                            className={"badge " + (d.banned ? "revoked" : "active")}
                           >
-                            {d.revoked ? "Revoked" : "Active"}
+                            {d.banned ? "Bị cấm toàn hệ thống" : "Hoạt động"}
                           </span>
                         </td>
                         <td>
                           <div className="actions">
                             <button
                               type="button"
-                              className="icon-btn danger"
-                              title="Thu hồi thiết bị này"
-                              disabled={d.revoked}
+                              className={"icon-btn " + (d.banned ? "" : "danger")}
+                              title={d.banned ? "Bỏ cấm thiết bị trên toàn hệ thống" : "Cấm thiết bị trên toàn hệ thống"}
+                              disabled={busy}
                               onClick={() => revokeDevice(d)}
                             >
-                              <ShieldOff size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn danger"
-                              title="Thu hồi tất cả thiết bị của License này"
-                              onClick={() => revokeAllDevicesOfLicense(d)}
-                            >
-                              <Ban size={14} />
+                              {d.banned ? <ShieldCheck size={14} /> : <ShieldOff size={14} />}
                             </button>
                           </div>
                         </td>
