@@ -11,7 +11,7 @@ function validLink(value: string) {
 }
 
 export async function GET() {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("getkey.view");
   if (gate.response) return gate.response;
   const { data, error } = await gate.admin!.db
     .from("getkey_link_pool")
@@ -26,7 +26,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("getkey.manage");
   if (gate.response) return gate.response;
   const body = await request.json().catch(() => ({}));
   const productId = typeof body.product_id === "string" ? body.product_id.trim().toLowerCase() : "";
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
 
 export async function DELETE(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("getkey.manage");
   if (gate.response) return gate.response;
 
   const parsedBody: unknown = await request.json().catch(() => ({}));
