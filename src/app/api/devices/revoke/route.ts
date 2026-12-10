@@ -4,9 +4,9 @@ import { requireAdmin } from "@/lib/admin";
 export const dynamic = "force-dynamic";
 
 // POST /api/devices/revoke  { id: license_devices.id }
-// Revokes ONE device. The device row is kept (for audit/history) but marked
-// revoked, so validate_license_device() will reject that exact device_id
-// from now on. Does not touch the License itself or any other device.
+// Toggles a global ban for the stable device_id, across every License and product.
+// The ban record is separate from license rows; legacy revoked flags are mirrored
+// only so older validation paths also reject the same device.
 export async function POST(request: NextRequest) {
   const gate = await requireAdmin("devices.manage");
   if (gate.response) return gate.response;
