@@ -1057,20 +1057,20 @@ export default function Dashboard() {
           <div>
             <p className="eyebrow">
               {tab === "admin"
-                ? "ADMIN / CONTROL CENTER"
+                ? "QUẢN TRỊ / TRUNG TÂM ĐIỀU KHIỂN"
                 : tab === "getkey"
-                ? "GETKEY / LINK POOL"
+                ? "GETKEY / KHO LIÊN KẾT"
                 : tab === "shortlinks"
-                ? "LINKS / INVENTORY"
+                ? "LIÊN KẾT / KHO DỮ LIỆU"
                 : tab === "products"
-                ? "CATALOG / PRODUCTS"
+                ? "DANH MỤC / SẢN PHẨM"
                 : tab === "bulk"
-                  ? "LICENSES / BULK GENERATOR"
+                  ? "GIẤY PHÉP / TẠO HÀNG LOẠT"
                   : tab === "devices"
-                    ? "DEVICES / MANAGER"
+                    ? "THIẾT BỊ / QUẢN LÝ"
                     : tab === "guide"
-                      ? "DOCS / INTEGRATION"
-                      : "OVERVIEW / LICENSES"}
+                      ? "TÀI LIỆU / TÍCH HỢP"
+                      : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
               {tab === "admin"
@@ -1078,13 +1078,13 @@ export default function Dashboard() {
                 : tab === "getkey"
                 ? "Quản lí link getkey"
                 : tab === "shortlinks"
-                ? "Shortlink Manager"
+                ? "Quản lý liên kết rút gọn"
                 : tab === "products"
                 ? "Quản lý sản phẩm"
                 : tab === "bulk"
-                  ? "Bulk License Generator"
+                  ? "Tạo giấy phép hàng loạt"
                   : tab === "devices"
-                    ? "Device Manager"
+                    ? "Quản lý thiết bị"
                     : tab === "guide"
                       ? "Hướng dẫn tích hợp"
                       : "Quản lý License Key"}
@@ -1597,7 +1597,7 @@ export default function Dashboard() {
                       <input
                         value={prodName}
                         onChange={(e) => setProdName(e.target.value)}
-                        placeholder="MR0C Desktop App"
+                        placeholder="Ứng dụng MR0C trên máy tính"
                         required
                       />
                     </label>
@@ -2346,7 +2346,7 @@ export default function Dashboard() {
                   <div>
                     <div className="mono">{d.device_id}</div>
                     <div className="muted" style={{ fontSize: 12 }}>
-                      {d.device_name || "Unnamed device"}
+                      {d.device_name || "Thiết bị chưa đặt tên"}
                     </div>
                   </div>
                   <div className="muted" style={{ fontSize: 12, textAlign: "right" }}>
