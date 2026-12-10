@@ -8,7 +8,7 @@ export type Product = {
   created_at: string;
   updated_at?: string;
   license_count?: number;
-  device_count?: number;
+  device_count?: number;\n  getkey_daily_limit?: number | null;\n  settings?: Record<string, unknown>;
 };
 
 export type LicenseDevice = {
