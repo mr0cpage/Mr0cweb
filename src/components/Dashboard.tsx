@@ -108,7 +108,8 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("keys");
   const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
-  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || !!({ "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" } as Record<string,string>)[permission] && !!access?.permissions.includes(({ "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" } as Record<string,string>)[permission]);
+  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
+  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || (!!impliedPermissions[permission] && !!access?.permissions.includes(impliedPermissions[permission]));
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -204,7 +205,7 @@ export default function Dashboard() {
       if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
       if (active) {
         setAccess({ isOwner: data.isOwner === true, permissions: data.permissions || [] });
-        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view")) setTab("internal");
+        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab("internal");
       }
     }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
     return () => { active = false; };
