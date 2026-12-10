@@ -7,6 +7,7 @@ import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
 import WorkspaceHub from "@/components/WorkspaceHub";
+import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -1061,6 +1062,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
+      <GlobalCommandPalette onNavigate={navTo} />
       <section className="main">
         <header className="topbar">
           <div>
