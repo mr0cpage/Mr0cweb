@@ -53,7 +53,11 @@ export async function DELETE(request: NextRequest) {
   const gate = await requireAdmin();
   if (gate.response) return gate.response;
 
-  const body = await request.json().catch(() => ({}));
+  const parsedBody: unknown = await request.json().catch(() => ({}));
+  const body: Record<string, unknown> =
+    parsedBody !== null && typeof parsedBody === "object" && !Array.isArray(parsedBody)
+      ? parsedBody as Record<string, unknown>
+      : {};
   const db = gate.admin!.db;
 
   if (body.all === true) {
@@ -68,9 +72,10 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ deleted: ids.length });
   }
 
-  const ids: string[] = Array.isArray(body.ids)
-    ? [...new Set(body.ids.filter((id: unknown): id is string => typeof id === "string" && id.length > 0))]
-    : [];
+  const rawIds: unknown[] = Array.isArray(body.ids) ? body.ids : [];
+  const ids: string[] = Array.from(
+    new Set(rawIds.filter((id): id is string => typeof id === "string" && id.length > 0))
+  );
   if (!ids.length) return NextResponse.json({ error: "Chưa chọn link nào để xóa." }, { status: 400 });
   if (ids.length > 1000) return NextResponse.json({ error: "Chỉ có thể xóa tối đa 1000 link mỗi lần." }, { status: 400 });
 
