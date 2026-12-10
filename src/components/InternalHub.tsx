@@ -61,7 +61,7 @@ export default function InternalHub({mode}:{mode:Mode}){
    let attachment_path="";
    if(file){const form=new FormData();form.append("file",file);const uploaded=await request("/api/internal",{method:"POST",body:form});attachment_path=uploaded.path;}
    await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"send",content:text,attachment_path})});
-   setText("");setFile(null);await refresh(false);
+   setText("");setFile(null);await refresh();
   }catch(e){setNotice(e instanceof Error?e.message:"Gửi tin nhắn thất bại.");}
   finally{setBusy(false);}
  }
@@ -70,21 +70,21 @@ export default function InternalHub({mode}:{mode:Mode}){
    if(action==="edit"){const content=window.prompt("Chỉnh sửa tin nhắn:",m.content);if(content===null)return;await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,id:m.id,content})});}
    else if(action==="revoke"){if(!window.confirm("Thu hồi tin nhắn này?"))return;await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,id:m.id})});}
    else await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"pin",id:m.id,pinned:!m.is_pinned})});
-   await refresh(false);
+   await refresh();
   }catch(e){setNotice(e instanceof Error?e.message:"Không thực hiện được.");}
  }
  async function createPoll(){
   const options=pollOptions.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"poll",question:pollQuestion,options})});setPollQuestion("");setPollOptions("Có\nKhông");setShowPoll(false);await refresh(false);}
+  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"poll",question:pollQuestion,options})});setPollQuestion("");setPollOptions("Có\nKhông");setShowPoll(false);await refresh();}
   catch(e){setNotice(e instanceof Error?e.message:"Tạo bình chọn thất bại.");}
  }
  async function vote(poll:Poll,option_id:string){
-  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"vote",poll_id:poll.id,option_id})});await refresh(false);}
+  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"vote",poll_id:poll.id,option_id})});await refresh();}
   catch(e){setNotice(e instanceof Error?e.message:"Bình chọn thất bại.");}
  }
  async function deletePoll(poll:Poll){
   if(!window.confirm("Xóa bình chọn này?"))return;
-  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"delete-poll",poll_id:poll.id})});await refresh(false);}
+  try{await request("/api/internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"delete-poll",poll_id:poll.id})});await refresh();}
   catch(e){setNotice(e instanceof Error?e.message:"Không xóa được bình chọn.");}
  }
  async function createAccount(){
@@ -105,7 +105,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  }
  function patchAccount(a:Account,patch:Partial<Account>&{password?:string}){setEditing(v=>({...v,[a.user_id]:{...(v[a.user_id]||{}),...patch}}));}
  async function saveProfile(){
-  try{await request("/api/internal/profile",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(profile)});setShowProfile(false);await refresh(true);setNotice("Đã cập nhật hồ sơ.");}
+  try{await request("/api/internal/profile",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(profile)});setShowProfile(false);await refresh();setNotice("Đã cập nhật hồ sơ.");}
   catch(e){setNotice(e instanceof Error?e.message:"Cập nhật hồ sơ thất bại.");}
  }
  function insertTag(tag:string){setText(v=>(v? v+" ":"")+"@"+tag+" ");}
@@ -148,7 +148,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  return <section style={{display:"grid",gap:12}}>
   <div style={{...panel,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
    <div><b>Nhóm nội bộ MR0C</b><div style={{fontSize:12,color:"var(--muted)"}}>Phòng chat riêng của Chủ server và quản trị phụ.</div></div>
-   <div style={{display:"flex",gap:7}}><button style={secondary} onClick={()=>setShowProfile(v=>!v)}>Hồ sơ của tôi</button><button style={secondary} onClick={()=>void refresh(true)}><RefreshCw size={15}/> Làm mới</button></div>
+   <div style={{display:"flex",gap:7}}><button style={secondary} onClick={()=>setShowProfile(v=>!v)}>Hồ sơ của tôi</button><button style={secondary} onClick={()=>void refresh()}><RefreshCw size={15}/> Làm mới</button></div>
   </div>
   {showProfile&&<div style={{...panel,display:"grid",gap:8}}><b>Chỉnh sửa hồ sơ</b>{self?.admin_tag!=="OWNER"&&<label style={labelStyle}>ID / Tag<input style={field} value={profile.admin_tag} onChange={e=>setProfile(v=>({...v,admin_tag:e.target.value}))}/></label>}<label style={labelStyle}>Tên hiển thị<input style={field} value={profile.display_name} onChange={e=>setProfile(v=>({...v,display_name:e.target.value}))}/></label><label style={labelStyle}>Avatar URL<input style={field} value={profile.avatar_url} onChange={e=>setProfile(v=>({...v,avatar_url:e.target.value}))} placeholder="https://..."/></label><button style={btn} onClick={()=>void saveProfile()}><Save size={15}/> Lưu hồ sơ</button></div>}
   {notice&&<div role="status" style={panel}>{notice}</div>}
