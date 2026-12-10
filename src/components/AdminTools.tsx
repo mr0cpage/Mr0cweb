@@ -13,7 +13,7 @@ const button: CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px"
 const toLocalInput = (value: string | null | undefined) => { if (!value) return ""; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 export default function AdminTools({ products }: Props) {
-  const [maintenance, setMaintenance] = useState<any>({ enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
+  const [maintenance, setMaintenance] = useState<any>({ enabled: false, manual_enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
   const [events, setEvents] = useState<Row[]>([]);
   const [activity, setActivity] = useState<Row[]>([]);
   const [notifications, setNotifications] = useState<Row[]>([]);
@@ -67,6 +67,18 @@ export default function AdminTools({ products }: Props) {
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [theme]);
+
+  async function toggleManualMaintenance() {
+    setBusy(true); setNotice("");
+    const next = !maintenance.manual_enabled;
+    try {
+      const data = await request("/api/maintenance", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "toggle_manual", manual_enabled: next }) });
+      setMaintenance((v: any) => ({ ...v, ...data.settings, starts_at: toLocalInput(data.settings.starts_at), ends_at: toLocalInput(data.settings.ends_at) }));
+      setNotice(next ? "Đã bật bảo trì ngay lập tức." : "Đã dừng bảo trì thủ công.");
+      await load();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Không thể đổi trạng thái bảo trì."); }
+    finally { setBusy(false); }
+  }
 
   async function saveMaintenance() {
     setBusy(true); setNotice("");
@@ -170,15 +182,22 @@ export default function AdminTools({ products }: Props) {
       <div style={panel}>
         <h2 style={{ margin: 0 }}>Chế độ bảo trì</h2>
         <p style={{ color: "var(--muted)", margin: 0, fontSize: 13 }}>Khóa Xác thực giấy phép và GET KEY trong phạm vi đã chọn. Dữ liệu và kho link được giữ nguyên.</p>
-        <label style={{ ...field, display: "flex", alignItems: "center", gap: 10 }}><input type="checkbox" checked={!!maintenance.enabled} onChange={e => setMaintenance((v: any) => ({ ...v, enabled: e.target.checked }))} style={{ width: 18 }} /> Bật bảo trì thủ công</label>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <button type="button" disabled={busy} onClick={() => void toggleManualMaintenance()} style={{ ...button, background: maintenance.manual_enabled ? "#b45309" : "var(--blue2)" }}>
+            {maintenance.manual_enabled ? "DỪNG BẢO TRÌ NGAY" : "BẬT BẢO TRÌ NGAY"}
+          </button>
+          <span style={{ color: maintenance.manual_enabled ? "#d97706" : "var(--muted)", fontSize: 13, fontWeight: 700 }}>
+            {maintenance.manual_enabled ? "Đang bật bảo trì thủ công" : "Bảo trì thủ công đang tắt"}
+          </span>
+        </div>
         <label style={field}>Thông báo hiển thị<input style={input} maxLength={500} value={maintenance.message || ""} onChange={e => setMaintenance((v: any) => ({ ...v, message: e.target.value }))} /></label>
         <label style={field}>Phạm vi<select style={input} value={maintenance.scope || "all"} onChange={e => setMaintenance((v: any) => ({ ...v, scope: e.target.value }))}><option value="all">Toàn bộ sản phẩm</option><option value="selected">Chỉ sản phẩm đã chọn</option></select></label>
         {maintenance.scope === "selected" && <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>{products.map(p => <label key={p.id} style={{ ...field, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={(maintenance.product_ids || []).includes(p.product_id)} onChange={e => setMaintenance((v: any) => ({ ...v, product_ids: e.target.checked ? [...(v.product_ids || []), p.product_id] : (v.product_ids || []).filter((x: string) => x !== p.product_id) }))} />{p.name}</label>)}</div>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
-          <label style={field}>Bắt đầu (để trống = không đặt lịch)<input type="datetime-local" style={input} value={maintenance.starts_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, starts_at: e.target.value }))} /></label>
-          <label style={field}>Kết thúc<input type="datetime-local" style={input} value={maintenance.ends_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, ends_at: e.target.value }))} /></label>
+          <label style={field}>Lịch tự động — Bắt đầu<input type="datetime-local" style={input} value={maintenance.starts_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, starts_at: e.target.value }))} /></label>
+          <label style={field}>Lịch tự động — Kết thúc<input type="datetime-local" style={input} value={maintenance.ends_at || ""} onChange={e => setMaintenance((v: any) => ({ ...v, ends_at: e.target.value }))} /></label>
         </div>
-        <button disabled={busy} style={button} onClick={() => void saveMaintenance()}>Lưu cấu hình bảo trì</button>
+        <button disabled={busy} style={button} onClick={() => void saveMaintenance()}>Lưu lịch bảo trì</button>
       </div>
       <div style={panel}><h3 style={{ margin: 0 }}>Lịch sử bảo trì</h3>{events.length ? events.map((x:any) => <div key={x.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 9, fontSize: 12 }}><b>{x.action}</b> · {new Date(x.created_at).toLocaleString("vi-VN")}<div style={{ color: "var(--muted)" }}>{JSON.stringify(x.details)}</div></div>) : <p style={{ color: "var(--muted)" }}>Chưa có lịch sử.</p>}</div>
       <div style={panel}><h3 style={{ margin: 0 }}>Giới hạn GetKey theo sản phẩm</h3><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Để trống để không giới hạn. Giới hạn tính theo ngày UTC và được kiểm tra đồng bộ ở database.</p>{products.map(p => <div key={p.id} style={{ display: "grid", gridTemplateColumns: "1fr minmax(90px,160px) auto", gap: 8, alignItems: "center" }}><b>{p.name}</b><input style={input} type="number" min="1" max="100000" placeholder="Không giới hạn" value={limits[p.id] ?? ""} onChange={e => setLimits(v => ({ ...v, [p.id]: e.target.value }))}/><button style={button} disabled={busy} onClick={() => void saveLimit(p)}>Lưu</button></div>)}</div>
