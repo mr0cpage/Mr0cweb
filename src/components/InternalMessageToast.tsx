@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {MessageCircle, X} from "lucide-react";
-type Notice={id:string;sender_user_id:string;sender_name:string;content:string};
+type Notice={id:string;sender_user_id:string|null;sender_name:string;content:string};
 export default function InternalMessageToast({onOpen}:{onOpen:()=>void}){
  const [notice,setNotice]=useState<Notice|null>(null);
  useEffect(()=>{
