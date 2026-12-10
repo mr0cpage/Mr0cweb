@@ -159,7 +159,7 @@ export async function GET(request: NextRequest) {
 
   if (q) {
     enriched = enriched.filter((k) =>
-      String(k.key).toUpperCase().includes(q)
+      String((k as Record<string, unknown>).key ?? "").toUpperCase().includes(q)
     );
   }
 
