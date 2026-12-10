@@ -108,7 +108,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("keys");
   const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
-  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
+  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
   const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || (!!impliedPermissions[permission] && !!access?.permissions.includes(impliedPermissions[permission]));
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
@@ -1622,13 +1622,13 @@ export default function Dashboard() {
                   >
                     <Download size={17} /> DOWNLOAD PRODUCT INTEGRATION PROMPT
                   </button>
-                  <button
+                  {isOwner && (<button
                     className="primary"
                     type="button"
                     onClick={() => setShowProductForm(!showProductForm)}
                   >
                     <Plus size={17} /> Thêm sản phẩm
-                  </button>
+                  </button>)}
                 </div>
               </div>
 
@@ -1770,7 +1770,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Đổi tên"
-                              onClick={() => renameProduct(p)}
+                              onClick={() = disabled={!isOwner}> renameProduct(p)}
                             >
                               <Pencil size={14} />
                             </button>
@@ -1778,7 +1778,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title={p.is_active ? "Vô hiệu hóa" : "Kích hoạt"}
-                              onClick={() => toggleProduct(p)}
+                              onClick={() = disabled={!isOwner}> toggleProduct(p)}
                             >
                               <Power size={14} />
                             </button>
@@ -1786,7 +1786,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
-                              onClick={() => deleteProduct(p)}
+                              onClick={() = disabled={!isOwner}> deleteProduct(p)}
                             >
                               <Trash2 size={14} />
                             </button>
