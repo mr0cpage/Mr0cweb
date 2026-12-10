@@ -10,6 +10,7 @@ const panel: CSSProperties = { background: "var(--panel)", border: "1px solid va
 const field: CSSProperties = { display: "grid", gap: 6, color: "var(--text2)", fontSize: 12 };
 const input: CSSProperties = { background: "var(--bg2)", border: "1px solid var(--line2)", borderRadius: 8, color: "var(--text)", padding: "10px 12px", width: "100%" };
 const button: CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px", color: "white", background: "var(--blue2)", fontWeight: 700, cursor: "pointer" };
+const toLocalInput = (value: string | null | undefined) => { if (!value) return ""; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 export default function AdminTools({ products }: Props) {
   const [maintenance, setMaintenance] = useState<any>({ enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
@@ -47,7 +48,7 @@ export default function AdminTools({ products }: Props) {
         request("/api/admin-tools?view=notifications"), request("/api/admin-tools?view=backups"),
         request("/api/admin-tools?view=metrics"), request("/api/admin-tools?view=getkey-history"), request("/api/admin-tools?view=preferences"),
       ]);
-      setMaintenance({ ...m.settings, starts_at: m.settings.starts_at ? new Date(m.settings.starts_at).toISOString().slice(0,16) : "", ends_at: m.settings.ends_at ? new Date(m.settings.ends_at).toISOString().slice(0,16) : "" });
+      setMaintenance({ ...m.settings, starts_at: toLocalInput(m.settings.starts_at), ends_at: toLocalInput(m.settings.ends_at) });
       setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);
       if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
       setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
@@ -62,7 +63,7 @@ export default function AdminTools({ products }: Props) {
     setBusy(true); setNotice("");
     try {
       const data = await request("/api/maintenance", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...maintenance, starts_at: maintenance.starts_at ? new Date(maintenance.starts_at).toISOString() : null, ends_at: maintenance.ends_at ? new Date(maintenance.ends_at).toISOString() : null }) });
-      setMaintenance((v: any) => ({ ...v, ...data.settings, starts_at: data.settings.starts_at ? new Date(data.settings.starts_at).toISOString().slice(0,16) : "", ends_at: data.settings.ends_at ? new Date(data.settings.ends_at).toISOString().slice(0,16) : "" }));
+      setMaintenance((v: any) => ({ ...v, ...data.settings, starts_at: toLocalInput(data.settings.starts_at), ends_at: toLocalInput(data.settings.ends_at) }));
       setNotice("Đã lưu cấu hình bảo trì."); await load();
     } catch (e) { setNotice(e instanceof Error ? e.message : "Lưu thất bại."); }
     finally { setBusy(false); }
