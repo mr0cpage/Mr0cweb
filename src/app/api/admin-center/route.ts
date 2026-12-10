@@ -144,6 +144,18 @@ export async function POST(request: NextRequest) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ request: data }, { status: 201 });
   }
+  if (action === "test-webhook") {
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) return fail("Thiếu webhook ID.");
+    const { data: endpoint, error: endpointError } = await db.from("webhook_endpoints").select("id,is_active").eq("id", id).maybeSingle();
+    if (endpointError || !endpoint || !endpoint.is_active) return fail("Webhook không tồn tại hoặc đang tắt.", 404);
+    const { data, error } = await db.from("webhook_deliveries").insert({
+      endpoint_id: id, event_type: "webhook.test", payload: { message: "MR0C webhook test", requested_at: new Date().toISOString() },
+      attempt_count: 0, success: false, next_attempt_at: new Date().toISOString(),
+    }).select("id").single();
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ ok: true, delivery_id: data.id }, { status: 201 });
+  }
   return fail("Thao tác không được hỗ trợ.");
 }
 
@@ -178,6 +190,24 @@ export async function PATCH(request: NextRequest) {
   }
   if (body.action === "toggle-webhook" && typeof body.id === "string") {
     const { error } = await db.from("webhook_endpoints").update({ is_active: Boolean(body.is_active), updated_at: new Date().toISOString() }).eq("id", body.id);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "toggle-task" && typeof body.id === "string") {
+    const { data: task, error: taskError } = await db.from("scheduled_tasks").select("id,schedule,timezone").eq("id", body.id).maybeSingle();
+    if (taskError || !task) return fail("Không tìm thấy lịch tác vụ.", 404);
+    const enabled = Boolean(body.is_active);
+    const next_run_at = enabled ? getNextCronRun(task.schedule, task.timezone || "Asia/Ho_Chi_Minh") : null;
+    if (enabled && !next_run_at) return fail("Không tính được lần chạy tiếp theo.");
+    const { error } = await db.from("scheduled_tasks").update({ is_active: enabled, next_run_at, locked_at: null }).eq("id", body.id);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "retry-webhook-delivery" && typeof body.id === "string") {
+    const { error } = await db.from("webhook_deliveries").update({
+      success: false, attempt_count: 0, next_attempt_at: new Date().toISOString(), locked_at: null,
+      last_error: null, response_status: null, response_excerpt: null, delivered_at: null, updated_at: new Date().toISOString(),
+    }).eq("id", body.id).eq("success", false);
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ok: true });
   }
