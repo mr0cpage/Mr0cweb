@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { queueWebhookEvent } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,7 @@ export async function PUT(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  await queueWebhookEvent(gate.admin!.db, "product.updated", { product_id: data.product_id, name: data.name, current_version: data.current_version, is_active: data.is_active });
   return NextResponse.json({ product: data });
 }
 
