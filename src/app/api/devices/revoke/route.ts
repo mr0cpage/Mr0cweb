@@ -14,37 +14,41 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";
 
-  if (!id) {
-    return NextResponse.json({ error: "Thiếu ID thiết bị." }, { status: 400 });
-  }
+  if (!id) return NextResponse.json({ error: "Thiếu ID thiết bị." }, { status: 400 });
 
-  const { data: existing, error: fetchErr } = await gate.admin!.db
+  const db = gate.admin!.db;
+  const { data: device, error: fetchError } = await db
     .from("license_devices")
-    .select("id, revoked")
+    .select("id,device_id,device_name")
     .eq("id", id)
     .single();
+  if (fetchError || !device) return NextResponse.json({ error: "Không tìm thấy thiết bị." }, { status: 404 });
 
-  if (fetchErr || !existing) {
-    return NextResponse.json(
-      { error: "Không tìm thấy thiết bị." },
-      { status: 404 }
-    );
+  const { data: existingBan, error: banLookupError } = await db
+    .from("global_device_bans")
+    .select("device_id")
+    .eq("device_id", device.device_id)
+    .maybeSingle();
+  if (banLookupError) return NextResponse.json({ error: banLookupError.message }, { status: 500 });
+
+  if (existingBan) {
+    const { error: deleteError } = await db.from("global_device_bans").delete().eq("device_id", device.device_id);
+    if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    const { error: clearError } = await db.from("license_devices").update({ revoked: false, revoked_at: null }).eq("device_id", device.device_id);
+    if (clearError) return NextResponse.json({ error: clearError.message }, { status: 500 });
+    await db.from("admin_activity_logs").insert({ action: "device_unbanned", entity_type: "device", entity_id: device.device_id, summary: "Bỏ cấm thiết bị toàn hệ thống: " + device.device_id, actor_id: gate.admin!.user.id });
+    return NextResponse.json({ ok: true, banned: false, device_id: device.device_id });
   }
 
-  if (existing.revoked) {
-    return NextResponse.json({ ok: true, already_revoked: true });
-  }
-
-  const { data, error } = await gate.admin!.db
-    .from("license_devices")
-    .update({ revoked: true, revoked_at: new Date().toISOString() })
-    .eq("id", id)
-    .select("*")
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true, device: data });
+  const { error: insertError } = await db.from("global_device_bans").insert({
+    device_id: device.device_id,
+    device_name: device.device_name,
+    reason: "Thiết bị của bạn đã bị cấm do vi phạm",
+    created_by: gate.admin!.user.id,
+  });
+  if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
+  const { error: markError } = await db.from("license_devices").update({ revoked: true, revoked_at: new Date().toISOString() }).eq("device_id", device.device_id);
+  if (markError) return NextResponse.json({ error: markError.message }, { status: 500 });
+  await db.from("admin_activity_logs").insert({ action: "device_banned", entity_type: "device", entity_id: device.device_id, summary: "Cấm thiết bị toàn hệ thống: " + device.device_id, actor_id: gate.admin!.user.id });
+  return NextResponse.json({ ok: true, banned: true, device_id: device.device_id });
 }
