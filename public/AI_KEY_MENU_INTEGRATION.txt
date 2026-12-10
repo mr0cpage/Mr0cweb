@@ -115,7 +115,7 @@ Tạo device_id phù hợp với nền tảng và lưu bền vững:
 - Desktop: UUID lưu trong thư mục dữ liệu người dùng của ứng dụng.
 - Mobile: UUID lưu trong local/secure storage phù hợp.
 
-Không tạo UUID mới ở mỗi lần gọi API, mỗi lần tải lại trang hoặc mỗi lần mở app.
+Không tạo UUID mới ở mỗi lần gọi API, mỗi lần tải lại trang hoặc mỗi lần mở app. Dùng cùng một device_id ổn định cho tất cả sản phẩm MR0C trên cùng thiết bị; không tạo ID riêng theo từng License hoặc từng sản phẩm.
 Không dùng giá trị do người dùng tùy ý nhập làm device_id.
 
 --------------------------------------------------------------------------------
