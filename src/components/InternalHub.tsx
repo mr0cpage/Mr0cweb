@@ -105,7 +105,7 @@ export default function InternalHub({mode}:{mode:Mode}){
   catch(e){setNotice(e instanceof Error?e.message:"Lưu tài khoản thất bại.");}
  }
  async function removeAccount(a:Account){
-  if(!window.confirm("Thu hồi tài khoản "+a.display_name+"? Tài khoản sẽ không đăng nhập được nữa; lịch sử chat được giữ lại."))return;
+  if(!window.confirm("Thu hồi tài khoản "+a.display_name+"? Tài khoản sẽ bị khóa khỏi Manager; có thể mở lại sau. Lịch sử chat được giữ lại."))return;
   try{await request("/api/subadmins?user_id="+encodeURIComponent(a.user_id),{method:"DELETE"});setNotice("Đã thu hồi tài khoản.");await loadAccounts();}
   catch(e){setNotice(e instanceof Error?e.message:"Thu hồi thất bại.");}
  }
