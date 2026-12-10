@@ -32,9 +32,12 @@ export async function GET(){
   }));
   const currentProfile=gate.admin!.profile;
   const self={user_id:gate.admin!.user.id,username:currentProfile?.username||"owner",admin_tag:currentProfile?.admin_tag||"OWNER",display_name:currentProfile?.display_name||(gate.admin!.user.user_metadata?.full_name as string)||"Chủ server",avatar_url:currentProfile?.avatar_url||(gate.admin!.user.user_metadata?.avatar_url as string)||null};
-  const {data:authUsers}=await db.auth.admin.listUsers({page:1,perPage:1000});
-  const ownerUser=authUsers?.users?.find(u=>u.app_metadata?.role==="admin");
-  const ownerMember=ownerUser?{user_id:ownerUser.id,username:"owner",admin_tag:"OWNER",display_name:(ownerUser.user_metadata?.full_name as string)||"Chủ server",avatar_url:(ownerUser.user_metadata?.avatar_url as string)||null}:null;
+  let ownerMember:Member | null = gate.admin!.role==="owner" ? self : null;
+  if(gate.admin!.role!=="owner"){
+    const {data:authUsers}=await db.auth.admin.listUsers({page:1,perPage:1000});
+    const ownerUser=authUsers?.users?.find(u=>u.app_metadata?.role==="admin");
+    ownerMember=ownerUser?{user_id:ownerUser.id,username:"owner",admin_tag:"OWNER",display_name:(ownerUser.user_metadata?.full_name as string)||"Chủ server",avatar_url:(ownerUser.user_metadata?.avatar_url as string)||null}:null;
+  }
   const members=[...(ownerMember?[ownerMember]:[]),...(accounts||[]).filter(a=>a.user_id!==ownerMember?.user_id)];
   if(!members.some(m=>m.user_id===self.user_id))members.push(self);
   return NextResponse.json({messages:enriched,members,self,role:gate.admin!.role,permissions:gate.admin!.permissions});
