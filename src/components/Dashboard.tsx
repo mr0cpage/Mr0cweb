@@ -754,6 +754,25 @@ export default function Dashboard() {
     setBusy(false);
   }
 
+  async function downloadKeyMenuPrompt() {
+    try {
+      const res = await fetch("/AI_KEY_MENU_INTEGRATION.txt");
+      if (!res.ok) throw new Error("Prompt file not found");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "AI_KEY_MENU_INTEGRATION.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      flash("Đã tải AI_KEY_MENU_INTEGRATION.txt");
+    } catch {
+      flash("Tải Prompt nhập Key thất bại.", true);
+    }
+  }
+
   function downloadProductIntegrationPrompt() {
     try {
       const blob = new Blob([PRODUCT_INTEGRATION_PROMPT], {
@@ -2111,6 +2130,23 @@ export default function Dashboard() {
               </div>
               <p className="muted" style={{ fontSize: 12 }}>
                 File: <code>AI_LICENSE_INTEGRATION.txt</code>
+              </p>
+              <div style={{ marginTop: 18 }}>
+                <h3>Prompt 2 — Add Key Entry Menu</h3>
+                <p className="muted">
+                  Hướng dẫn AI thêm màn hình nhập License Key trước menu game/sản phẩm.
+                  Chỉ hiện menu chính sau khi MR0C xác thực Key thành công.
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={downloadKeyMenuPrompt}
+                >
+                  <Download size={17} /> DOWNLOAD KEY MENU PROMPT
+                </button>
+              </div>
+              <p className="muted" style={{ fontSize: 12 }}>
+                File: <code>AI_KEY_MENU_INTEGRATION.txt</code>
               </p>
             </div>
           )}
