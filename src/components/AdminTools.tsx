@@ -29,6 +29,7 @@ export default function AdminTools({ products }: Props) {
   const [theme, setTheme] = useState("dark");
   const [widgets, setWidgets] = useState<string[]>(["stats", "recent_activity", "notifications", "analytics"]);
   const [limits, setLimits] = useState<Record<string, string>>({});
+  const [productFields, setProductFields] = useState<Record<string, { name: string; description: string; version: string }>>({});
   const [tab, setTab] = useState("maintenance");
 
   const request = useCallback(async (url: string, init?: RequestInit) => {
@@ -49,6 +50,7 @@ export default function AdminTools({ products }: Props) {
       setEvents(m.events || []); setActivity(a.rows || []); setNotifications(n.rows || []); setBackups(b.rows || []); setMetrics(stats); setHistory(h.rows || []);
       if (pref.preferences) { setTheme(pref.preferences.theme || "dark"); setWidgets(pref.preferences.layout?.widgets || ["stats", "recent_activity", "notifications", "analytics"]); }
       setLimits(Object.fromEntries(products.map((p) => [p.id, p.getkey_daily_limit == null ? "" : String(p.getkey_daily_limit)])));
+      setProductFields(Object.fromEntries(products.map((p) => [p.id, { name: p.name, description: p.description || "", version: p.current_version || "" }])));
     } catch (e) { setNotice(e instanceof Error ? e.message : "Không tải được dữ liệu."); }
   }, [request, products]);
 
@@ -74,6 +76,16 @@ export default function AdminTools({ products }: Props) {
       await request("/api/products/" + product.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ getkey_daily_limit: value }) });
       setNotice("Đã cập nhật giới hạn GetKey cho " + product.name + "."); await load();
     } catch (e) { setNotice(e instanceof Error ? e.message : "Cập nhật thất bại."); }
+    finally { setBusy(false); }
+  }
+
+  async function saveProductSettings(product: Product) {
+    setBusy(true);
+    try {
+      const fields = productFields[product.id];
+      await request("/api/products/" + product.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: fields.name, description: fields.description, current_version: fields.version }) });
+      setNotice("Đã lưu cài đặt sản phẩm " + product.name + ".");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Lưu cài đặt thất bại."); }
     finally { setBusy(false); }
   }
 
@@ -135,7 +147,7 @@ export default function AdminTools({ products }: Props) {
     catch (e) { setNotice(e instanceof Error ? e.message : "Lưu tùy chỉnh thất bại."); }
   }
 
-  const tabs = [["maintenance","Bảo trì"],["activity","Nhật ký"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["settings","Tùy chỉnh"]];
+  const tabs = [["maintenance","Bảo trì"],["activity","Nhật ký"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Phân tích"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
   return <section style={{ display: "grid", gap: 16 }}>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
@@ -177,6 +189,7 @@ export default function AdminTools({ products }: Props) {
       <div style={panel}><h3 style={{ margin: 0 }}>Bản sao lưu đã tạo</h3>{backups.map(b => <div key={b.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", borderTop: "1px solid var(--line)", padding: "10px 0" }}><div><b>{b.label}</b><div style={{ color: "var(--muted)", fontSize: 12 }}>{new Date(b.created_at).toLocaleString("vi-VN")} {b.restored_at ? "· Đã khôi phục" : ""}</div></div><button style={button} disabled={busy} onClick={() => void restoreBackup(b.id)}>Khôi phục</button></div>)}</div>
     </>}
 
+    {tab === "product-settings" && <div style={panel}><h2 style={{ margin: 0 }}>Product Settings</h2><p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Chỉnh tên hiển thị, mô tả và phiên bản cho từng sản phẩm.</p>{products.map(p => { const v = productFields[p.id] || { name: p.name, description: p.description || "", version: p.current_version || "" }; return <div key={p.id} style={{ display: "grid", gap: 9, borderTop: "1px solid var(--line)", paddingTop: 12 }}><b>{p.product_id}</b><label style={field}>Tên<input style={input} value={v.name} onChange={e => setProductFields(s => ({ ...s, [p.id]: { ...v, name: e.target.value } }))}/></label><label style={field}>Mô tả<textarea style={input} value={v.description} onChange={e => setProductFields(s => ({ ...s, [p.id]: { ...v, description: e.target.value } }))}/></label><label style={field}>Phiên bản<input style={input} value={v.version} onChange={e => setProductFields(s => ({ ...s, [p.id]: { ...v, version: e.target.value } }))}/></label><button style={button} disabled={busy} onClick={() => void saveProductSettings(p)}>Lưu {p.name}</button></div>; })}</div>}
     {tab === "settings" && <div style={panel}><h2 style={{ margin: 0 }}>Tùy chỉnh dashboard</h2><label style={field}>Giao diện<select style={input} value={theme} onChange={e => setTheme(e.target.value)}><option value="dark">Tối</option><option value="light">Sáng</option><option value="system">Theo thiết bị</option></select></label><div style={{ display: "grid", gap: 8 }}>{[["stats","Thẻ thống kê"],["recent_activity","Hoạt động gần đây"],["notifications","Thông báo"],["analytics","Phân tích"]].map(([id,name]) => <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={widgets.includes(id)} onChange={e => setWidgets(v => e.target.checked ? [...v,id] : v.filter(x => x !== id))}/>{name}</label>)}</div><button style={button} onClick={() => void savePreferences()}>Lưu tùy chỉnh</button></div>}
   </section>;
 }
