@@ -282,8 +282,8 @@ export default function Dashboard() {
     );
   }
 
-  async function deleteGetkeyLinks(all = false) {
-    const ids = Array.from(selectedGetkeyIds);
+  async function deleteGetkeyLinks(all = false, selectedIds?: string[]) {
+    const ids = selectedIds ?? Array.from(selectedGetkeyIds);
     if (!all && !ids.length) {
       flash("Hãy chọn ít nhất một link để xóa.", true);
       return;
@@ -2128,7 +2128,7 @@ export default function Dashboard() {
                 {getkeyRows.map((r) => <tr key={r.id}>
                   <td><input type="checkbox" checked={selectedGetkeyIds.has(r.id)} onChange={() => toggleGetkeySelection(r.id)} aria-label={"Chọn link " + r.short_url}/></td>
                   <td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td>
-                  <td><button type="button" className="danger" disabled={busy} onClick={() => { setSelectedGetkeyIds(new Set([r.id])); void deleteGetkeyLinks(false); }}><Trash2 size={14}/> Xóa</button></td>
+                  <td><button type="button" className="danger" disabled={busy} onClick={() => void deleteGetkeyLinks(false, [r.id])}><Trash2 size={14}/> Xóa</button></td>
                 </tr>)}
               </tbody></table></div>
             </>
