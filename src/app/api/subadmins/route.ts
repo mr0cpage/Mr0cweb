@@ -117,10 +117,8 @@ export async function DELETE(request: NextRequest) {
   const db = gate.admin!.db;
   const {data:current,error} = await db.from("manager_subaccounts").select("user_id,display_name").eq("user_id",user_id).single();
   if (error || !current) return NextResponse.json({error:"Không tìm thấy quản trị phụ."},{status:404});
-  const {error:updateError} = await db.from("manager_subaccounts").update({
-    active:false, updated_at:new Date().toISOString()
-  }).eq("user_id",user_id);
-  if (updateError) return NextResponse.json({error:updateError.message},{status:500});
-  await db.from("admin_activity_logs").insert({action:"delete",entity_type:"subadmin",entity_id:user_id,summary:"Thu hồi tài khoản quản trị phụ: "+current.display_name,actor_id:gate.admin!.user.id});
-  return NextResponse.json({ok:true,message:"Đã thu hồi tài khoản. Lịch sử chat được giữ lại."});
+  await db.from("admin_activity_logs").insert({action:"delete",entity_type:"subadmin",entity_id:user_id,summary:"Xóa quản trị phụ: "+current.display_name,actor_id:gate.admin!.user.id});
+  const {error:deleteError} = await db.auth.admin.deleteUser(user_id);
+  if (deleteError) return NextResponse.json({error:deleteError.message},{status:500});
+  return NextResponse.json({ok:true,message:"Đã xóa tài khoản. Tin nhắn, bình chọn và ảnh trong lịch sử chat được giữ lại."});
 }
