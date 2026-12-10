@@ -16,6 +16,19 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ preferences: data });
   }
+  if (view === "expiring") {
+    const now = new Date();
+    const until = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const { data, error } = await db.from("license_keys")
+      .select("id,key,status,expires_at,created_at")
+      .eq("status", "active")
+      .gt("expires_at", now.toISOString())
+      .lte("expires_at", until.toISOString())
+      .order("expires_at", { ascending: true })
+      .limit(500);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ rows: data ?? [] });
+  }
   if (view === "getkey-history") {
     const { data, error } = await db.from("getkey_link_pool").select("id,product_id,short_url,created_at,claimed_at,created_by").order("claimed_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(300);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
