@@ -29,7 +29,7 @@ export async function getMaintenanceStatus(productId: string): Promise<Maintenan
   });
   const { data, error } = await db
     .from("system_maintenance")
-    .select("enabled,message,scope,product_ids,starts_at,ends_at")
+    .select("enabled,manual_enabled,message,scope,product_ids,starts_at,ends_at")
     .eq("id", 1)
     .maybeSingle();
 
@@ -60,8 +60,11 @@ export async function getMaintenanceStatus(productId: string): Promise<Maintenan
   const inScope = data.scope !== "selected" ||
     (Array.isArray(data.product_ids) && data.product_ids.includes(productId));
 
+  const legacyManual = data.manual_enabled == null && data.enabled && start === null && (end === null || now < end);
+  const manualActive = data.manual_enabled === true || legacyManual;
+
   return {
-    active: Boolean(inScope && (scheduled || (data.enabled && start === null && (end === null || now < end)))),
+    active: Boolean(inScope && (manualActive || scheduled)),
     message: typeof data.message === "string" && data.message.trim()
       ? data.message.trim()
       : DEFAULT_MAINTENANCE_MESSAGE,
