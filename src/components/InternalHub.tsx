@@ -41,22 +41,16 @@ export default function InternalHub({mode}:{mode:Mode}){
  const canModerate=isOwner||myPermissions.includes("chat.moderate");
 
  const request=useCallback(async(url:string,init?:RequestInit)=>{const res=await fetch(url,init);const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||"Yêu cầu thất bại.");return data;},[]);
- const refresh=useCallback(async(initial=false)=>{
+ const refresh=useCallback(async()=>{
   try{
    const data=await request("/api/internal");
    const next:Message[]=data.messages||[];
-   setMessages(previous=>{
-    if(!initial&&previous.length&&next.length){
-     const oldLast=previous[previous.length-1];
-     const newLast=next[next.length-1];
-    }
-    return next;
-   });
+   setMessages(next);
    setMembers(data.members||[]);setSelf(data.self||null);setIsOwner(data.role==="owner");setMyPermissions(data.permissions||[]);
    if(data.self)setProfile({admin_tag:data.self.admin_tag,display_name:data.self.display_name,avatar_url:data.self.avatar_url||""});
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
- useEffect(()=>{if(mode!=="chat")return;void refresh(true);const timer=setInterval(()=>void refresh(false),6000);return()=>clearInterval(timer);},[mode,refresh]);
+ useEffect(()=>{if(mode!=="chat")return;void refresh();const timer=setInterval(()=>void refresh(),6000);return()=>clearInterval(timer);},[mode,refresh]);
  const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts")void loadAccounts();},[mode,loadAccounts]);
 
