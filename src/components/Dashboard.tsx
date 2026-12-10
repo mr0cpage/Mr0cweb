@@ -133,7 +133,12 @@ export default function Dashboard() {
   const [shortlinkImport, setShortlinkImport] = useState("");
   const [shortlinkStats, setShortlinkStats] = useState({ total: 0, linked: 0, unlinked: 0 });
 
-  // GetKey Link4m inventory\n  const [getkeyRows, setGetkeyRows] = useState<any[]>([]);\n  const [getkeyProduct, setGetkeyProduct] = useState("");\n  const [getkeyLinks, setGetkeyLinks] = useState("");\n\n  // Link4m auto-generation (progress is driven client-side, one call per key)
+  // GetKey Link4m inventory
+  const [getkeyRows, setGetkeyRows] = useState<any[]>([]);
+  const [getkeyProduct, setGetkeyProduct] = useState("");
+  const [getkeyLinks, setGetkeyLinks] = useState("");
+
+  // Link4m auto-generation (progress is driven client-side, one call per key)
   const [genQuantity, setGenQuantity] = useState("10");
   const [genRunning, setGenRunning] = useState(false);
   const [genProgress, setGenProgress] = useState({ done: 0, total: 0, success: 0, fail: 0 });
