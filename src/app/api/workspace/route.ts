@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin";
+export const dynamic="force-dynamic";
+const fail=(error:string,status=400)=>NextResponse.json({error},{status});
+const str=(v:unknown,n=500)=>String(v??"").trim().slice(0,n);
+export async function GET(req:NextRequest){
+ const g=await requireAdmin();if(g.response)return g.response;const db=g.admin!.db,r=req.nextUrl.searchParams.get("resource")||"boards";
+ const map:Record<string,string>={boards:"kanban_boards",announcements:"manager_announcements",checklists:"checklist_lists",templates:"checklist_templates",assets:"manager_assets"};
+ if(!map[r])return fail("Mục không hợp lệ.");
+ const select=r==="boards"?"*,kanban_columns(*,kanban_cards(*))":r==="checklists"?"*,checklist_items(*)":"*";
+ const q=await db.from(map[r]).select(select).order("created_at",{ascending:false}).limit(500);
+ if(q.error)return fail(q.error.message,500);return NextResponse.json({rows:q.data||[]});
+}
+export async function POST(req:NextRequest){
+ const g=await requireAdmin();if(g.response)return g.response;const db=g.admin!.db,uid=g.admin!.user.id,b=await req.json().catch(()=>({})),a=str(b.action,50);
+ if(a==="create-board"){const name=str(b.name,100);if(!name)return fail("Nhập tên bảng.");const x=await db.from("kanban_boards").insert({name,description:str(b.description,1000),created_by:uid}).select("*").single();if(x.error)return fail(x.error.message,500);const c=await db.from("kanban_columns").insert(["Cần làm","Đang làm","Đang chờ","Hoàn thành"].map((name,position)=>({board_id:x.data.id,name,position})));if(c.error){await db.from("kanban_boards").delete().eq("id",x.data.id);return fail(c.error.message,500);}return NextResponse.json({board:x.data},{status:201});}
+ if(a==="create-card"){const board_id=str(b.board_id,80),column_id=str(b.column_id,80),title=str(b.title,180);if(!board_id||!column_id||!title)return fail("Thiếu bảng, cột hoặc tiêu đề.");const c=await db.from("kanban_columns").select("id").eq("id",column_id).eq("board_id",board_id).maybeSingle();if(!c.data)return fail("Cột không thuộc bảng.");const x=await db.from("kanban_cards").insert({board_id,column_id,title,description:str(b.description,4000),priority:["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal",due_at:b.due_at||null,created_by:uid}).select("*").single();if(x.error)return fail(x.error.message,500);return NextResponse.json({card:x.data},{status:201});}
+ if(a==="create-announcement"){const title=str(b.title,160),content=str(b.content,12000);if(!title||!content)return fail("Nhập tiêu đề và nội dung.");const x=await db.from("manager_announcements").insert({title,content,image_url:b.image_url||null,product_ids:Array.isArray(b.product_ids)?b.product_ids.slice(0,50):[],kind:["info","update","event"].includes(b.kind)?b.kind:"info",status:["draft","published","archived"].includes(b.status)?b.status:"draft",starts_at:b.starts_at||null,ends_at:b.ends_at||null,created_by:uid}).select("*").single();if(x.error)return fail(x.error.message,500);return NextResponse.json({announcement:x.data},{status:201});}
+ if(a==="create-checklist"){const title=str(b.title,160);if(!title)return fail("Nhập tên checklist.");const x=await db.from("checklist_lists").insert({title,description:str(b.description,2000),due_at:b.due_at||null,created_by:uid}).select("*").single();if(x.error)return fail(x.error.message,500);return NextResponse.json({checklist:x.data},{status:201});}
+ if(a==="create-checklist-item"){const list_id=str(b.list_id,80),title=str(b.title,300);if(!list_id||!title)return fail("Nhập nội dung mục.");const x=await db.from("checklist_items").insert({list_id,title}).select("*").single();if(x.error)return fail(x.error.message,500);return NextResponse.json({item:x.data},{status:201});}
+ if(a==="save-template"){const title=str(b.title,160),items=Array.isArray(b.items)?b.items.slice(0,100).map((x:unknown)=>str(x,300)).filter(Boolean):[];if(!title||!items.length)return fail("Mẫu cần tên và ít nhất một mục.");const x=await db.from("checklist_templates").insert({title,items,created_by:uid}).select("*").single();if(x.error)return fail(x.error.message,500);return NextResponse.json({template:x.data},{status:201});}
+ return fail("Thao tác không hợp lệ.");
+}
+export async function PATCH(req:NextRequest){
+ const g=await requireAdmin();if(g.response)return g.response;const db=g.admin!.db,b=await req.json().catch(()=>({})),id=str(b.id,80),a=str(b.action,50);if(!id)return fail("Thiếu ID.");
+ if(a==="move-card"){const card=await db.from("kanban_cards").select("board_id").eq("id",id).maybeSingle();if(!card.data)return fail("Không tìm thấy thẻ.",404);const col=await db.from("kanban_columns").select("id").eq("id",b.column_id).eq("board_id",card.data.board_id).maybeSingle();if(!col.data)return fail("Cột không hợp lệ.");const x=await db.from("kanban_cards").update({column_id:col.data.id,position:Number(b.position)||0,updated_at:new Date().toISOString()}).eq("id",id);if(x.error)return fail(x.error.message,500);return NextResponse.json({ok:true});}
+ if(a==="toggle-item"){const x=await db.from("checklist_items").update({is_done:!!b.is_done,completed_at:b.is_done?new Date().toISOString():null}).eq("id",id);if(x.error)return fail(x.error.message,500);return NextResponse.json({ok:true});}
+ if(a==="update-announcement"){const p:Record<string,unknown>={updated_at:new Date().toISOString()};for(const k of ["title","content","image_url","product_ids","kind","status","starts_at","ends_at"])if(b[k]!==undefined)p[k]=b[k];const x=await db.from("manager_announcements").update(p).eq("id",id);if(x.error)return fail(x.error.message,500);return NextResponse.json({ok:true});}
+ if(a==="update-asset"){const p:Record<string,unknown>={};for(const k of ["name","description","category"])if(b[k]!==undefined)p[k]=b[k];const x=await db.from("manager_assets").update(p).eq("id",id);if(x.error)return fail(x.error.message,500);return NextResponse.json({ok:true});}
+ return fail("Thao tác cập nhật không hợp lệ.");
+}
+export async function DELETE(req:NextRequest){
+ const g=await requireAdmin();if(g.response)return g.response;const db=g.admin!.db,id=str(req.nextUrl.searchParams.get("id"),80),r=req.nextUrl.searchParams.get("resource");const map:Record<string,string>={board:"kanban_boards",card:"kanban_cards",announcement:"manager_announcements",checklist:"checklist_lists",item:"checklist_items",template:"checklist_templates"};if(!id||!map[r||""])return fail("Thiếu ID hoặc loại dữ liệu.");const x=await db.from(map[r!]).delete().eq("id",id);if(x.error)return fail(x.error.message,500);return NextResponse.json({ok:true});
+}
