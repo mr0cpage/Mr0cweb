@@ -254,6 +254,40 @@ export default function Dashboard() {
     setShortlinkStats(data.stats || { total: 0, linked: 0, unlinked: 0 });
   }, [shortlinkQuery, shortlinkFilter]);
 
+  const loadGetkeyLinks = useCallback(async () => {
+    const res = await fetch("/api/getkey-links");
+    const data = await res.json();
+    if (!res.ok) { flash(data.error || "Không tải được kho GetKey.", true); return; }
+    setGetkeyRows(data.rows || []);
+  }, []);
+
+  async function addGetkeyLinks() {
+    const links = getkeyLinks.split(/\\r?\\n/).map((x) => x.trim()).filter(Boolean);
+    if (!getkeyProduct) { flash("Vui lòng chọn sản phẩm.", true); return; }
+    if (!links.length) { flash("Vui lòng nhập ít nhất một link Link4m.", true); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/getkey-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: getkeyProduct, links }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Không thể thêm link vào kho.", true); return; }
+      setGetkeyLinks("");
+      flash(`Đã thêm ${data.inserted || 0} link; bỏ qua ${data.skipped || 0} link trùng.`);
+      await loadGetkeyLinks();
+    } catch {
+      flash("Lỗi mạng khi thêm link GetKey.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (session && tab === "getkey") loadGetkeyLinks();
+  }, [session, tab, loadGetkeyLinks]);
+
   useEffect(() => {
     if (session && tab === "shortlinks") loadShortlinks();
   }, [session, tab, loadShortlinks]);
