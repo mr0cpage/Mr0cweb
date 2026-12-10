@@ -27,6 +27,7 @@ export async function GET() {
   return NextResponse.json({
     settings: settings ?? {
       enabled: false,
+      manual_enabled: false,
       message: DEFAULT_MAINTENANCE_MESSAGE,
       scope: "all",
       product_ids: [],
@@ -45,6 +46,22 @@ export async function PATCH(request: NextRequest) {
   const body = parsed && typeof parsed === "object" && !Array.isArray(parsed)
     ? parsed as Record<string, unknown>
     : {};
+
+  const db = gate.admin!.db;
+  if (body.action === "toggle_manual") {
+    const manualEnabled = body.manual_enabled === true;
+    const { data, error } = await db.from("system_maintenance")
+      .upsert({ id: 1, manual_enabled: manualEnabled, updated_at: new Date().toISOString(), updated_by: gate.admin!.user.id }, { onConflict: "id" })
+      .select("*").single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { error: eventError } = await db.from("maintenance_events").insert({
+      action: manualEnabled ? "maintenance_manual_enabled" : "maintenance_manual_disabled",
+      details: { manual_enabled: manualEnabled, scope: data.scope, product_ids: data.product_ids },
+      created_by: gate.admin!.user.id,
+    });
+    if (eventError) console.error("Could not write maintenance event:", eventError.message);
+    return NextResponse.json({ settings: data });
+  }
 
   const enabled = body.enabled === true;
   const message = typeof body.message === "string"
