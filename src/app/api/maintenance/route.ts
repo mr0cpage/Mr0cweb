@@ -50,6 +50,10 @@ export async function PATCH(request: NextRequest) {
   const db = gate.admin!.db;
   if (body.action === "toggle_manual") {
     const manualEnabled = body.manual_enabled === true;
+    const { data: current } = await db.from("system_maintenance").select("scope,product_ids").eq("id", 1).maybeSingle();
+    if (manualEnabled && current?.scope === "selected" && (!Array.isArray(current.product_ids) || current.product_ids.length === 0)) {
+      return NextResponse.json({ error: "Hãy chọn ít nhất một sản phẩm trước khi bật bảo trì." }, { status: 400 });
+    }
     const { data, error } = await db.from("system_maintenance")
       .upsert({ id: 1, manual_enabled: manualEnabled, updated_at: new Date().toISOString(), updated_by: gate.admin!.user.id }, { onConflict: "id" })
       .select("*").single();
