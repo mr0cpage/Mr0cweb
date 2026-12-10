@@ -47,3 +47,35 @@ export async function POST(request: NextRequest) {
   }
   return NextResponse.json({ inserted: rows.length, skipped: seen.size });
 }
+
+
+export async function DELETE(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (gate.response) return gate.response;
+
+  const body = await request.json().catch(() => ({}));
+  const db = gate.admin!.db;
+
+  if (body.all === true) {
+    const { data: rows, error: listError } = await db
+      .from("getkey_link_pool")
+      .select("id");
+    if (listError) return NextResponse.json({ error: listError.message }, { status: 500 });
+    const ids = (rows ?? []).map((row: { id: string }) => row.id);
+    if (!ids.length) return NextResponse.json({ deleted: 0 });
+    const { error } = await db.from("getkey_link_pool").delete().in("id", ids);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ deleted: ids.length });
+  }
+
+  const ids: string[] = Array.isArray(body.ids)
+    ? [...new Set(body.ids.filter((id: unknown): id is string => typeof id === "string" && id.length > 0))]
+    : [];
+  if (!ids.length) return NextResponse.json({ error: "Chưa chọn link nào để xóa." }, { status: 400 });
+  if (ids.length > 1000) return NextResponse.json({ error: "Chỉ có thể xóa tối đa 1000 link mỗi lần." }, { status: 400 });
+
+  const { data, error } = await db.from("getkey_link_pool")
+    .delete().in("id", ids).select("id");
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ deleted: data?.length ?? 0 });
+}
