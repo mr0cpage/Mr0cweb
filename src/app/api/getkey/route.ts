@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { queueWebhookEvent } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 function cors(origin: string | null) {
@@ -37,5 +38,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, code: "empty", message: "Key Hiện Tại Đã Hết , Chờ Admin Cập Nhật Thêm Key" }, { status: 404, headers });
   }
   if (!data?.ok) return NextResponse.json({ ok: false, message: "Không thể lấy link." }, { status: 400, headers });
+  await queueWebhookEvent(db, "getkey.claimed", { product_id: data.product_id });
   return NextResponse.json({ ok: true, url: data.url, product_id: data.product_id }, { status: 200, headers });
 }
