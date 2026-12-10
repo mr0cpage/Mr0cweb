@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
+import AdminTools from "@/components/AdminTools";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -34,7 +35,7 @@ import {
   Link2,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin";
 
 type DeviceRow = {
   id: string;
@@ -1023,6 +1024,13 @@ export default function Dashboard() {
         </button>
         <button
           type="button"
+          className={"nav" + (tab === "admin" ? " active" : "")}
+          onClick={() => navTo("admin")}
+        >
+          <ShieldCheck size={17} /> Công cụ quản trị
+        </button>
+        <button
+          type="button"
           className={"nav" + (tab === "guide" ? " active" : "")}
           onClick={() => navTo("guide")}
         >
@@ -1048,7 +1056,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "getkey"
+              {tab === "admin"
+                ? "ADMIN / CONTROL CENTER"
+                : tab === "getkey"
                 ? "GETKEY / LINK POOL"
                 : tab === "shortlinks"
                 ? "LINKS / INVENTORY"
@@ -1063,7 +1073,9 @@ export default function Dashboard() {
                       : "OVERVIEW / LICENSES"}
             </p>
             <h1>
-              {tab === "getkey"
+              {tab === "admin"
+                ? "Trung tâm quản trị"
+                : tab === "getkey"
                 ? "Quản lí link getkey"
                 : tab === "shortlinks"
                 ? "Shortlink Manager"
@@ -2250,6 +2262,9 @@ export default function Dashboard() {
               </div>
             </>
           )}
+
+          {/* ---------- ADMIN TOOLS ---------- */}
+          {tab === "admin" && <AdminTools products={products} />}
 
           {/* ---------- GUIDE ---------- */}
           {tab === "guide" && (
