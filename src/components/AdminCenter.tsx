@@ -22,6 +22,9 @@ export default function AdminCenter({ products }: Props) {
  const [form,setForm]=useState<Record<string,string>>({});
  const [secret,setSecret]=useState("");
  const [product,setProduct]=useState(products[0]?.product_id || "");
+ const [selectedGroup,setSelectedGroup]=useState("");
+ const [groupKeys,setGroupKeys]=useState("");
+ const [groupMembers,setGroupMembers]=useState<Row[]>([]);
  const call=useCallback(async (method:string, body?:Row, view?:string)=>{
    const res=await fetch("/api/admin-center"+(view?"?view="+view:""),{method,headers:{"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
    const data=await res.json().catch(()=>({}));
@@ -43,6 +46,23 @@ export default function AdminCenter({ products }: Props) {
    } catch(e){setNotice(e instanceof Error?e.message:"Lưu thất bại.");} finally{setBusy(false);}
  }
  async function patch(body:Row){setBusy(true);try{await call("PATCH",body);setNotice("Đã cập nhật.");await load();}catch(e){setNotice(e instanceof Error?e.message:"Cập nhật thất bại.");}finally{setBusy(false);}}
+ async function selectGroup(id:string){
+   setSelectedGroup(id);setGroupMembers([]);
+   try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(id)+"/keys");const d=await res.json();if(!res.ok)throw new Error(d.error||"Không tải được thành viên nhóm.");setGroupMembers(d.rows||[]);}
+   catch(e){setNotice(e instanceof Error?e.message:"Không tải được thành viên nhóm.");}
+ }
+ async function addGroupKeys(){
+   if(!selectedGroup||!groupKeys.trim())return;
+   setBusy(true);
+   try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(selectedGroup)+"/keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({license_keys:groupKeys.split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean)})});const d=await res.json();if(!res.ok)throw new Error(d.error||"Không thêm được License.");setNotice("Đã thêm "+d.added+" License vào nhóm.");setGroupKeys("");await selectGroup(selectedGroup);}
+   catch(e){setNotice(e instanceof Error?e.message:"Thêm License thất bại.");}finally{setBusy(false);}
+ }
+ async function removeGroupKey(licenseId:string){
+   if(!selectedGroup)return;
+   setBusy(true);
+   try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(selectedGroup)+"/keys?license_id="+encodeURIComponent(licenseId),{method:"DELETE"});const d=await res.json();if(!res.ok)throw new Error(d.error||"Không gỡ được License.");setNotice("Đã gỡ License khỏi nhóm.");await selectGroup(selectedGroup);}
+   catch(e){setNotice(e instanceof Error?e.message:"Gỡ License thất bại.");}finally{setBusy(false);}
+ }
  const input=(key:string,placeholder:string,type="text")=><input style={field} type={type} placeholder={placeholder} value={form[key]||""} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/>;
  const productSelect=<select style={field} value={product} onChange={e=>setProduct(e.target.value)}>{products.map(p=><option key={p.id} value={p.product_id}>{p.name}</option>)}</select>;
  return <section style={{display:"grid",gap:12}}>
@@ -55,7 +75,9 @@ export default function AdminCenter({ products }: Props) {
   {tab==="webhooks"&&<><div style={box}><h3>Thêm địa chỉ nhận sự kiện</h3>{input("name","Tên webhook")}{input("endpoint_url","Địa chỉ HTTPS nhận sự kiện","url")}{input("events","Sự kiện, phân cách bằng dấu phẩy")}<button style={btn} disabled={busy} onClick={()=>void submit("create-webhook",{events:(form.events||"").split(",").map(x=>x.trim()).filter(Boolean)})}>Tạo webhook</button></div><div style={box}>{rows.map(r=><div key={r.id}>{r.name} · {r.endpoint_url} · {r.is_active?"Đang bật":"Đang tắt"} <button style={btn} onClick={()=>void patch({action:"toggle-webhook",id:r.id,is_active:!r.is_active})}>Đổi trạng thái</button></div>)}</div></>}
   {tab==="deliveries"&&<div style={box}><h3>Lịch sử gửi webhook</h3>{rows.map(r=><div key={r.id} style={{borderTop:"1px solid var(--line)",paddingTop:8}}><b>{r.event_type}</b> · {r.success?"Thành công":"Thất bại"} · HTTP {r.response_status??"—"}<div>Số lần thử: {r.attempt_count} · {new Date(r.created_at).toLocaleString("vi-VN")}</div>{r.response_excerpt&&<small>{r.response_excerpt}</small>}</div>)}{!rows.length&&"Chưa có lịch sử gửi webhook."}</div>}
   {tab==="tasks"&&<><div style={box}><h3>Tạo lịch tự động</h3>{input("name","Tên lịch") }<select style={field} value={form.task_type||"backup"} onChange={e=>setForm(v=>({...v,task_type:e.target.value}))}><option value="backup">Sao lưu</option><option value="cleanup">Dọn dữ liệu</option><option value="report">Báo cáo</option></select>{input("schedule","Lịch chạy dạng cron, ví dụ 0 2 * * *")}<button style={btn} onClick={()=>void submit("create-task")}>Lưu lịch</button><small>Lưu ý: tạo lịch trong danh sách chưa tự chạy cho đến khi cấu hình bộ lập lịch Vercel Cron.</small></div><div style={box}>{rows.map(r=><div key={r.id}>{r.name} · {r.task_type} · {r.schedule} · {r.is_active?"Đang bật":"Đang tắt"}</div>)}</div></>}
-  {tab==="groups"&&<><div style={box}><h3>Tạo nhóm giấy phép</h3>{input("name","Tên nhóm")}{input("description","Mô tả nhóm")}<button style={btn} onClick={()=>void submit("create-group")}>Tạo nhóm</button></div><div style={box}>{rows.map(r=><div key={r.id}><b>{r.name}</b> · {r.description}</div>)}</div></>}
+  {tab==="groups"&&<><div style={box}><h3>Tạo nhóm giấy phép</h3>{input("name","Tên nhóm")}{input("description","Mô tả nhóm")}<button style={btn} onClick={()=>void submit("create-group")}>Tạo nhóm</button></div><div style={box}>{rows.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><span><b>{r.name}</b> · {r.description}</span><button style={btn} onClick={()=>void selectGroup(r.id)}>Quản lý License</button></div>)}
+   {selectedGroup&&<div style={{display:"grid",gap:8,borderTop:"1px solid var(--line)",paddingTop:12}}><b>Thành viên nhóm đã chọn</b><textarea style={field} rows={3} value={groupKeys} onChange={e=>setGroupKeys(e.target.value)} placeholder="Dán License Key, mỗi dòng một key"/><button style={btn} disabled={busy||!groupKeys.trim()} onClick={()=>void addGroupKeys()}>Thêm License vào nhóm</button>{groupMembers.map(m=>{const k=Array.isArray(m.license_keys)?m.license_keys[0]:m.license_keys;return <div key={m.license_id} style={{display:"flex",justifyContent:"space-between",gap:8}}><code>{k?.key||m.license_id}</code><button style={btn} disabled={busy} onClick={()=>void removeGroupKey(m.license_id)}>Gỡ</button></div>;})}{!groupMembers.length&&"Nhóm chưa có License nào."}</div>}
+  </div></>}
   {tab==="categories"&&<><div style={box}><h3>Tạo danh mục sản phẩm</h3>{input("name","Tên danh mục")}{input("description","Mô tả")}<button style={btn} onClick={()=>void submit("create-category")}>Tạo danh mục</button></div><div style={box}>{rows.map(r=><div key={r.id}>{r.name} · {r.description}</div>)}</div></>}
   {tab==="flags"&&<div style={box}><h3>Bật/tắt tính năng theo sản phẩm</h3>{productSelect}<p>Chức năng này lưu cấu hình cờ tính năng cho từng sản phẩm. Chỉ có hiệu lực khi ứng dụng sản phẩm có tích hợp đọc cờ này.</p>{["download","updates","custom_skin","experimental"].map(k=><label key={k} style={{display:"flex",justifyContent:"space-between"}}>{({download:"Tải xuống",updates:"Cập nhật",custom_skin:"Giao diện tùy chỉnh",experimental:"Tính năng thử nghiệm"} as Record<string,string>)[k]}<input type="checkbox" checked={Boolean(rows.find(r=>r.product_id===product&&r.flag_key===k)?.is_enabled)} onChange={e=>void patch({action:"toggle-feature",product_id:product,flag_key:k,label:k,is_enabled:e.target.checked})}/></label>)}</div>}
   {tab==="changelog"&&<><div style={box}><h3>Đăng bản cập nhật</h3>{input("version","Phiên bản")}{input("title","Tiêu đề")}{input("content","Nội dung cập nhật")}<button style={btn} onClick={()=>void submit("create-changelog")}>Đăng cập nhật</button></div><div style={box}>{rows.map(r=><div key={r.id}><b>{r.version} · {r.title}</b><p>{r.content}</p></div>)}</div></>}
