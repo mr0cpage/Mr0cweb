@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.view");
   if (gate.response) return gate.response;
 
   const q = request.nextUrl.searchParams.get("q")?.trim().toLowerCase();
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
