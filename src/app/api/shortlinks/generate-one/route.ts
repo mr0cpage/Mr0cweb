@@ -24,6 +24,18 @@ export async function POST(request: NextRequest) {
     .from("license_keys").select("id,key").eq("id", licenseId).maybeSingle();
   if (keyError || !key) return NextResponse.json({ error: "Không tìm thấy License Key." }, { status: 404 });
 
+  // Resolve every product attached to this license before creating the URL.
+  // A multi-product license contributes the same GetKey URL to each product's pool.
+  const { data: keyProducts, error: keyProductsError } = await db
+    .from("license_key_products").select("product_id").eq("license_id", licenseId);
+  if (keyProductsError) {
+    return NextResponse.json({ error: "Không đọc được sản phẩm của License Key: " + keyProductsError.message }, { status: 500 });
+  }
+  const productIds = [...new Set((keyProducts ?? []).map((row: { product_id: string }) => row.product_id).filter(Boolean))];
+  if (!productIds.length) {
+    return NextResponse.json({ error: "License Key chưa được gắn với sản phẩm nào; không thể đưa link vào kho GetKey." }, { status: 400 });
+  }
+
   const { data: existing } = await db
     .from("license_shortlinks").select("short_url").eq("license_id", licenseId).maybeSingle();
   if (existing) {
@@ -96,6 +108,29 @@ export async function POST(request: NextRequest) {
       error: "Link4m đã tạo URL nhưng database chưa lưu được Shortlink. URL đã được giữ trong job để khôi phục, không gọi Link4m lại.",
       key: key.key,
       short_url: result.shortUrl,
+      job_status: "needs_reconcile",
+    }, { status: 500 });
+  }
+
+  // Automatically add the newly generated Link4m URL to each linked product's
+  // GetKey inventory. The unique (product_id, short_url) constraint prevents duplicates.
+  const getkeyRows = productIds.map((product_id) => ({
+    product_id,
+    short_url: inserted.short_url,
+    created_by: gate.admin!.user.id,
+  }));
+  const { error: getkeyInsertError } = await db
+    .from("getkey_link_pool")
+    .upsert(getkeyRows, { onConflict: "product_id,short_url", ignoreDuplicates: true });
+
+  if (getkeyInsertError) {
+    await db.from("license_shortlink_jobs")
+      .update({ status: "needs_reconcile", last_error: "Shortlink đã lưu nhưng chưa thêm được vào kho GetKey: " + getkeyInsertError.message })
+      .eq("license_id", licenseId);
+    return NextResponse.json({
+      error: "Link4m đã tạo và lưu Shortlink nhưng chưa thêm được vào kho GetKey: " + getkeyInsertError.message,
+      key: key.key,
+      short_url: inserted.short_url,
       job_status: "needs_reconcile",
     }, { status: 500 });
   }
