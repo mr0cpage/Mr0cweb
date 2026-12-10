@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     ? await gate.admin!.db.from("global_device_bans").select("device_id,created_at").in("device_id", deviceIds)
     : { data: [], error: null };
   if (banError) return NextResponse.json({ error: banError.message }, { status: 500 });
-  const bannedAt = new Map((bans ?? []).map((b) => [b.device_id as string, b.created_at as string]));
+  const bannedAt = new Map<string, string>((bans ?? []).map((b) => [b.device_id as string, b.created_at as string] as const));
   const licenseIds = Array.from(
     new Set(rows.map((r) => r.license_id as string))
   );
