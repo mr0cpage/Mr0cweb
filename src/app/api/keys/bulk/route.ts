@@ -15,7 +15,7 @@ const MAX_BULK_DELETE = 500;
 // DELETE /api/keys?id=... route. Admin-only, same guard as every other
 // license route.
 export async function DELETE(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
