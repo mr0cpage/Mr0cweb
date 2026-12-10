@@ -316,14 +316,12 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Thiếu ID." }, { status: 400 });
   }
 
-  const { error } = await gate.admin!.db
-    .from("license_keys")
-    .delete()
-    .eq("id", id);
+  const { data: deletedIds, error } = await gate.admin!.db
+    .rpc("delete_license_keys_with_getkey_links", { p_license_ids: [id] });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, deleted_count: deletedIds?.length ?? 0 });
 }
