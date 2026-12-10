@@ -37,6 +37,14 @@ export async function PUT(
     updates.description = description;
   }
 
+  if (body.getkey_daily_limit !== undefined) {
+    const limit = body.getkey_daily_limit === null || body.getkey_daily_limit === "" ? null : Number(body.getkey_daily_limit);
+    if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100000)) {
+      return NextResponse.json({ error: "Giới hạn GetKey phải từ 1 đến 100000 hoặc để trống." }, { status: 400 });
+    }
+    updates.getkey_daily_limit = limit;
+  }
+
   if (body.current_version !== undefined) {
     const currentVersion =
       typeof body.current_version === "string"
