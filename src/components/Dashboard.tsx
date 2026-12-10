@@ -9,6 +9,7 @@ import AdminCenter from "@/components/AdminCenter";
 import WorkspaceHub from "@/components/WorkspaceHub";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import InternalHub from "@/components/InternalHub";
+import InternalMessageToast from "@/components/InternalMessageToast";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -1116,6 +1117,7 @@ export default function Dashboard() {
       </aside>
 
       <GlobalCommandPalette onNavigate={navTo} />
+      {access && hasPermission("chat.use") && <InternalMessageToast onOpen={() => navTo("internal")} />}
       <section className="main">
         <header className="topbar">
           <div>
