@@ -262,7 +262,7 @@ export default function Dashboard() {
   }, []);
 
   async function addGetkeyLinks() {
-    const links = getkeyLinks.split(/\\r?\\n/).map((x) => x.trim()).filter(Boolean);
+    const links = getkeyLinks.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     if (!getkeyProduct) { flash("Vui lòng chọn sản phẩm.", true); return; }
     if (!links.length) { flash("Vui lòng nhập ít nhất một link Link4m.", true); return; }
     setBusy(true);
