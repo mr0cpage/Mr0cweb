@@ -34,7 +34,7 @@ import {
   Link2,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey";
 
 type DeviceRow = {
   id: string;
@@ -133,7 +133,7 @@ export default function Dashboard() {
   const [shortlinkImport, setShortlinkImport] = useState("");
   const [shortlinkStats, setShortlinkStats] = useState({ total: 0, linked: 0, unlinked: 0 });
 
-  // Link4m auto-generation (progress is driven client-side, one call per key)
+  // GetKey Link4m inventory\n  const [getkeyRows, setGetkeyRows] = useState<any[]>([]);\n  const [getkeyProduct, setGetkeyProduct] = useState("");\n  const [getkeyLinks, setGetkeyLinks] = useState("");\n\n  // Link4m auto-generation (progress is driven client-side, one call per key)
   const [genQuantity, setGenQuantity] = useState("10");
   const [genRunning, setGenRunning] = useState(false);
   const [genProgress, setGenProgress] = useState({ done: 0, total: 0, success: 0, fail: 0 });
@@ -1986,7 +1986,7 @@ export default function Dashboard() {
             </>
           )}
 
-          {/* ---------- DEVICE MANAGER ---------- */}
+          {/* ---------- GETKEY LINK POOL ---------- */}\n          {tab === "getkey" && (\n            <>\n              <div className="panel" style={{ padding: 20, marginBottom: 18 }}>\n                <h2>Thêm Link4m vào kho GetKey</h2>\n                <p className="muted">Mỗi link được gắn với một sản phẩm. Mỗi lượt GET KEY chỉ cấp một link chưa dùng thuộc đúng sản phẩm đó.</p>\n                <div className="field" style={{ marginTop: 12 }}>\n                  <label>Sản phẩm</label>\n                  <select value={getkeyProduct} onChange={(e) => setGetkeyProduct(e.target.value)} style={{ width: "100%" }}>\n                    <option value="">-- Chọn sản phẩm --</option>\n                    {products.map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}\n                  </select>\n                </div>\n                <div className="field" style={{ marginTop: 12 }}>\n                  <label>Danh sách Link4m (mỗi dòng một link)</label>\n                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\\nhttps://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />\n                </div>\n                <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>\n              </div>\n              <div className="toolbar"><div><h2>Kho Link GetKey</h2><p className="muted">Link đã cấp được đánh dấu đã dùng và không thể cấp lại.</p></div><button className="secondary" type="button" onClick={loadGetkeyLinks}><RefreshCw size={15}/> Làm mới</button></div>\n              <div className="table-wrap"><table><thead><tr><th>Link4m</th><th>Sản phẩm</th><th>Trạng thái</th><th>Ngày thêm</th><th>Ngày cấp</th></tr></thead><tbody>\n                {getkeyRows.length === 0 && <tr><td colSpan={5}><div className="empty">Kho GetKey đang trống.</div></td></tr>}\n                {getkeyRows.map((r) => <tr key={r.id}><td className="mono" style={{ overflowWrap: "anywhere" }}>{r.short_url}</td><td>{r.product_name} <code>{r.product_id}</code></td><td><span className={"badge " + (r.claimed_at ? "revoked" : "active")}>{r.claimed_at ? "Đã cấp" : "Còn hàng"}</span></td><td>{fmt(r.created_at)}</td><td>{fmt(r.claimed_at)}</td></tr>)}\n              </tbody></table></div>\n            </>\n          )}\n\n          {/* ---------- DEVICE MANAGER ---------- */}
           {tab === "devices" && (
             <>
               <div className="toolbar">
