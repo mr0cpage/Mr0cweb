@@ -118,10 +118,8 @@ export async function DELETE(request: NextRequest) {
   const db = gate.admin!.db;
   const {data:current,error} = await db.from("manager_subaccounts").select("user_id,display_name").eq("user_id",user_id).single();
   if (error || !current) return NextResponse.json({error:"Không tìm thấy quản trị phụ."},{status:404});
-  const suffix = randomBytes(4).toString("hex");
   const {error:updateError} = await db.from("manager_subaccounts").update({
-    active:false, username:"disabled_"+suffix, admin_tag:"disabled_"+suffix.slice(0,8),
-    permissions:[], updated_at:new Date().toISOString()
+    active:false, permissions:[], updated_at:new Date().toISOString()
   }).eq("user_id",user_id);
   if (updateError) return NextResponse.json({error:updateError.message},{status:500});
   await db.from("admin_activity_logs").insert({action:"delete",entity_type:"subadmin",entity_id:user_id,summary:"Thu hồi tài khoản quản trị phụ: "+current.display_name,actor_id:gate.admin!.user.id});
