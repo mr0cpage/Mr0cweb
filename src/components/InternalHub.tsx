@@ -106,8 +106,8 @@ export default function InternalHub({mode}:{mode:Mode}){
  }
  async function removeAccount(a:Account){
   if(!window.confirm("Xóa vĩnh viễn tài khoản "+a.display_name+"? Không thể khôi phục tài khoản. Tin nhắn và bình chọn cũ vẫn được giữ lại."))return;
-  try{await request("/api/subadmins?user_id="+encodeURIComponent(a.user_id),{method:"DELETE"});setNotice("Đã thu hồi tài khoản.");await loadAccounts();}
-  catch(e){setNotice(e instanceof Error?e.message:"Thu hồi thất bại.");}
+  try{await request("/api/subadmins?user_id="+encodeURIComponent(a.user_id),{method:"DELETE"});setNotice("Đã xóa tài khoản.");await loadAccounts();}
+  catch(e){setNotice(e instanceof Error?e.message:"Xóa tài khoản thất bại.");}
  }
  function patchAccount(a:Account,patch:Partial<Account>&{password?:string}){setEditing(v=>({...v,[a.user_id]:{...(v[a.user_id]||{}),...patch}}));}
  async function saveProfile(){
