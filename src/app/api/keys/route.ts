@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { randomBytes } from "crypto";
+import { queueWebhookEvent } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -271,6 +272,7 @@ export async function POST(request: NextRequest) {
   }
 
   const enriched = await enrichKeys(gate.admin!.db, [inserted]);
+  await queueWebhookEvent(gate.admin!.db, "license.created", { license_id: inserted.id, status: inserted.status, product_ids: productIds, device_limit: inserted.device_limit });
 
   return NextResponse.json({ key: enriched[0] }, { status: 201 });
 }
@@ -301,6 +303,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const enriched = await enrichKeys(gate.admin!.db, [data]);
+  await queueWebhookEvent(gate.admin!.db, body.status === "revoked" ? "license.revoked" : "license.activated", { license_id: data.id, status: data.status });
 
   return NextResponse.json({ key: enriched[0] });
 }
@@ -323,5 +326,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  await queueWebhookEvent(gate.admin!.db, "license.deleted", { license_id: id });
   return NextResponse.json({ ok: true, deleted_count: deletedIds?.length ?? 0 });
 }
