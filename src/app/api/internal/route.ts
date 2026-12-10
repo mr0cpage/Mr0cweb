@@ -13,7 +13,7 @@ export async function GET(){
   if(gate.response)return gate.response;
   const db=gate.admin!.db;
   const [{data:messages,error},{data:accounts, error:accountsError}] = await Promise.all([
-    db.from("manager_chat_messages").select("*").order("created_at",{ascending:true}).limit(150),
+    db.from("manager_chat_messages").select("*").order("created_at",{ascending:false}).limit(150),
     db.from("manager_subaccounts").select("user_id,username,admin_tag,display_name,avatar_url,active").eq("active",true).order("display_name")
   ]);
   if(error||accountsError)return jsonError((error||accountsError)!.message,500);
