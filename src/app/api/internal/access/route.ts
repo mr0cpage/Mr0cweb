@@ -1,0 +1,8 @@
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin";
+export const dynamic="force-dynamic";
+export async function GET(){
+ const gate=await requireAdmin("chat.use");
+ if(gate.response)return gate.response;
+ return NextResponse.json({isOwner:gate.admin!.role==="owner",permissions:gate.admin!.permissions,profile:gate.admin!.profile});
+}
