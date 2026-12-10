@@ -27,6 +27,12 @@ export async function POST(request: NextRequest) {
     console.error("GetKey claim error:", error.message);
     return NextResponse.json({ ok: false, message: "Không thể lấy link lúc này." }, { status: 500, headers });
   }
+  if (!data?.ok && data?.code === "daily_limit") {
+    return NextResponse.json({ ok: false, code: "daily_limit", message: "Sản phẩm đã đạt giới hạn GetKey hôm nay. Vui lòng quay lại ngày mai." }, { status: 429, headers });
+  }
+  if (!data?.ok && data?.code === "unknown_product") {
+    return NextResponse.json({ ok: false, code: "unknown_product", message: "Sản phẩm không tồn tại hoặc đã bị vô hiệu hóa." }, { status: 404, headers });
+  }
   if (!data?.ok && data?.code === "empty") {
     return NextResponse.json({ ok: false, code: "empty", message: "Key Hiện Tại Đã Hết , Chờ Admin Cập Nhật Thêm Key" }, { status: 404, headers });
   }
