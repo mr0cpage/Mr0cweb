@@ -87,16 +87,32 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ backup: data }, { status: 201 });
   }
 
+  if (action === "import-backup") {
+    const payload = body.payload;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return NextResponse.json({ error: "Nội dung file sao lưu không hợp lệ." }, { status: 400 });
+    }
+    for (const table of TABLES) {
+      if (payload[table] !== undefined && !Array.isArray(payload[table])) {
+        return NextResponse.json({ error: "Dữ liệu bảng " + table + " không hợp lệ." }, { status: 400 });
+      }
+    }
+    const label = typeof body.label === "string" ? ("Imported: " + body.label).slice(0, 120) : "Imported backup";
+    const { data, error } = await db.from("admin_backup_snapshots").insert({ label, payload, created_by: gate.admin!.user.id }).select("id,label,created_at").single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ backup: data }, { status: 201 });
+  }
+
   if (action === "restore") {
     const id = typeof body.id === "string" ? body.id : "";
     if (!id) return NextResponse.json({ error: "Thiếu ID bản sao lưu." }, { status: 400 });
     const { data: backup, error } = await db.from("admin_backup_snapshots").select("payload").eq("id", id).single();
     if (error || !backup) return NextResponse.json({ error: "Không tìm thấy bản sao lưu." }, { status: 404 });
     const payload = backup.payload as Record<string, unknown>;
-    for (const table of ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const) {
+    const restoreOrder = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs"] as const;\n    for (const table of restoreOrder) {
       const rows = payload[table];
       if (!Array.isArray(rows) || rows.length === 0) continue;
-      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: "id" });
+      const conflict = table === "license_key_products" ? "license_id,product_id" : "id";\n      const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: conflict });
       if (restoreError) return NextResponse.json({ error: "Khôi phục " + table + " thất bại: " + restoreError.message }, { status: 500 });
     }
     await db.from("admin_backup_snapshots").update({ restored_at: new Date().toISOString() }).eq("id", id);
