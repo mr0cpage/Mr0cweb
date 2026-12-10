@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // license (key, status, device_limit) and entitled product_ids, so Admin
 // can search/filter without a second round-trip per row.
 export async function GET(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("devices.view");
   if (gate.response) return gate.response;
 
   const q = request.nextUrl.searchParams.get("q")?.trim().toLowerCase();
