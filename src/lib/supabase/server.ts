@@ -1,4 +1,3 @@
-
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { CookieOptions } from "@supabase/ssr";
@@ -14,7 +13,6 @@ export async function createAuthClient() {
         getAll() {
           return cookieStore.getAll();
         },
-
         setAll(
           cookiesToSet: {
             name: string;
