@@ -82,11 +82,11 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Thời gian kết thúc phải sau thời gian bắt đầu." }, { status: 400 });
   }
 
-  const db = gate.admin!.db;
   const { data: previous } = await db.from("system_maintenance").select("*").eq("id", 1).maybeSingle();
   const payload = {
     id: 1,
     enabled,
+    manual_enabled: previous?.manual_enabled ?? false,
     message,
     scope,
     product_ids: scope === "selected" ? productIds : [],
