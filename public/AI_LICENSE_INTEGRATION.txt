@@ -68,6 +68,8 @@ Field rules:
 - product_id (required): must match an existing active product in Manager.
 - device_id (required): stable unique ID for this installation/device.
   Must remain the same across app restarts for the same device.
+  Reuse the same device_id across all MR0C-integrated products on that device;
+  do not generate a different ID for each License or product.
   Max length 128 characters.
 - device_name (optional): display name, max ~80 characters.
 
@@ -97,8 +99,12 @@ Failure (HTTP 400 / 403 / 500):
   "message": "Human-readable reason",
   "code": "expired" | "revoked" | "device_limit" | "product_not_entitled"
          | "product_not_found" | "product_disabled" | "not_found"
-         | "missing_params" | "server_error" | ...
+         | "missing_params" | "device_banned" | "server_error" | ...
 }
+
+If code is "device_banned", display exactly: "Thiết bị của bạn đã bị cấm do vi phạm".
+This is a global device ban and blocks the same stable device_id across every
+License and product. Do not try a different key to bypass it.
 
 Always check the boolean field "valid". Do not assume success from HTTP status
 alone, but treat non-2xx as failure as well.
