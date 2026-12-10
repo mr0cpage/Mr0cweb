@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
     categories: { table: "product_categories", columns: "id,name,description,sort_order,created_at", order: "sort_order" },
     changelog: { table: "mroc_changelog", columns: "id,version,title,content,published,created_at", order: "created_at" },
     approvals: { table: "admin_approval_requests", columns: "id,action_type,summary,status,requested_by,reviewed_by,reviewed_at,created_at", order: "created_at" },
+    flags: { table: "product_feature_flags", columns: "id,product_id,flag_key,label,description,is_enabled,updated_at", order: "updated_at" },
+    roles: { table: "admin_roles", columns: "id,user_id,role_name,permissions,is_active,created_at", order: "created_at" },
   };
   if (view === "overview") {
     const tables = ["security_events","product_releases","api_access_keys","webhook_endpoints","scheduled_tasks","license_key_groups","product_categories","product_feature_flags","mroc_changelog","admin_approval_requests"];
