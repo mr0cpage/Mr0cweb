@@ -15,7 +15,7 @@ export async function PATCH(request:NextRequest){
   return NextResponse.json({ok:true});
  }
  const tag=typeof body.admin_tag==="string"?body.admin_tag.trim():gate.admin!.profile.admin_tag;
- if(!/^[A-Za-z0-9_-]{2,24}$/.test(tag))return NextResponse.json({error:"ID tài khoản phải có 2–24 ký tự chữ, số, _ hoặc -."},{status:400});
+ if(!/^[A-Za-z0-9_-]{2,24}$/.test(tag)||["OWNER","EVERYONE"].includes(tag.toUpperCase()))return NextResponse.json({error:"ID tài khoản không hợp lệ hoặc đã được dành riêng."},{status:400});
  const {error}=await gate.admin!.db.from("manager_subaccounts").update({display_name:name,admin_tag:tag,avatar_url:avatar||null,updated_at:new Date().toISOString()}).eq("user_id",gate.admin!.user.id);
  if(error)return NextResponse.json({error:error.message},{status:400});
  await gate.admin!.db.auth.admin.updateUserById(gate.admin!.user.id,{user_metadata:{display_name:name}});
