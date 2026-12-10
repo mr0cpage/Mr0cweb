@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
-const TABLES = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries", "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_categories", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences"] as const;
+const TABLES = ["products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries", "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_categories", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences", "api_access_key_usage"] as const;
 
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin();
@@ -144,11 +144,11 @@ export async function POST(request: NextRequest) {
     const { data: backup, error } = await db.from("admin_backup_snapshots").select("payload").eq("id", id).single();
     if (error || !backup) return NextResponse.json({ error: "Không tìm thấy bản sao lưu." }, { status: 404 });
     const payload = backup.payload as Record<string, unknown>;
-    const restoreOrder = ["product_categories", "products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries",  "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences"] as const;
+    const restoreOrder = ["product_categories", "products", "license_keys", "license_key_products", "license_devices", "getkey_link_pool", "license_shortlink_jobs", "security_events", "product_releases", "api_access_keys", "webhook_endpoints", "webhook_deliveries",  "scheduled_tasks", "license_key_groups", "license_key_group_items", "product_feature_flags", "mroc_system_settings", "mroc_changelog", "admin_approval_requests", "system_maintenance", "maintenance_events", "admin_activity_logs", "admin_notifications", "admin_dashboard_preferences", "api_access_key_usage"] as const;
     for (const table of restoreOrder) {
       const rows = payload[table];
       if (!Array.isArray(rows) || rows.length === 0) continue;
-      const conflict = table === "mroc_system_settings" ? "setting_key" : table === "license_key_group_items" ? "group_id,license_id" : table === "admin_dashboard_preferences" ? "user_id" : "id";
+      const conflict = table === "mroc_system_settings" ? "setting_key" : table === "license_key_group_items" ? "group_id,license_id" : table === "admin_dashboard_preferences" ? "user_id" : table === "api_access_key_usage" ? "api_key_id,window_start" : "id";
       const { error: restoreError } = await db.from(table).upsert(rows, { onConflict: conflict });
       if (restoreError) return NextResponse.json({ error: "Khôi phục " + table + " thất bại: " + restoreError.message }, { status: 500 });
     }
