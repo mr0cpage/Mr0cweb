@@ -925,6 +925,13 @@ export default function Dashboard() {
         </button>
         <button
           type="button"
+          className={"nav" + (tab === "getkey" ? " active" : "")}
+          onClick={() => navTo("getkey")}
+        >
+          <Link2 size={17} /> Quản lí link getkey
+        </button>
+        <button
+          type="button"
           className={"nav" + (tab === "guide" ? " active" : "")}
           onClick={() => navTo("guide")}
         >
@@ -950,7 +957,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "shortlinks"
+              {tab === "getkey"
+                ? "GETKEY / LINK POOL"
+                : tab === "shortlinks"
                 ? "LINKS / INVENTORY"
                 : tab === "products"
                 ? "CATALOG / PRODUCTS"
@@ -963,7 +972,9 @@ export default function Dashboard() {
                       : "OVERVIEW / LICENSES"}
             </p>
             <h1>
-              {tab === "shortlinks"
+              {tab === "getkey"
+                ? "Quản lí link getkey"
+                : tab === "shortlinks"
                 ? "Shortlink Manager"
                 : tab === "products"
                 ? "Quản lý sản phẩm"
