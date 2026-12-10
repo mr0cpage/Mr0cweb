@@ -56,7 +56,7 @@ export default function InternalHub({mode}:{mode:Mode}){
    if(data.self)setProfile({admin_tag:data.self.admin_tag,display_name:data.self.display_name,avatar_url:data.self.avatar_url||""});
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
- useEffect(()=>{if(mode!=="chat")return;void refresh(true);const timer=setInterval(()=>void refresh(false),3500);return()=>clearInterval(timer);},[mode,refresh]);
+ useEffect(()=>{if(mode!=="chat")return;void refresh(true);const timer=setInterval(()=>void refresh(false),6000);return()=>clearInterval(timer);},[mode,refresh]);
  const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts")void loadAccounts();},[mode,loadAccounts]);
 
