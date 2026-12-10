@@ -54,7 +54,7 @@ export default function AdminCenter({ products }: Props) {
  async function addGroupKeys(){
    if(!selectedGroup||!groupKeys.trim())return;
    setBusy(true);
-   try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(selectedGroup)+"/keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({license_keys:groupKeys.split(/\\r?\\n|[,;]+/).map(x=>x.trim()).filter(Boolean)})});const d=await res.json();if(!res.ok)throw new Error(d.error||"Không thêm được License.");setNotice("Đã thêm "+d.added+" License vào nhóm.");setGroupKeys("");await selectGroup(selectedGroup);}
+   try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(selectedGroup)+"/keys",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({license_keys:groupKeys.split(/\r?\n|[,;]+/).map(x=>x.trim()).filter(Boolean)})});const d=await res.json();if(!res.ok)throw new Error(d.error||"Không thêm được License.");setNotice("Đã thêm "+d.added+" License vào nhóm.");setGroupKeys("");await selectGroup(selectedGroup);}
    catch(e){setNotice(e instanceof Error?e.message:"Thêm License thất bại.");}finally{setBusy(false);}
  }
  async function removeGroupKey(licenseId:string){
