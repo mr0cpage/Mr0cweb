@@ -32,10 +32,10 @@ export async function POST(request: NextRequest) {
   if (banLookupError) return NextResponse.json({ error: banLookupError.message }, { status: 500 });
 
   if (existingBan) {
-    const { error: deleteError } = await db.from("global_device_bans").delete().eq("device_id", device.device_id);
-    if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
     const { error: clearError } = await db.from("license_devices").update({ revoked: false, revoked_at: null }).eq("device_id", device.device_id);
     if (clearError) return NextResponse.json({ error: clearError.message }, { status: 500 });
+    const { error: deleteError } = await db.from("global_device_bans").delete().eq("device_id", device.device_id);
+    if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
     await db.from("admin_activity_logs").insert({ action: "device_unbanned", entity_type: "device", entity_id: device.device_id, summary: "Bỏ cấm thiết bị toàn hệ thống: " + device.device_id, actor_id: gate.admin!.user.id });
     return NextResponse.json({ ok: true, banned: false, device_id: device.device_id });
   }
