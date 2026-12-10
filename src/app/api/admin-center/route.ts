@@ -47,6 +47,13 @@ export async function POST(request: NextRequest) {
   const userId = gate.admin!.user.id;
   const body = await request.json().catch(() => ({}));
   const action = String(body.action || "");
+  await db.from("security_events").insert({
+    event_type: action || "admin_post",
+    severity: action.includes("revoke") || action.includes("delete") ? "warning" : "info",
+    summary: "Quản trị viên thực hiện: " + (action || "yêu cầu quản trị"),
+    actor_id: userId,
+    details: { action },
+  });
 
   if (action === "create-api-key") {
     const name = String(body.name || "").trim().slice(0, 80);
@@ -141,6 +148,13 @@ export async function PATCH(request: NextRequest) {
   const db = gate.admin!.db;
   const userId = gate.admin!.user.id;
   const body = await request.json().catch(() => ({}));
+  await db.from("security_events").insert({
+    event_type: String(body.action || "admin_patch"),
+    severity: "warning",
+    summary: "Quản trị viên thay đổi cấu hình: " + String(body.action || "không xác định"),
+    actor_id: userId,
+    details: { action: String(body.action || "") },
+  });
   if (body.action === "revoke-api-key" && typeof body.id === "string") {
     const { error } = await db.from("api_access_keys").update({ is_active: false, revoked_at: new Date().toISOString() }).eq("id", body.id);
     if (error) return fail(error.message, 500);
