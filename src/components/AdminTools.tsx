@@ -184,12 +184,13 @@ export default function AdminTools({ products }: Props) {
         <p style={{ color: "var(--muted)", margin: 0, fontSize: 13 }}>Khóa Xác thực giấy phép và GET KEY trong phạm vi đã chọn. Dữ liệu và kho link được giữ nguyên.</p>
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <button type="button" disabled={busy} onClick={() => void toggleManualMaintenance()} style={{ ...button, background: maintenance.manual_enabled ? "#b45309" : "var(--blue2)" }}>
-            {maintenance.manual_enabled ? "DỪNG BẢO TRÌ NGAY" : "BẬT BẢO TRÌ NGAY"}
+            {maintenance.manual_enabled ? "TẮT BẢO TRÌ THỦ CÔNG" : "BẬT BẢO TRÌ THỦ CÔNG"}
           </button>
           <span style={{ color: maintenance.manual_enabled ? "#d97706" : "var(--muted)", fontSize: 13, fontWeight: 700 }}>
             {maintenance.manual_enabled ? "Đang bật bảo trì thủ công" : "Bảo trì thủ công đang tắt"}
           </span>
         </div>
+        <p style={{ color: "var(--muted)", margin: 0, fontSize: 12 }}>Nút này hoạt động độc lập với lịch tự động. Tắt bảo trì thủ công không xóa hoặc tắt lịch đã cài.</p>
         <label style={field}>Thông báo hiển thị<input style={input} maxLength={500} value={maintenance.message || ""} onChange={e => setMaintenance((v: any) => ({ ...v, message: e.target.value }))} /></label>
         <label style={field}>Phạm vi<select style={input} value={maintenance.scope || "all"} onChange={e => setMaintenance((v: any) => ({ ...v, scope: e.target.value }))}><option value="all">Toàn bộ sản phẩm</option><option value="selected">Chỉ sản phẩm đã chọn</option></select></label>
         {maintenance.scope === "selected" && <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>{products.map(p => <label key={p.id} style={{ ...field, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={(maintenance.product_ids || []).includes(p.product_id)} onChange={e => setMaintenance((v: any) => ({ ...v, product_ids: e.target.checked ? [...(v.product_ids || []), p.product_id] : (v.product_ids || []).filter((x: string) => x !== p.product_id) }))} />{p.name}</label>)}</div>}
