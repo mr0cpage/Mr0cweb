@@ -1,0 +1,92 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Owner = {
+  user_id: string; username: string; display_name: string; ssh_fingerprint: string;
+  permissions: string[]; active: boolean; created_at: string;
+};
+const permissions = [["keys.view","Xem License Key"],["keys.manage","Tạo / sửa License Key"],["products.view","Xem sản phẩm"],["products.manage","Quản lý sản phẩm"],["devices.view","Xem thiết bị"],["devices.manage","Quản lý thiết bị"],["getkey.view","Xem link GetKey"],["getkey.manage","Quản lý GetKey"],["shortlinks.view","Xem Shortlink"],["shortlinks.manage","Quản lý Shortlink"],["support.manage","Đội ngũ Support"],["news.manage","Bảng tin MR0C"],["customers.view","Xem khách hàng"],["reports.view","Xem báo cáo"]];
+const panel: React.CSSProperties = { border:"1px solid var(--line)", borderRadius:12, padding:16, background:"var(--panel)", display:"grid", gap:12 };
+const field: React.CSSProperties = { width:"100%", padding:"10px 12px", borderRadius:8, border:"1px solid var(--line2)", background:"var(--bg2)", color:"var(--text)" };
+const button: React.CSSProperties = { border:0, borderRadius:8, padding:"9px 13px", background:"var(--blue2)", color:"#fff", fontWeight:700, cursor:"pointer" };
+
+export default function OwnerManager() {
+  const [owners,setOwners]=useState<Owner[]>([]);
+  const [username,setUsername]=useState("");
+  const [displayName,setDisplayName]=useState("");
+  const [publicKey,setPublicKey]=useState("");
+  const [grants,setGrants]=useState<string[]>(["modders.manage","chat.use"]);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState("");
+  const [editId,setEditId]=useState("");
+  const [replacementKey,setReplacementKey]=useState("");
+
+  const request=useCallback(async(url:string,init?:RequestInit)=>{
+    const response=await fetch(url,init);
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Yêu cầu thất bại.");
+    return data;
+  },[]);
+  const load=useCallback(async()=>{
+    try{const data=await request("/api/owners");setOwners(data.owners||[]);}
+    catch(error){setNotice(error instanceof Error?error.message:"Không tải được danh sách Owner.");}
+  },[request]);
+  useEffect(()=>{void load();},[load]);
+
+  async function createOwner(){
+    setBusy(true);setNotice("");
+    try{
+      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,ssh_public_key:publicKey,permissions:grants})});
+      setUsername("");setDisplayName("");setPublicKey("");setGrants(["modders.manage","chat.use"]);
+      setNotice("Đã tạo Owner. Hãy gửi username và hướng dẫn tạo SSH key phụ cho người được cấp.");
+      await load();
+    }catch(error){setNotice(error instanceof Error?error.message:"Không tạo được Owner.");}
+    finally{setBusy(false);}
+  }
+  async function patch(owner:Owner,body:Record<string,unknown>){
+    setBusy(true);setNotice("");
+    try{await request("/api/owners",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:owner.user_id,...body})});setNotice("Đã cập nhật Owner.");await load();}
+    catch(error){setNotice(error instanceof Error?error.message:"Cập nhật thất bại.");}
+    finally{setBusy(false);}
+  }
+  async function remove(owner:Owner){
+    if(!confirm("Xóa Owner "+owner.display_name+"? Các Modder thuộc Owner này sẽ được chuyển về trạng thái chưa gán Owner."))return;
+    setBusy(true);
+    try{await request("/api/owners?user_id="+encodeURIComponent(owner.user_id),{method:"DELETE"});setNotice("Đã xóa Owner.");await load();}
+    catch(error){setNotice(error instanceof Error?error.message:"Không xóa được Owner.");}
+    finally{setBusy(false);}
+  }
+  return <section style={{display:"grid",gap:14}}>
+    <div style={panel}>
+      <h2 style={{margin:0}}>Quản lý Owner</h2>
+      <p style={{margin:0,color:"var(--text2)"}}>Mỗi Owner có một SSH key phụ độc lập. Private key thuộc về Owner và không nhập vào trang quản lý; chỉ đăng ký public key tại đây.</p>
+      <label>Username Owner<input style={field} value={username} onChange={e=>setUsername(e.target.value)} placeholder="owner_01" autoComplete="off"/></label>
+      <label>Tên hiển thị<input style={field} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Tên Owner"/></label>
+      <label>SSH Public Key (ssh-ed25519)<textarea style={field} rows={3} value={publicKey} onChange={e=>setPublicKey(e.target.value)} placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... owner"/></label>
+      <div><b>Quyền Owner được phép giao cho Modder</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8,marginTop:8}}>
+        {permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={grants.includes(id)} onChange={e=>setGrants(current=>e.target.checked?[...current,id]:current.filter(x=>x!==id))}/>{label}</label>)}
+      </div></div>
+      <button style={button} disabled={busy||!username.trim()||!displayName.trim()||!publicKey.trim()} onClick={()=>void createOwner()}>{busy?"Đang xử lý...":"Tạo tài khoản Owner"}</button>
+      {notice&&<p role="status" style={{margin:0}}>{notice}</p>}
+    </div>
+    <div style={panel}>
+      <h3 style={{margin:0}}>Danh sách Owner ({owners.length})</h3>
+      {owners.map(owner=><article key={owner.user_id} style={{borderTop:"1px solid var(--line)",paddingTop:12,display:"grid",gap:8}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+          <div><b>{owner.display_name}</b><div style={{color:"var(--text2)",fontSize:13}}>@{owner.username} · {owner.active?"Đang hoạt động":"Đã khóa"}</div><code style={{fontSize:12,overflowWrap:"anywhere"}}>{owner.ssh_fingerprint}</code></div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"start"}}>
+            <button style={button} disabled={busy} onClick={()=>void patch(owner,{active:!owner.active})}>{owner.active?"Khóa":"Mở khóa"}</button>
+            <button style={{...button,background:"#a33"}} disabled={busy} onClick={()=>void remove(owner)}>Xóa</button>
+          </div>
+        </div>
+        <small style={{color:"var(--text2)"}}>Quyền được giao: {(owner.permissions||[]).filter(x=>x!=="chat.use"&&x!=="modders.manage").join(", ")||"Chưa cấp quyền tính năng"}</small>
+        {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
+          <textarea style={field} rows={3} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)} placeholder="SSH public key mới"/>
+          <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementKey.trim()} onClick={()=>void patch(owner,{ssh_public_key:replacementKey}).then(()=>{setEditId("");setReplacementKey("");})}>Lưu SSH key mới</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
+        </div>:<button style={{...button,justifySelf:"start",background:"var(--panel2)",color:"var(--text)"}} onClick={()=>{setEditId(owner.user_id);setReplacementKey("");}}>Thay SSH public key</button>}
+      </article>)}
+      {!owners.length&&<p style={{color:"var(--text2)"}}>Chưa có Owner nào.</p>}
+    </div>
+  </section>;
+}
