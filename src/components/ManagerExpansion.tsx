@@ -13,24 +13,29 @@ const sections:{id:Section;label:string;icon:any}[]=[
  {id:"customers",label:"Khách hàng",icon:Users},{id:"billing",label:"Sổ thanh toán",icon:ReceiptText},
  {id:"incidents",label:"Sự cố",icon:AlertTriangle},
  {id:"experiments",label:"Thử nghiệm",icon:FlaskConical},{id:"pages",label:"Trang nội dung",icon:FileText},
- {id:"playground",label:"API Playground",icon:Code2},{id:"quality",label:"Data Quality",icon:ScanSearch},\n {id:"plans",label:"Gói giá",icon:PackageCheck},{id:"dependencies",label:"Phụ thuộc sản phẩm",icon:GitBranch}
+ {id:"playground",label:"API Playground",icon:Code2},{id:"quality",label:"Data Quality",icon:ScanSearch},
+ {id:"plans",label:"Gói giá",icon:PackageCheck},{id:"dependencies",label:"Phụ thuộc sản phẩm",icon:GitBranch}
 ];
 const fmt=(v:string|null|undefined)=>v?new Date(v).toLocaleString("vi-VN"):"—";
 function ApiProbe({path}:{path:string}){const [result,setResult]=useState<{status:number;ms:number;body:string}|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState("");async function run(){setBusy(true);setError("");const start=performance.now();try{const r=await fetch(path,{method:"GET",cache:"no-store"});const raw=await r.text();let body=raw;try{body=JSON.stringify(JSON.parse(raw),null,2);}catch{}setResult({status:r.status,ms:Math.round(performance.now()-start),body:body.slice(0,3000)});}catch(e){setError(e instanceof Error?e.message:"Request failed");}finally{setBusy(false);}}return <article style={{borderTop:"1px solid var(--line)",paddingTop:10,display:"grid",gap:7}}><div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",flexWrap:"wrap"}}><code>{path}</code><button style={button} disabled={busy} onClick={()=>void run()}>{busy?"Đang kiểm tra...":"Gửi GET"}</button></div>{error&&<small style={{color:"#fca5a5"}}>{error}</small>}{result&&<><small style={{color:result.status<400?"#86efac":"#fca5a5"}}>HTTP {result.status} · {result.ms} ms</small><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:260,overflow:"auto",padding:10,borderRadius:8,background:"var(--bg2)",fontSize:11}}>{result.body}</pre></>}</article>;}
 
 export default function ManagerExpansion(){
  const [section,setSection]=useState<Section>("customers");
- const [data,setData]=useState<Record<Section,Row[]>>({customers:[],billing:[],incidents:[],experiments:[],pages:[],playground:[],quality:[],plans:[],dependencies:[]});\n const [products,setProducts]=useState<Row[]>([]),[incidentEvents,setIncidentEvents]=useState<Row[]>([]);
+ const [data,setData]=useState<Record<Section,Row[]>>({customers:[],billing:[],incidents:[],experiments:[],pages:[],playground:[],quality:[],plans:[],dependencies:[]});
+ const [products,setProducts]=useState<Row[]>([]),[incidentEvents,setIncidentEvents]=useState<Row[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState("");
  const [customer,setCustomer]=useState({display_name:"",email:"",external_ref:"",notes:"",tags:""});
  const [bill,setBill]=useState({reference:"",amount:"",currency:"VND",description:"",customer_id:""});
  const [incident,setIncident]=useState({title:"",description:"",severity:"medium"});
  const [experiment,setExperiment]=useState({name:"",hypothesis:""});
- const [page,setPage]=useState({slug:"",title:"",body:""});\n const [plan,setPlan]=useState({product_id:"",plan_name:"",amount:"0",currency:"VND",billing_interval:"one_time",description:""});\n const [dependency,setDependency]=useState({product_id:"",depends_on_product_id:"",dependency_type:"required",notes:""});
+ const [page,setPage]=useState({slug:"",title:"",body:""});
+ const [plan,setPlan]=useState({product_id:"",plan_name:"",amount:"0",currency:"VND",billing_interval:"one_time",description:""});
+ const [dependency,setDependency]=useState({product_id:"",depends_on_product_id:"",dependency_type:"required",notes:""});
  const load=useCallback(async()=>{
   setBusy(true);setError("");
   try{const r=await fetch("/api/expansion",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Không tải được dữ liệu.");
-   setData({customers:d.customers||[],billing:d.billing||[],incidents:d.incidents||[],experiments:d.experiments||[],pages:d.pages||[],playground:[],quality:[],plans:d.plans||[],dependencies:d.dependencies||[]});\n   setProducts(d.products||[]);setIncidentEvents(d.incident_events||[]);
+   setData({customers:d.customers||[],billing:d.billing||[],incidents:d.incidents||[],experiments:d.experiments||[],pages:d.pages||[],playground:[],quality:[],plans:d.plans||[],dependencies:d.dependencies||[]});
+   setProducts(d.products||[]);setIncidentEvents(d.incident_events||[]);
   }catch(e){setError(e instanceof Error?e.message:"Không tải được Expansion Center.");}finally{setBusy(false);}
  },[]);
  useEffect(()=>{void load();},[load]);
@@ -65,7 +70,8 @@ export default function ManagerExpansion(){
    <b>Thêm hồ sơ khách hàng</b>{fieldInput(customer.display_name,v=>setCustomer(x=>({...x,display_name:v})),"Tên khách hàng")}
    {fieldInput(customer.email,v=>setCustomer(x=>({...x,email:v})),"Email (không bắt buộc)","email")}
    {fieldInput(customer.external_ref,v=>setCustomer(x=>({...x,external_ref:v})),"Mã tham chiếu bên ngoài")}
-   {fieldInput(customer.tags,v=>setCustomer(x=>({...x,tags:v})),"Nhãn khách hàng, cách nhau bằng dấu phẩy")}\n   <textarea style={field} rows={2} value={customer.notes} onChange={e=>setCustomer(x=>({...x,notes:e.target.value}))} placeholder="Ghi chú nội bộ"/>
+   {fieldInput(customer.tags,v=>setCustomer(x=>({...x,tags:v})),"Nhãn khách hàng, cách nhau bằng dấu phẩy")}
+   <textarea style={field} rows={2} value={customer.notes} onChange={e=>setCustomer(x=>({...x,notes:e.target.value}))} placeholder="Ghi chú nội bộ"/>
    <button style={primary} disabled={busy||!customer.display_name.trim()}><Plus size={14} style={{verticalAlign:"middle"}}/> Tạo khách hàng</button>
   </form>}
   {section==="billing"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("billing",bill);setBill({reference:"",amount:"",currency:"VND",description:"",customer_id:""});}}>
@@ -135,7 +141,10 @@ export default function ManagerExpansion(){
      <b>{row.display_name||row.reference||row.title||row.plan_name||row.product_id||row.name||row.slug}</b>
      <div style={{fontSize:12,color:"var(--muted)",marginTop:3}}>{row.email||row.description||row.hypothesis||row.external_ref||row.status||row.severity||row.depends_on_product_id||""}</div>
      {row.amount!==undefined&&<div style={{fontWeight:800,marginTop:4}}>{Number(row.amount).toLocaleString("vi-VN")} {row.currency} · {row.status}</div>}
-     {row.notes&&<p style={{margin:"5px 0",whiteSpace:"pre-wrap"}}>{row.notes}</p>}\n     {section==="customers"&&row.tags?.length>0&&<small style={{color:"var(--blue)"}}>Nhãn: {row.tags.join(", ")}</small>}\n     {section==="customers"&&data.billing.filter(x=>x.customer_id===row.id).length>0&&<small style={{color:"var(--muted)"}}>Lịch sử thanh toán: {data.billing.filter(x=>x.customer_id===row.id).length} bản ghi</small>}\n     {section==="incidents"&&incidentEvents.filter(x=>x.incident_id===row.id).length>0&&<div style={{borderTop:"1px solid var(--line)",paddingTop:6,display:"grid",gap:4}}><small style={{fontWeight:700}}>Incident timeline</small>{incidentEvents.filter(x=>x.incident_id===row.id).slice(0,8).map(ev=><small key={ev.id} style={{color:"var(--muted)"}}>{fmt(ev.created_at)} · {ev.message}</small>)}</div>}
+     {row.notes&&<p style={{margin:"5px 0",whiteSpace:"pre-wrap"}}>{row.notes}</p>}
+     {section==="customers"&&row.tags?.length>0&&<small style={{color:"var(--blue)"}}>Nhãn: {row.tags.join(", ")}</small>}
+     {section==="customers"&&data.billing.filter(x=>x.customer_id===row.id).length>0&&<small style={{color:"var(--muted)"}}>Lịch sử thanh toán: {data.billing.filter(x=>x.customer_id===row.id).length} bản ghi</small>}
+     {section==="incidents"&&incidentEvents.filter(x=>x.incident_id===row.id).length>0&&<div style={{borderTop:"1px solid var(--line)",paddingTop:6,display:"grid",gap:4}}><small style={{fontWeight:700}}>Incident timeline</small>{incidentEvents.filter(x=>x.incident_id===row.id).slice(0,8).map(ev=><small key={ev.id} style={{color:"var(--muted)"}}>{fmt(ev.created_at)} · {ev.message}</small>)}</div>}
      {row.body&&<p style={{margin:"5px 0",whiteSpace:"pre-wrap",maxHeight:120,overflow:"hidden"}}>{row.body}</p>}
      <small style={{color:"var(--muted)"}}>{fmt(row.created_at)}</small>
     </div><button style={{...button,padding:7}} title="Xóa" disabled={busy} onClick={()=>void remove(section,row.id)}><Trash2 size={14}/></button></div>
@@ -144,7 +153,9 @@ export default function ManagerExpansion(){
      {section==="incidents"&&<>{["investigating","monitoring","resolved"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
      {section==="experiments"&&<>{["running","paused","completed"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
      {section==="pages"&&<>{["published","archived"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
-     {section==="plans"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{is_active:!row.is_active})}>{row.is_active?"Tắt gói":"Bật gói"}</button>}\n     {section==="dependencies"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{is_active:!row.is_active})}>{row.is_active?"Tắt liên kết":"Bật liên kết"}</button>}\n     {section==="customers"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{status:row.status==="active"?"inactive":"active"})}>{row.status==="active"?"Ngừng hoạt động":"Kích hoạt lại"}</button>}
+     {section==="plans"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{is_active:!row.is_active})}>{row.is_active?"Tắt gói":"Bật gói"}</button>}
+     {section==="dependencies"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{is_active:!row.is_active})}>{row.is_active?"Tắt liên kết":"Bật liên kết"}</button>}
+     {section==="customers"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{status:row.status==="active"?"inactive":"active"})}>{row.status==="active"?"Ngừng hoạt động":"Kích hoạt lại"}</button>}
     </div>
    </article>)}
   </div>
