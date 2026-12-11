@@ -124,6 +124,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("keys");
   const [managementTab, setManagementTab] = useState("maintenance");
   const [hubInitialSection, setHubInitialSection] = useState("gifts");
+  const [openIdentityProfile, setOpenIdentityProfile] = useState(false);
   const [access, setAccess] = useState<{isOwner:boolean;role:string;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
   const isOwnerAccount = access?.role === "manager_owner";
@@ -2567,15 +2568,15 @@ export default function Dashboard() {
               if (action === "support") { navTo("support"); return; }
               if (action === "guide") { navTo("guide"); return; }
               if (action === "identity") {
-                if (!isOwner) { flash("Hồ sơ cá nhân sẽ được mở rộng cho Role này trong bản tiếp theo."); return; }
-                setHubInitialSection("profile"); setManagementTab("hub"); setTab("admin"); return;
+                if (!hasPermission("chat.use")) { flash("Bạn chưa được cấp quyền hồ sơ cá nhân.", true); return; }
+                setOpenIdentityProfile(true); navTo("internal"); return;
               }
               flash("Module đang được kết nối với hệ thống hiện có.");
             }}
           />}
           {tab === "news" && <NewsBoard />}
           {tab === "support" && <SupportHub />}
-          {tab === "internal" && <InternalHub mode="chat" />}
+          {tab === "internal" && <InternalHub mode="chat" initialProfileOpen={openIdentityProfile} />}
           {tab === "owners" && isOwner && <OwnerManager />}
           {tab === "modders" && canManageModders && <InternalHub mode="accounts" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
