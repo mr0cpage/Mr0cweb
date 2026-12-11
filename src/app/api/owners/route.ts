@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 import { parseEd25519PublicKey } from "@/lib/ssh";
 
 export const dynamic = "force-dynamic";
-const ALLOWED_OWNER_PERMISSIONS = ["chat.use","chat.moderate","modders.manage","products.view","support.manage","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
+const ALLOWED_OWNER_PERMISSIONS = ["chat.use","chat.moderate","support.manage","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const emailFor = (username: string) => username + "@accounts.mroc.internal";
 
@@ -12,7 +12,7 @@ export async function GET() {
   const gate = await requireAdmin();
   if (gate.response) return gate.response;
   const { data, error } = await gate.admin!.db.from("manager_owner_accounts")
-    .select("user_id,username,display_name,ssh_fingerprint,permissions,active,created_at,updated_at")
+    .select("user_id,username,display_name,ssh_fingerprint,delegated_permissions,active,created_at,updated_at")
     .order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ owners: data || [], availablePermissions: ALLOWED_OWNER_PERMISSIONS });
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   try { fingerprint = parseEd25519PublicKey(publicKey).fingerprint; }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "SSH public key không hợp lệ." }, { status: 400 }); }
 
-  const permissions = Array.from(new Set(["modders.manage", ...(Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p)) : [])]));
+  const delegatedPermissions = Array.from(new Set(Array.isArray(body.delegated_permissions) ? body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","products.view"]));
   const db = gate.admin!.db;
   const created = await db.auth.admin.createUser({
     email: emailFor(username),
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   const { error } = await db.from("manager_owner_accounts").insert({
     user_id: created.data.user.id, username, display_name: displayName,
-    ssh_public_key: publicKey, ssh_fingerprint: fingerprint, permissions,
+    ssh_public_key: publicKey, ssh_fingerprint: fingerprint, permissions: ["chat.use","modders.manage","products.view"], delegated_permissions: delegatedPermissions,
     created_by: gate.admin!.user.id
   });
   if (error) {
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
   await db.from("admin_activity_logs").insert({ action: "create", entity_type: "owner", entity_id: created.data.user.id, summary: "Tạo Owner: " + displayName, actor_id: gate.admin!.user.id });
-  return NextResponse.json({ ok: true, owner: { user_id: created.data.user.id, username, display_name: displayName, ssh_fingerprint: fingerprint, permissions, active: true } }, { status: 201 });
+  return NextResponse.json({ ok: true, owner: { user_id: created.data.user.id, username, display_name: displayName, ssh_fingerprint: fingerprint, delegated_permissions: delegatedPermissions, active: true } }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -77,13 +77,13 @@ export async function PATCH(request: NextRequest) {
     catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "SSH public key không hợp lệ." }, { status: 400 }); }
     updates.ssh_public_key = value;
   }
-  if (body.permissions !== undefined) {
-    if (!Array.isArray(body.permissions)) return NextResponse.json({ error: "Danh sách quyền không hợp lệ." }, { status: 400 });
-    updates.permissions = Array.from(new Set(["modders.manage", ...body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p))]));
+  if (body.delegated_permissions !== undefined) {
+    if (!Array.isArray(body.delegated_permissions)) return NextResponse.json({ error: "Danh sách quyền giao cho Modder không hợp lệ." }, { status: 400 });
+    updates.delegated_permissions = Array.from(new Set(body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p))));
   }
   if (body.active !== undefined) updates.active = body.active === true;
   const { data, error } = await db.from("manager_owner_accounts").update(updates).eq("user_id", userId)
-    .select("user_id,username,display_name,ssh_fingerprint,permissions,active,created_at,updated_at").single();
+    .select("user_id,username,display_name,ssh_fingerprint,delegated_permissions,active,created_at,updated_at").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   await db.from("admin_activity_logs").insert({ action: "update", entity_type: "owner", entity_id: userId, summary: "Cập nhật Owner: " + data.display_name, actor_id: gate.admin!.user.id });
   return NextResponse.json({ ok: true, owner: data });
