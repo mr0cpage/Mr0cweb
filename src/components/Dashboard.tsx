@@ -951,8 +951,7 @@ export default function Dashboard() {
   async function copyAllBulkKeys() {
     if (!bulkResult || !bulkResult.keys.length) return;
     try {
-      await navigator.clipboard.writeText(bulkResult.keys.join("
-"));
+      await navigator.clipboard.writeText(bulkResult.keys.join("\n"));
       flash("Đã sao chép toàn bộ Key.");
     } catch {
       flash("Không sao chép được.", true);
@@ -1310,7 +1309,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "plugins"
+              {tab === "expansion"
+                ? "MR0C / EXPANSION CENTER"
+                : tab === "plugins"
                 ? "MR0C / PLUGIN MARKETPLACE"
                 : tab === "database"
                 ? "MR0C / DATABASE EXPLORER"
@@ -1343,7 +1344,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "plugins"
+              {tab === "expansion"
+                ? "Business & Operations Studio"
+                : tab === "plugins"
                 ? "Plugin Marketplace"
                 : tab === "database"
                 ? "Database Explorer"
@@ -2357,8 +2360,7 @@ export default function Dashboard() {
                 <textarea
                   value={shortlinkImport}
                   onChange={(e) => setShortlinkImport(e.target.value)}
-                  placeholder={`MR0C-XXXXXX-XXXXXX-XXXXXX | https://short.example/abc
-MR0C-YYYYYY-YYYYYY-YYYYYY | https://short.example/def`}
+                  placeholder={`MR0C-XXXXXX-XXXXXX-XXXXXX | https://short.example/abc\nMR0C-YYYYYY-YYYYYY-YYYYYY | https://short.example/def`}
                   rows={5}
                   style={{ width: "100%", resize: "vertical", margin: "10px 0" }}
                 />
@@ -2439,8 +2441,7 @@ MR0C-YYYYYY-YYYYYY-YYYYYY | https://short.example/def`}
                 </div>
                 <div className="field" style={{ marginTop: 12 }}>
                   <label>Danh sách Link4m (mỗi dòng một link)</label>
-                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\
-https://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />
+                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\\nhttps://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />
                 </div>
                 <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>
               </div>
