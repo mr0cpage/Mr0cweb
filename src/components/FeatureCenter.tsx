@@ -6,8 +6,8 @@ type Row=Record<string,any>;
 const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:16};
 const input:React.CSSProperties={width:"100%",padding:"10px 12px",borderRadius:9,border:"1px solid var(--line2)",background:"var(--panel2)",color:"var(--text)"};
 const btn:React.CSSProperties={padding:"9px 13px",borderRadius:9,border:"1px solid var(--line2)",background:"var(--panel2)",color:"var(--text)",fontWeight:700,cursor:"pointer"};
-export default function FeatureCenter(){
- const [section,setSection]=useState("gifts"),[data,setData]=useState<Record<string,any>>({}),[products,setProducts]=useState<Product[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
+export default function FeatureCenter({initialSection="gifts"}:{initialSection?:string}){
+ const [section,setSection]=useState(initialSection),[data,setData]=useState<Record<string,any>>({}),[products,setProducts]=useState<Product[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [gift,setGift]=useState({title:"",product_ids:[] as string[],days:"7",uses:"1",devices:"1",permanent:false,expires_at:""});
  const [ref,setRef]=useState({label:"",uses:"",expires_at:""});
  const [event,setEvent]=useState({title:"",description:"",reward_text:"",starts_at:"",ends_at:""});
