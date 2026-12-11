@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   if (created.error || !created.data.user) return NextResponse.json({ error: created.error?.message || "Không tạo được tài khoản Owner." }, { status: 400 });
 
   const { error } = await db.from("manager_owner_accounts").insert({
-    user_id: created.data.user.id, username, display_name: displayName,
+    user_id: created.data.user.id, username, display_name: displayName, admin_tag: "OWN_" + username.toUpperCase().slice(0, 18),
     ssh_public_key: publicKey, ssh_fingerprint: fingerprint, permissions: ["chat.use","modders.manage","products.view"], delegated_permissions: delegatedPermissions,
     created_by: gate.admin!.user.id
   });
