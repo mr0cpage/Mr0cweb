@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AppWindow, Archive, Bell, Blocks, BookOpen, BriefcaseBusiness,
-  ChartNoAxesCombined, Check, ChevronRight, Cloud, Code2, Command, Database, FileArchive,
+  ChartNoAxesCombined, Check, ChevronRight, Cloud, Code2, Command, Database, FileArchive, Layers3,
   FileText, Globe2, LayoutDashboard, LifeBuoy, LockKeyhole, Palette, Puzzle,
   RefreshCw, Rocket, Search, Settings2, ShieldCheck, SlidersHorizontal,
   Sparkles, Workflow, X
