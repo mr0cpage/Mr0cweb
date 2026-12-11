@@ -20,7 +20,7 @@ export async function GET() {
   const db = gate.db!;
   const [customers, billing, incidents, experiments, pages] = await Promise.all([
     db.from("manager_customers").select("*").order("created_at", { ascending: false }).limit(250),
-    db.from("manager_billing_records").select("*,manager_customers(display_name,email)").order("created_at", { ascending: false }).limit(250),
+    db.from("manager_billing_records").select("*").order("created_at", { ascending: false }).limit(250),
     db.from("manager_incidents").select("*").order("created_at", { ascending: false }).limit(150),
     db.from("manager_experiments").select("*").order("created_at", { ascending: false }).limit(150),
     db.from("manager_content_pages").select("*").order("updated_at", { ascending: false }).limit(200)
