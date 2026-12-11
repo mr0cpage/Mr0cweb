@@ -19,7 +19,7 @@ function isHttpUrl(value: string) {
 // Admin-only inventory. GET never calls a shortlink provider itself (Link4m
 // generation is a separate endpoint); it only reads what's already stored.
 export async function GET(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("shortlinks.view");
   if (gate.response) return gate.response;
   const q = request.nextUrl.searchParams.get("q")?.trim().toUpperCase() ?? "";
   const status = request.nextUrl.searchParams.get("status") ?? "all";
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
 // Import already-created short URLs. Existing links are never overwritten.
 // Input: { records: [{ license_key, short_url }] }
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("shortlinks.manage");
   if (gate.response) return gate.response;
   const body = await request.json().catch(() => ({}));
   const records = Array.isArray(body.records) ? body.records : [];

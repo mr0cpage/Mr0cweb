@@ -27,6 +27,7 @@ export async function GET() {
   return NextResponse.json({
     settings: settings ?? {
       enabled: false,
+      manual_enabled: false,
       message: DEFAULT_MAINTENANCE_MESSAGE,
       scope: "all",
       product_ids: [],
@@ -45,6 +46,26 @@ export async function PATCH(request: NextRequest) {
   const body = parsed && typeof parsed === "object" && !Array.isArray(parsed)
     ? parsed as Record<string, unknown>
     : {};
+
+  const db = gate.admin!.db;
+  if (body.action === "toggle_manual") {
+    const manualEnabled = body.manual_enabled === true;
+    const { data: current } = await db.from("system_maintenance").select("scope,product_ids").eq("id", 1).maybeSingle();
+    if (manualEnabled && current?.scope === "selected" && (!Array.isArray(current.product_ids) || current.product_ids.length === 0)) {
+      return NextResponse.json({ error: "Hãy chọn ít nhất một sản phẩm trước khi bật bảo trì." }, { status: 400 });
+    }
+    const { data, error } = await db.from("system_maintenance")
+      .upsert({ id: 1, manual_enabled: manualEnabled, updated_at: new Date().toISOString(), updated_by: gate.admin!.user.id }, { onConflict: "id" })
+      .select("*").single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { error: eventError } = await db.from("maintenance_events").insert({
+      action: manualEnabled ? "maintenance_manual_enabled" : "maintenance_manual_disabled",
+      details: { manual_enabled: manualEnabled, scope: data.scope, product_ids: data.product_ids },
+      created_by: gate.admin!.user.id,
+    });
+    if (eventError) console.error("Could not write maintenance event:", eventError.message);
+    return NextResponse.json({ settings: data });
+  }
 
   const enabled = body.enabled === true;
   const message = typeof body.message === "string"
@@ -65,11 +86,11 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Thời gian kết thúc phải sau thời gian bắt đầu." }, { status: 400 });
   }
 
-  const db = gate.admin!.db;
   const { data: previous } = await db.from("system_maintenance").select("*").eq("id", 1).maybeSingle();
   const payload = {
     id: 1,
     enabled,
+    manual_enabled: previous?.manual_enabled ?? false,
     message,
     scope,
     product_ids: scope === "selected" ? productIds : [],

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // Does not delete rows, does not touch the License itself, does not affect
 // devices on any other License.
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("devices.manage");
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));

@@ -6,7 +6,7 @@ import path from "path";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.view");
   if (gate.response) return gate.response;
 
   try {

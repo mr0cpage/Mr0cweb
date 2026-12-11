@@ -61,7 +61,7 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.view");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;

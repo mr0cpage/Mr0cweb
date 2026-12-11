@@ -79,6 +79,15 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    const { data: deviceBan, error: banError } = await supabase.from("global_device_bans").select("device_id").eq("device_id", deviceId).maybeSingle();
+    if (banError) {
+      console.error("Device ban lookup error:", banError.message);
+      return NextResponse.json({ valid: false, message: "Không thể kiểm tra trạng thái thiết bị.", code: "server_error" }, { status: 500, headers });
+    }
+    if (deviceBan) {
+      return NextResponse.json({ valid: false, message: "Thiết bị của bạn đã bị cấm do vi phạm", code: "device_banned" }, { status: 403, headers });
+    }
+
     const { getMaintenanceStatus } = await import("@/lib/maintenance");
     const maintenance = await getMaintenanceStatus(productId);
     if (maintenance.active) {

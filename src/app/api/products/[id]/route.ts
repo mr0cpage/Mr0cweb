@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { queueWebhookEvent } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,7 @@ export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
@@ -68,6 +69,7 @@ export async function PUT(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  await queueWebhookEvent(gate.admin!.db, "product.updated", { product_id: data.product_id, name: data.name, current_version: data.current_version, is_active: data.is_active });
   return NextResponse.json({ product: data });
 }
 
@@ -75,7 +77,7 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
