@@ -11,6 +11,7 @@ import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import InternalHub from "@/components/InternalHub";
 import InternalMessageToast from "@/components/InternalMessageToast";
 import SupportHub from "@/components/SupportHub";
+import FeatureCenter from "@/components/FeatureCenter";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -2487,7 +2488,7 @@ export default function Dashboard() {
                   ["webhooks", "Webhook"], ["deliveries", "Lịch sử gửi webhook"], ["tasks", "Lịch tự động"],
                   ["groups", "Nhóm giấy phép"], ["categories", "Danh mục sản phẩm"], ["flags", "Bật/tắt tính năng"],
                   ["changelog", "Lịch sử cập nhật"], ["approvals", "Xác nhận thao tác"], ["system", "Tình trạng hệ thống"],
-                  ["keygive", "Keygive · Key quà"], ["modders", "Quản lý Modder"], ["workspace", "Workspace"],
+                  ["keygive", "Keygive · Key quà"], ["hub", "MR0C Hub"], ["modders", "Quản lý Modder"], ["workspace", "Workspace"],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
@@ -2574,6 +2575,7 @@ export default function Dashboard() {
                 </>
               )}
   
+              {managementTab === "hub" && <FeatureCenter />}
               {managementTab === "modders" && <InternalHub mode="accounts" />}
               {managementTab === "workspace" && <WorkspaceHub />}
             </section>
