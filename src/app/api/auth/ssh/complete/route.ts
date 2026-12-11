@@ -42,6 +42,11 @@ export async function POST(request: NextRequest) {
   }
 
   const expectedRole = grant.role === "server" ? "admin" : "admin_owner";
+  if (grant.role === "owner") {
+    const { data: owner, error: ownerError } = await db.from("manager_owner_accounts")
+      .select("user_id,active").eq("user_id", user.id).eq("active", true).maybeSingle();
+    if (ownerError || !owner) return NextResponse.json({ error: "Owner đã bị khóa hoặc không còn quyền đăng nhập." }, { status: 403 });
+  }
   if (user.app_metadata?.role !== expectedRole) {
     return NextResponse.json({ error: "Vai trò tài khoản không khớp với SSH challenge." }, { status: 403 });
   }
@@ -53,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   const { error: sessionInsertError } = await db.from("manager_ssh_sessions").insert({
     session_id: sessionId, user_id: user.id, role: grant.role,
-    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString()
+    expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
   });
   if (sessionInsertError) return NextResponse.json({ error: "Không thể kích hoạt phiên SSH." }, { status: 500 });
   return NextResponse.json({ ok: true });
