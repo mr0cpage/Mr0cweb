@@ -902,7 +902,7 @@ export default function Dashboard() {
     const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
     if (needed[t] && !hasPermission(needed[t]!)) return;
     if (t === "workspace") {
-      setManagementSection("workspace");
+      setManagementTab("workspace");
       setTab("admin");
     } else {
       setTab(t);
