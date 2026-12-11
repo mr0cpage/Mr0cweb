@@ -18,18 +18,22 @@ export async function GET() {
   const gate = await owner();
   if (gate.response) return gate.response;
   const db = gate.db!;
-  const [customers, billing, incidents, experiments, pages] = await Promise.all([
+  const [customers, billing, incidents, experiments, pages, plans, dependencies, products, incidentEvents] = await Promise.all([
     db.from("manager_customers").select("*").order("created_at", { ascending: false }).limit(250),
     db.from("manager_billing_records").select("*").order("created_at", { ascending: false }).limit(250),
     db.from("manager_incidents").select("*").order("created_at", { ascending: false }).limit(150),
     db.from("manager_experiments").select("*").order("created_at", { ascending: false }).limit(150),
-    db.from("manager_content_pages").select("*").order("updated_at", { ascending: false }).limit(200)
+    db.from("manager_content_pages").select("*").order("updated_at", { ascending: false }).limit(200),
+    db.from("manager_pricing_plans").select("*").order("created_at", { ascending: false }).limit(200),
+    db.from("manager_product_dependencies").select("*").order("created_at", { ascending: false }).limit(200),
+    db.from("products").select("product_id,name").order("name", { ascending: true }).limit(500),
+    db.from("manager_incident_events").select("*").order("created_at", { ascending: false }).limit(500)
   ]);
-  const errors = [customers.error,billing.error,incidents.error,experiments.error,pages.error].filter(Boolean);
+  const errors = [customers.error,billing.error,incidents.error,experiments.error,pages.error,plans.error,dependencies.error,products.error,incidentEvents.error].filter(Boolean);
   if (errors.length) return fail("Không tải được dữ liệu Expansion Center. Kiểm tra migration 031 đã được áp dụng.", 503);
   return NextResponse.json({
     customers: customers.data || [], billing: billing.data || [], incidents: incidents.data || [],
-    experiments: experiments.data || [], pages: pages.data || [],
+    experiments: experiments.data || [], pages: pages.data || [], plans: plans.data || [], dependencies: dependencies.data || [], products: products.data || [], incident_events: incidentEvents.data || [],
     generated_at: new Date().toISOString()
   });
 }
@@ -49,6 +53,7 @@ export async function POST(request: NextRequest) {
     result = await db.from("manager_customers").insert({
       display_name,email,external_ref:str(body.external_ref,120)||null,
       tags:Array.isArray(body.tags)?body.tags.filter((x:unknown)=>typeof x==="string").slice(0,20).map((x:string)=>x.slice(0,40)):[],
+      contact_preferences:body.contact_preferences && typeof body.contact_preferences==="object"&&!Array.isArray(body.contact_preferences)?body.contact_preferences:{email_updates:false,product_updates:false},
       notes:str(body.notes,2000),created_by:userId
     }).select("*").single();
   } else if (action === "billing") {
@@ -68,6 +73,17 @@ export async function POST(request: NextRequest) {
       affected_product_ids:Array.isArray(body.affected_product_ids)?body.affected_product_ids.filter((x:unknown)=>typeof x==="string").slice(0,30):[],
       created_by:userId
     }).select("*").single();
+    if (!result.error) await db.from("manager_incident_events").insert({incident_id:result.data.id,event_type:"created",message:"Sự cố được tạo.",created_by:userId});
+  } else if (action === "plan") {
+    const product_id=str(body.product_id,120), plan_name=str(body.plan_name,120), amount=Number(body.amount);
+    if(!product_id||!plan_name||!Number.isFinite(amount)||amount<0) return fail("Chọn sản phẩm, tên gói và số tiền hợp lệ.");
+    const currency=str(body.currency,3).toUpperCase()||"VND";
+    if(!/^[A-Z]{3}$/.test(currency)) return fail("Mã tiền tệ phải gồm 3 chữ cái.");
+    result=await db.from("manager_pricing_plans").insert({product_id,plan_name,description:str(body.description,1000),amount,currency,billing_interval:allowed(str(body.billing_interval,20),["one_time","monthly","yearly"],"one_time"),created_by:userId}).select("*").single();
+  } else if (action === "dependency") {
+    const product_id=str(body.product_id,120), depends_on_product_id=str(body.depends_on_product_id,120);
+    if(!product_id||!depends_on_product_id||product_id===depends_on_product_id) return fail("Chọn hai sản phẩm khác nhau.");
+    result=await db.from("manager_product_dependencies").insert({product_id,depends_on_product_id,dependency_type:allowed(str(body.dependency_type,20),["required","optional"],"required"),notes:str(body.notes,1000),created_by:userId}).select("*").single();
   } else if (action === "experiment") {
     const name = str(body.name,160);
     if (!name) return fail("Nhập tên thử nghiệm.");
@@ -108,9 +124,14 @@ export async function PATCH(request: NextRequest) {
   } else if (resource==="incident") {
     const status=allowed(str(body.status,20),["open","investigating","monitoring","resolved"],"open");
     result=await db.from("manager_incidents").update({status,resolved_at:status==="resolved"?now:null,updated_at:now}).eq("id",id).select("*").single();
+    if(!result.error) await db.from("manager_incident_events").insert({incident_id:id,event_type:"status_changed",message:"Trạng thái chuyển thành "+status+".",created_by:userId});
   } else if (resource==="experiment") {
     const status=allowed(str(body.status,20),["draft","running","paused","completed"],"draft");
     result=await db.from("manager_experiments").update({status,updated_at:now}).eq("id",id).select("*").single();
+  } else if (resource==="plan") {
+    result=await db.from("manager_pricing_plans").update({is_active:body.is_active===true,updated_at:now}).eq("id",id).select("*").single();
+  } else if (resource==="dependency") {
+    result=await db.from("manager_product_dependencies").update({is_active:body.is_active===true}).eq("id",id).select("*").single();
   } else if (resource==="page") {
     const status=allowed(str(body.status,20),["draft","published","archived"],"draft");
     result=await db.from("manager_content_pages").update({status,published_at:status==="published"?now:null,updated_at:now}).eq("id",id).select("*").single();
@@ -125,7 +146,7 @@ export async function DELETE(request: NextRequest) {
   const rawResource = str(request.nextUrl.searchParams.get("resource"),30);
   const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   const id = str(request.nextUrl.searchParams.get("id"),80);
-  const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",experiment:"manager_experiments",page:"manager_content_pages"};
+  const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",experiment:"manager_experiments",page:"manager_content_pages",plan:"manager_pricing_plans",dependency:"manager_product_dependencies"};
   if(!id||!tables[resource]) return fail("Yêu cầu xóa không hợp lệ.");
   const {error}=await gate.db!.from(tables[resource]).delete().eq("id",id);
   if(error) return fail("Không thể xóa dữ liệu.",400);
