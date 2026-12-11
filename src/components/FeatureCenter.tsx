@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
-import {Gift,Users,CalendarDays,Newspaper,Bell,ChartNoAxesCombined,Activity,UserCircle,RefreshCw,Copy,Power} from "lucide-react";
+import {Gift,Users,CalendarDays,Bell,ChartNoAxesCombined,Activity,UserCircle,RefreshCw,Copy,Power} from "lucide-react";
 type Product={product_id:string;name:string;is_active:boolean};
 type Row=Record<string,any>;
 const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:16};
