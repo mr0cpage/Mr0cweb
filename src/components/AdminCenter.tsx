@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Product } from "@/lib/types";
 
-type Props = { products: Product[] };
+type Props = { products: Product[]; activeTab?: string; onTabChange?: (tab: string) => void; hideNavigation?: boolean };
 type Row = Record<string, any>;
 const box: React.CSSProperties = { border: "1px solid var(--line)", borderRadius: 12, padding: 14, background: "var(--panel)", display: "grid", gap: 10 };
 const field: React.CSSProperties = { width: "100%", padding: "9px 11px", borderRadius: 8, border: "1px solid var(--line2)", background: "var(--bg2)", color: "var(--text)" };
@@ -13,8 +13,10 @@ const tabs = [
  ["groups","Nhóm giấy phép"],["categories","Danh mục sản phẩm"],["flags","Bật/tắt tính năng"],["changelog","Lịch sử cập nhật"],["approvals","Xác nhận thao tác"],["system","Tình trạng hệ thống"]
 ] as const;
 
-export default function AdminCenter({ products }: Props) {
- const [tab,setTab]=useState<string>("security");
+export default function AdminCenter({ products, activeTab, onTabChange, hideNavigation = false }: Props) {
+ const [localTab,setLocalTab]=useState<string>("security");
+ const tab=activeTab ?? localTab;
+ const changeTab=onTabChange ?? setLocalTab;
  const [rows,setRows]=useState<Row[]>([]);
  const [counts,setCounts]=useState<Record<string,number>>({});
  const [busy,setBusy]=useState(false);
@@ -66,7 +68,7 @@ export default function AdminCenter({ products }: Props) {
  const input=(key:string,placeholder:string,type="text")=><input style={field} type={type} placeholder={placeholder} value={form[key]||""} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/>;
  const productSelect=<select style={field} value={product} onChange={e=>setProduct(e.target.value)}>{products.map(p=><option key={p.id} value={p.product_id}>{p.name}</option>)}</select>;
  return <section style={{display:"grid",gap:12}}>
-  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{tabs.map(([id,name])=><button key={id} style={{...btn,background:tab===id?"var(--blue2)":"var(--panel2)",border:"1px solid var(--line2)"}} onClick={()=>setTab(id)}>{name}</button>)}</div>
+  {!hideNavigation && <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{tabs.map(([id,name])=><button key={id} style={{...btn,background:tab===id?"var(--blue2)":"var(--panel2)",border:"1px solid var(--line2)"}} onClick={()=>changeTab(id)}>{name}</button>)}</div>}
   {notice&&<div role="status" style={box}>{notice}{secret&&<div><b>Hãy lưu mã bí mật ngay, mã này chỉ hiển thị một lần:</b><code style={{display:"block",overflowWrap:"anywhere"}}>{secret}</code><button style={btn} onClick={()=>void navigator.clipboard.writeText(secret)}>Sao chép mã bí mật</button></div>}</div>}
   {tab==="system"&&<div style={box}><h3>Tổng quan hệ thống</h3>{Object.entries(counts).map(([k,v])=><div key={k} style={{display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--line)",padding:6}}><span>{({security_events:"Sự kiện bảo mật",product_releases:"Phiên bản",api_access_keys:"Khóa API",webhook_endpoints:"Webhook",scheduled_tasks:"Lịch tự động",license_key_groups:"Nhóm giấy phép",product_categories:"Danh mục",product_feature_flags:"Cờ tính năng",mroc_changelog:"Bản cập nhật",admin_approval_requests:"Yêu cầu duyệt"} as Record<string,string>)[k]||k}</span><b>{v}</b></div>)}</div>}
   {tab==="security"&&<div style={box}><h3>Nhật ký bảo mật</h3><p>Theo dõi các sự kiện bảo mật được hệ thống ghi nhận. Dữ liệu IP nhạy cảm không hiển thị công khai.</p>{rows.map(r=><div key={r.id} style={{borderTop:"1px solid var(--line)",paddingTop:8}}><b>{r.summary}</b><div>{r.event_type} · {r.severity} · {new Date(r.created_at).toLocaleString("vi-VN")}</div></div>)}{!rows.length&&"Chưa có sự kiện bảo mật."}</div>}
