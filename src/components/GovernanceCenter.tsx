@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import SystemHealthScore from "@/components/SystemHealthScore";
 
 type Role = "owner" | "manager_owner" | "subadmin";
 type Approval = {
@@ -118,6 +119,7 @@ export default function GovernanceCenter({role}:{role:Role}) {
       <div><small style={{letterSpacing:2,color:"var(--muted)",fontWeight:800}}>MR0C / GOVERNANCE</small><h2 style={{fontSize:24,margin:"6px 0"}}>Security & Operations Center</h2><p style={{margin:0,color:"var(--muted)",fontSize:13}}>Bảo mật · Duyệt thao tác · Sức khỏe sản phẩm</p></div>
       <button style={btn} onClick={()=>void load()}><RefreshCw size={14} style={{verticalAlign:"middle"}}/> Làm mới</button>
     </div>
+    <SystemHealthScore />
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fca5a5"}}>{error}</div>}
     {notice&&<div role="status" style={{...panel,borderColor:"#27835c",color:"#86efac"}}>{notice}</div>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
