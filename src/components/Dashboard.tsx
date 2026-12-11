@@ -41,7 +41,7 @@ import {
   Users,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "keygive" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins";
 
 type DeviceRow = {
   id: string;
@@ -125,6 +125,16 @@ export default function Dashboard() {
   const [seconds, setSeconds] = useState("0");
   const [permanent, setPermanent] = useState(false);
   const [deviceLimit, setDeviceLimit] = useState("1");
+  const [newKeyLabel, setNewKeyLabel] = useState("NORMAL");
+  const [giveawayProduct, setGiveawayProduct] = useState("");
+  const [giveawayQuantity, setGiveawayQuantity] = useState("1");
+  const [giveawayDays, setGiveawayDays] = useState("7");
+  const [giveawayHours, setGiveawayHours] = useState("0");
+  const [giveawayMinutes, setGiveawayMinutes] = useState("0");
+  const [giveawaySeconds, setGiveawaySeconds] = useState("0");
+  const [giveawayDeviceLimit, setGiveawayDeviceLimit] = useState("1");
+  const [giveawayPermanent, setGiveawayPermanent] = useState(false);
+  const [transferTargets, setTransferTargets] = useState<Record<string, string>>({});
 
   // Product form
   const [prodName, setProdName] = useState("");
@@ -497,6 +507,7 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         product_ids: selectedProducts,
+        key_label: newKeyLabel,
         device_limit: Number(deviceLimit),
         permanent,
         days: permanent ? 0 : Number(days),
@@ -518,9 +529,85 @@ export default function Dashboard() {
       setSeconds("0");
       setPermanent(false);
       setDeviceLimit("1");
+      setNewKeyLabel("NORMAL");
       await loadKeys();
     }
     setBusy(false);
+  }
+
+  async function createGiveaway(e: React.FormEvent) {
+    e.preventDefault();
+    if (!giveawayProduct) { flash("Hãy chọn sản phẩm áp dụng.", true); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key_type: "giveaway",
+          product_ids: [giveawayProduct],
+          quantity: Number(giveawayQuantity),
+          device_limit: Number(giveawayDeviceLimit),
+          permanent: giveawayPermanent,
+          days: giveawayPermanent ? 0 : Number(giveawayDays),
+          hours: giveawayPermanent ? 0 : Number(giveawayHours),
+          minutes: giveawayPermanent ? 0 : Number(giveawayMinutes),
+          seconds: giveawayPermanent ? 0 : Number(giveawaySeconds),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Tạo Keygive thất bại.", true); return; }
+      const count = (data.keys || []).length;
+      flash("Đã tạo " + count + " Keygive.");
+      setGiveawayQuantity("1");
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi tạo Keygive.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setKeyLabel(item: LicenseKey, keyLabel: string) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-label", id: item.id, key_label: keyLabel }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Không đổi được nhãn Key.", true); return; }
+      flash("Đã cập nhật nhãn Key.");
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi cập nhật nhãn.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transferKey(item: LicenseKey) {
+    const target = transferTargets[item.id];
+    if (!target) { flash("Hãy chọn sản phẩm đích.", true); return; }
+    if (!confirm("Chuyển Key " + item.key + " sang sản phẩm đã chọn?")) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ license_id: item.id, target_product_id: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Chuyển sản phẩm thất bại.", true); return; }
+      flash(data.message || "Đã chuyển sản phẩm.");
+      setTransferTargets((v) => ({ ...v, [item.id]: "" }));
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi chuyển sản phẩm.", true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function toggleKey(item: LicenseKey) {
@@ -1022,6 +1109,15 @@ export default function Dashboard() {
           <Layers3 size={17} /> Tạo giấy phép hàng loạt
         </button>
         )}
+        {hasPermission("keys.view") && (
+        <button
+          type="button"
+          className={"nav" + (tab === "keygive" ? " active" : "")}
+          onClick={() => navTo("keygive")}
+        >
+          <KeyRound size={17} /> Keygive · Key quà
+        </button>
+        )}
         {hasPermission("devices.view") && (
         <button
           type="button"
@@ -1113,7 +1209,9 @@ export default function Dashboard() {
                 ? "DANH MỤC / SẢN PHẨM"
                 : tab === "bulk"
                   ? "GIẤY PHÉP / TẠO HÀNG LOẠT"
-                  : tab === "devices"
+                  : tab === "keygive"
+                    ? "GIẤY PHÉP / KEY QUÀ TẶNG"
+                    : tab === "devices"
                     ? "THIẾT BỊ / QUẢN LÝ"
                     : tab === "guide"
                       ? "TÀI LIỆU / TÍCH HỢP"
@@ -1134,7 +1232,9 @@ export default function Dashboard() {
                 ? "Quản lý sản phẩm"
                 : tab === "bulk"
                   ? "Tạo giấy phép hàng loạt"
-                  : tab === "devices"
+                  : tab === "keygive"
+                    ? "Keygive · Tạo key quà"
+                    : tab === "devices"
                     ? "Quản lý thiết bị"
                     : tab === "guide"
                       ? "Hướng dẫn tích hợp"
@@ -1252,6 +1352,17 @@ export default function Dashboard() {
                           </label>
                         ))}
                     </div>
+                  </div>
+
+                  <div className="field" style={{ marginBottom: 14 }}>
+                    <label>Nhãn Key</label>
+                    <select value={newKeyLabel} onChange={(e) => setNewKeyLabel(e.target.value)}>
+                      <option value="NORMAL">NORMAL</option>
+                      <option value="VIP">VIP</option>
+                      <option value="TEST">TEST</option>
+                      <option value="BETA">BETA</option>
+                      <option value="TRANSFER">TRANSFER · Cho phép chuyển sản phẩm</option>
+                    </select>
                   </div>
 
                   <div className="form-grid">
@@ -1452,6 +1563,14 @@ export default function Dashboard() {
                         </td>
                         <td>
                           <span className="mono">{item.key}</span>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 5 }}>
+                            <span className={"badge " + (item.key_type === "giveaway" ? "product" : item.key_label === "TRANSFER" ? "pending" : "active")}>{item.key_type === "giveaway" ? "KEYGIVE" : (item.key_label || "NORMAL")}</span>
+                            {item.key_type !== "giveaway" && hasPermission("keys.manage") && (
+                              <select aria-label={"Nhãn của " + item.key} value={item.key_label || "NORMAL"} disabled={busy} onChange={(e) => void setKeyLabel(item, e.target.value)}>
+                                <option value="NORMAL">NORMAL</option><option value="VIP">VIP</option><option value="TEST">TEST</option><option value="BETA">BETA</option><option value="TRANSFER">TRANSFER</option>
+                              </select>
+                            )}
+                          </div>
                         </td>
                         <td>
                           {(item.products ?? []).map((p) => (
@@ -1558,6 +1677,15 @@ export default function Dashboard() {
                             >
                               <Smartphone size={14} />
                             </button>
+                            {item.key_type !== "giveaway" && item.key_label === "TRANSFER" && hasPermission("keys.manage") && (
+                              <>
+                                <select aria-label={"Sản phẩm đích cho " + item.key} value={transferTargets[item.id] || ""} onChange={(e) => setTransferTargets((v) => ({ ...v, [item.id]: e.target.value }))} disabled={busy}>
+                                  <option value="">Chọn sản phẩm đích</option>
+                                  {products.filter((p) => p.is_active && !(item.product_ids || []).includes(p.product_id)).map((p) => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}
+                                </select>
+                                <button type="button" className="icon-btn" title="Chuyển sản phẩm" disabled={busy || !transferTargets[item.id]} onClick={() => void transferKey(item)}><Package size={14}/></button>
+                              </>
+                            )}
                             <button
                               type="button"
                               className="icon-btn danger"
@@ -1776,6 +1904,67 @@ export default function Dashboard() {
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+
+          {/* ---------- KEYGIVE ---------- */}
+          {tab === "keygive" && (
+            <>
+              <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
+                <div className="toolbar">
+                  <div>
+                    <h2>Tạo Keygive</h2>
+                    <p className="muted">Key quà tặng riêng, có thời hạn, giới hạn thiết bị và chỉ áp dụng cho một sản phẩm được chọn.</p>
+                  </div>
+                  <span className="badge product">KEYGIVE</span>
+                </div>
+                <form className="create-panel" onSubmit={createGiveaway}>
+                  <div className="form-grid">
+                    <label>Sản phẩm áp dụng
+                      <select value={giveawayProduct} onChange={(e) => setGiveawayProduct(e.target.value)} required>
+                        <option value="">-- Chọn sản phẩm --</option>
+                        {products.filter((p) => p.is_active).map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}
+                      </select>
+                    </label>
+                    <label>Số lượng Key
+                      <input type="number" min={1} max={100} value={giveawayQuantity} onChange={(e) => setGiveawayQuantity(e.target.value)} required />
+                    </label>
+                    <label>Giới hạn thiết bị tối đa
+                      <input type="number" min={1} max={1000} value={giveawayDeviceLimit} onChange={(e) => setGiveawayDeviceLimit(e.target.value)} required />
+                    </label>
+                  </div>
+                  <div className="field">
+                    <label>Thời hạn sử dụng</label>
+                    <div className="duration-row">
+                      <label>Ngày<input type="number" min={0} value={giveawayDays} disabled={giveawayPermanent} onChange={(e) => setGiveawayDays(e.target.value)} /></label>
+                      <label>Giờ<input type="number" min={0} max={23} value={giveawayHours} disabled={giveawayPermanent} onChange={(e) => setGiveawayHours(e.target.value)} /></label>
+                      <label>Phút<input type="number" min={0} max={59} value={giveawayMinutes} disabled={giveawayPermanent} onChange={(e) => setGiveawayMinutes(e.target.value)} /></label>
+                      <label>Giây<input type="number" min={0} max={59} value={giveawaySeconds} disabled={giveawayPermanent} onChange={(e) => setGiveawaySeconds(e.target.value)} /></label>
+                    </div>
+                    <label className="checkbox-row"><input type="checkbox" checked={giveawayPermanent} onChange={(e) => setGiveawayPermanent(e.target.checked)} /> Key không hết hạn</label>
+                    <p className="muted" style={{ fontSize: 12 }}>Thời hạn bắt đầu tính từ lần kích hoạt hợp lệ đầu tiên.</p>
+                  </div>
+                  <div className="form-actions">
+                    <button className="primary" type="submit" disabled={busy || !hasPermission("keys.manage")}>{busy ? "Đang tạo..." : "Tạo Keygive"}</button>
+                  </div>
+                </form>
+              </div>
+              <div className="toolbar"><div><h2>Danh sách Keygive</h2><p className="muted">Các key quà được lưu chung trong hệ thống License hiện tại.</p></div><button className="secondary" type="button" onClick={() => loadKeys()}><RefreshCw size={15}/> Làm mới</button></div>
+              <div className="table-wrap"><table>
+                <thead><tr><th>Keygive</th><th>Sản phẩm</th><th>Trạng thái</th><th>Thiết bị</th><th>Thời hạn</th><th>Kích hoạt</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {keys.filter((item) => item.key_type === "giveaway").length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
+                  {keys.filter((item) => item.key_type === "giveaway").map((item) => <tr key={item.id}>
+                    <td><span className="mono">{item.key}</span><div><span className="badge product">KEYGIVE</span></div></td>
+                    <td>{(item.products || []).map((p) => <span key={p.product_id} className="badge product">{p.name}</span>)}</td>
+                    <td><span className={"badge " + (item.status === "active" ? "active" : "revoked")}>{item.status === "active" ? "Active" : "Revoked"}</span>{!item.activated_at && item.status === "active" && <span className="badge pending">Chưa kích hoạt</span>}</td>
+                    <td>{item.devices_used || 0} / {item.device_limit}</td>
+                    <td>{formatDuration(item.duration_seconds, item.is_permanent)}</td>
+                    <td>{fmt(item.activated_at)}</td><td>{item.is_permanent ? "Vĩnh viễn" : fmt(item.expires_at)}</td>
+                    <td><div className="actions"><button type="button" className="icon-btn" title="Sao chép" onClick={() => copyKey(item.key)}><Copy size={14}/></button><button type="button" className="icon-btn" title={item.status === "active" ? "Khóa" : "Mở khóa"} disabled={!hasPermission("keys.manage")} onClick={() => void toggleKey(item)}>{item.status === "active" ? <Ban size={14}/> : <Power size={14}/>}</button></div></td>
+                  </tr>)}
+                </tbody>
+              </table></div>
             </>
           )}
 
