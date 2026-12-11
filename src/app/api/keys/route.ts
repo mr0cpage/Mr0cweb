@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
   let enriched = await enrichKeys(gate.admin!.db, data ?? []);
 
   if (keyType === "standard" || keyType === "giveaway") {
-    enriched = enriched.filter((k) => k.key_type === keyType);
+    enriched = enriched.filter((k) => (k as Record<string, unknown>).key_type === keyType);
   }
 
   if (productId) {
