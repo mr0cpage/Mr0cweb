@@ -11,7 +11,7 @@ export async function GET() {
   const gate = await requireAdmin();
   if (gate.response) return gate.response;
   const { data, error } = await gate.admin!.db.from("manager_subaccounts")
-    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,active,created_at,updated_at")
+    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,assigned_product_ids,active,created_at,updated_at")
     .order("created_at",{ascending:false});
   if (error) return NextResponse.json({error:error.message},{status:500});
   return NextResponse.json({accounts:data ?? [], availablePermissions:ALLOWED_PERMISSIONS});
@@ -89,14 +89,14 @@ export async function PATCH(request: NextRequest) {
     if (!Array.isArray(body.permissions)) return NextResponse.json({error:"Danh sách quyền không hợp lệ."},{status:400});
     updates.permissions = Array.from(new Set(["chat.use", ...body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p))]));
   }
-  if (body.active !== undefined) updates.active = body.active === true;
+  if (body.assigned_product_ids !== undefined) {\n    if (!Array.isArray(body.assigned_product_ids) || body.assigned_product_ids.length > 100 || body.assigned_product_ids.some((x:unknown)=>typeof x!=="string")) return NextResponse.json({error:"Danh sách sản phẩm không hợp lệ."},{status:400});\n    const ids=Array.from(new Set(body.assigned_product_ids as string[]));\n    if(ids.length){const {data:products,error:productError}=await db.from("products").select("product_id").in("product_id",ids);if(productError||products?.length!==ids.length)return NextResponse.json({error:"Có sản phẩm không tồn tại."},{status:400});}\n    updates.assigned_product_ids=ids;\n  }\n  if (body.active !== undefined) updates.active = body.active === true;
   if (typeof body.password === "string" && body.password.length) {
     if (body.password.length < 10) return NextResponse.json({error:"Mật khẩu mới phải có ít nhất 10 ký tự."},{status:400});
     const authUpdate = await db.auth.admin.updateUserById(user_id,{password:body.password});
     if (authUpdate.error) return NextResponse.json({error:authUpdate.error.message},{status:400});
   }
   const {data,error} = await db.from("manager_subaccounts").update(updates).eq("user_id",user_id)
-    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,active,created_at,updated_at").single();
+    .select("user_id,username,admin_tag,display_name,avatar_url,permissions,assigned_product_ids,active,created_at,updated_at").single();
   if (error) return NextResponse.json({error:error.message},{status:400});
   if (typeof body.username === "string" && data.username !== current.username) {
     const authUpdate = await db.auth.admin.updateUserById(user_id,{email:loginEmail(data.username)});
