@@ -68,3 +68,47 @@ revoke all on public.manager_api_schemas, public.manager_integrations, public.ma
   public.manager_data_export_profiles, public.manager_api_consumers from anon, authenticated;
 grant all on public.manager_api_schemas, public.manager_integrations, public.manager_faq_entries,
   public.manager_data_export_profiles, public.manager_api_consumers to service_role;
+
+-- Extend the fixed Database Explorer allowlist for Platform Studio metadata tables.
+create or replace function public.mroc_database_overview()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_table_name text;
+  row_count bigint;
+  column_list jsonb;
+  result_tables jsonb := '[]'::jsonb;
+begin
+  foreach v_table_name in array array[
+    'products','license_keys','license_key_products','license_devices',
+    'getkey_link_pool','license_shortlinks','license_key_groups',
+    'admin_activity_logs','security_events','admin_approval_requests',
+    'support_tickets','scheduled_tasks','webhook_endpoints','webhook_deliveries',
+    'manager_workspaces','manager_plugin_installations',
+    'kanban_boards','manager_announcements','manager_assets','checklist_lists',
+    'manager_customers','manager_billing_records','manager_incidents',
+    'manager_experiments','manager_content_pages','manager_pricing_plans',
+    'manager_product_dependencies','manager_incident_events',
+    'manager_api_schemas','manager_integrations','manager_faq_entries',
+    'manager_data_export_profiles','manager_api_consumers'
+  ] loop
+    execute format('select count(*) from public.%I', v_table_name) into row_count;
+    select coalesce(
+      jsonb_agg(jsonb_build_object('name',column_name,'type',data_type,'nullable',is_nullable = 'YES') order by ordinal_position),
+      '[]'::jsonb
+    )
+    into column_list
+    from information_schema.columns
+    where table_schema = 'public' and information_schema.columns.table_name = v_table_name;
+    result_tables := result_tables || jsonb_build_array(jsonb_build_object(
+      'name',v_table_name,'rows',row_count,'columns',column_list
+    ));
+  end loop;
+  return jsonb_build_object('tables',result_tables,'generated_at',clock_timestamp());
+end;
+$$;
+revoke all on function public.mroc_database_overview() from public, anon, authenticated;
+grant execute on function public.mroc_database_overview() to service_role;
