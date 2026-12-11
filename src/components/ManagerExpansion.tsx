@@ -24,7 +24,7 @@ export default function ManagerExpansion(){
  const [data,setData]=useState<Record<Section,Row[]>>({customers:[],billing:[],incidents:[],experiments:[],pages:[],playground:[],quality:[],plans:[],dependencies:[]});
  const [products,setProducts]=useState<Row[]>([]),[incidentEvents,setIncidentEvents]=useState<Row[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState("");
- const [customer,setCustomer]=useState({display_name:"",email:"",external_ref:"",notes:"",tags:""});
+ const [customer,setCustomer]=useState({display_name:"",email:"",external_ref:"",notes:"",tags:"",email_updates:false,product_updates:false});
  const [bill,setBill]=useState({reference:"",amount:"",currency:"VND",description:"",customer_id:""});
  const [incident,setIncident]=useState({title:"",description:"",severity:"medium"});
  const [experiment,setExperiment]=useState({name:"",hypothesis:""});
@@ -66,11 +66,12 @@ export default function ManagerExpansion(){
   {notice&&<div role="status" style={{...panel,borderColor:"#27835c",color:"#86efac"}}>{notice}</div>}
   <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{sections.map(x=>{const Icon=x.icon;return <button key={x.id} style={{...button,background:section===x.id?"var(--blue2)":"var(--panel2)",color:section===x.id?"#fff":"var(--text)"}} onClick={()=>setSection(x.id)}><Icon size={14} style={{verticalAlign:"middle"}}/> {x.label}</button>;})}</div>
   <input style={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tìm trong mục đang mở..."/>
-  {section==="customers"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("customer",{...customer,tags:customer.tags.split(",").map(x=>x.trim()).filter(Boolean)});setCustomer({display_name:"",email:"",external_ref:"",notes:"",tags:""});}}>
+  {section==="customers"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("customer",{...customer,tags:customer.tags.split(",").map(x=>x.trim()).filter(Boolean),contact_preferences:{email_updates:customer.email_updates,product_updates:customer.product_updates}});setCustomer({display_name:"",email:"",external_ref:"",notes:"",tags:"",email_updates:false,product_updates:false});}}>
    <b>Thêm hồ sơ khách hàng</b>{fieldInput(customer.display_name,v=>setCustomer(x=>({...x,display_name:v})),"Tên khách hàng")}
    {fieldInput(customer.email,v=>setCustomer(x=>({...x,email:v})),"Email (không bắt buộc)","email")}
    {fieldInput(customer.external_ref,v=>setCustomer(x=>({...x,external_ref:v})),"Mã tham chiếu bên ngoài")}
    {fieldInput(customer.tags,v=>setCustomer(x=>({...x,tags:v})),"Nhãn khách hàng, cách nhau bằng dấu phẩy")}
+   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:13}}><label><input type="checkbox" checked={customer.email_updates} onChange={e=>setCustomer(x=>({...x,email_updates:e.target.checked}))}/> Cho phép email</label><label><input type="checkbox" checked={customer.product_updates} onChange={e=>setCustomer(x=>({...x,product_updates:e.target.checked}))}/> Nhận cập nhật sản phẩm</label></div>
    <textarea style={field} rows={2} value={customer.notes} onChange={e=>setCustomer(x=>({...x,notes:e.target.value}))} placeholder="Ghi chú nội bộ"/>
    <button style={primary} disabled={busy||!customer.display_name.trim()}><Plus size={14} style={{verticalAlign:"middle"}}/> Tạo khách hàng</button>
   </form>}
