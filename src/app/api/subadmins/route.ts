@@ -95,7 +95,8 @@ export async function PATCH(request: NextRequest) {
     const ids=Array.from(new Set(body.assigned_product_ids as string[]));
     if(ids.length){const {data:products,error:productError}=await db.from("products").select("product_id").in("product_id",ids);if(productError||products?.length!==ids.length)return NextResponse.json({error:"Có sản phẩm không tồn tại."},{status:400});}
     updates.assigned_product_ids=ids;
-  }\n  if (body.active !== undefined) updates.active = body.active === true;
+  }
+  if (body.active !== undefined) updates.active = body.active === true;
   if (typeof body.password === "string" && body.password.length) {
     if (body.password.length < 10) return NextResponse.json({error:"Mật khẩu mới phải có ít nhất 10 ký tự."},{status:400});
     const authUpdate = await db.auth.admin.updateUserById(user_id,{password:body.password});
