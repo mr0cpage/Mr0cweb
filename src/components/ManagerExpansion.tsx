@@ -77,7 +77,7 @@ export default function ManagerExpansion(){
   </form>}
   {section==="incidents"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("incident",incident);setIncident({title:"",description:"",severity:"medium"});}}>
    <b>Ghi nhận sự cố</b>{fieldInput(incident.title,v=>setIncident(x=>({...x,title:v})),"Tiêu đề sự cố")}
-   <select style={field} value={incident.severity} onChange={e=>setIncident(x=>({...x,severity:v}))}><option value="low">Thấp</option><option value="medium">Trung bình</option><option value="high">Cao</option><option value="critical">Nghiêm trọng</option></select>
+   <select style={field} value={incident.severity} onChange={e=>setIncident(x=>({...x,severity:e.target.value}))}><option value="low">Thấp</option><option value="medium">Trung bình</option><option value="high">Cao</option><option value="critical">Nghiêm trọng</option></select>
    <textarea style={field} rows={3} value={incident.description} onChange={e=>setIncident(x=>({...x,description:e.target.value}))} placeholder="Mô tả và ảnh hưởng"/>
    <button style={primary} disabled={busy||!incident.title.trim()}><Plus size={14} style={{verticalAlign:"middle"}}/> Tạo sự cố</button>
   </form>}
