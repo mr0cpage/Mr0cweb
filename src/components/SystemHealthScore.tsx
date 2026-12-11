@@ -8,7 +8,7 @@ type Health = {
   status: "healthy" | "degraded" | "critical";
   generated_at: string;
   checks: {
-    products: { total: number; unhealthy: number };
+    products: { total: number; unhealthy: number; unknown: number };
     webhooks: { failed_last_24h: number };
     automation: { active_tasks: number; failed_tasks: number };
     backup: { last_created_at: string | null; age_hours: number | null; stale: boolean };
@@ -51,7 +51,7 @@ export default function SystemHealthScore() {
       <div><div style={{ color, fontWeight: 800, fontSize: 15 }}>{status}</div><p style={{ margin: "5px 0", color: "var(--muted)", fontSize: 12 }}>Điểm được tính từ sức khỏe API sản phẩm, webhook, tác vụ tự động và độ mới của bản sao lưu.</p><small style={{ color: "var(--muted)" }}>Cập nhật: {new Date(data.generated_at).toLocaleString("vi-VN")}</small></div>
     </div>}
     {data && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
-      <div style={{ background: "var(--bg2)", borderRadius: 9, padding: 10 }}><Activity size={15} /><b style={{ display: "block", marginTop: 5 }}>{data.checks.products.unhealthy}/{data.checks.products.total}</b><small style={{ color: "var(--muted)" }}>Sản phẩm API lỗi</small></div>
+      <div style={{ background: "var(--bg2)", borderRadius: 9, padding: 10 }}><Activity size={15} /><b style={{ display: "block", marginTop: 5 }}>{data.checks.products.unhealthy} lỗi · {data.checks.products.unknown} chưa kiểm tra</b><small style={{ color: "var(--muted)" }}>Sản phẩm đang bật</small></div>
       <div style={{ background: "var(--bg2)", borderRadius: 9, padding: 10 }}><AlertTriangle size={15} /><b style={{ display: "block", marginTop: 5 }}>{data.checks.webhooks.failed_last_24h}</b><small style={{ color: "var(--muted)" }}>Webhook lỗi · 24 giờ</small></div>
       <div style={{ background: "var(--bg2)", borderRadius: 9, padding: 10 }}><Clock3 size={15} /><b style={{ display: "block", marginTop: 5 }}>{data.checks.automation.failed_tasks}/{data.checks.automation.active_tasks}</b><small style={{ color: "var(--muted)" }}>Tác vụ lỗi / đang bật</small></div>
       <div style={{ background: "var(--bg2)", borderRadius: 9, padding: 10 }}><CheckCircle2 size={15} /><b style={{ display: "block", marginTop: 5 }}>{data.checks.backup.stale ? "Cần sao lưu" : "Đã cập nhật"}</b><small style={{ color: "var(--muted)" }}>{fmt(data.checks.backup.last_created_at)}</small></div>
