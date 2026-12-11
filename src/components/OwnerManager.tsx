@@ -16,7 +16,7 @@ export default function OwnerManager() {
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
   const [publicKey,setPublicKey]=useState("");
-  const [grants,setGrants]=useState<string[]>(["modders.manage","chat.use"]);
+  const [grants,setGrants]=useState<string[]>(["modders.manage","chat.use","products.view"]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [editId,setEditId]=useState("");
