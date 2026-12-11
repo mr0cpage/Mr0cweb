@@ -1078,6 +1078,7 @@ export default function Dashboard() {
             </button>
           </form>
           <button type="button" className="plain full" disabled={busy} onClick={() => void requestPasswordReset()}>Quên mật khẩu Owner? Gửi email đặt lại</button>
+          <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
           {notice && <p className="success">{notice}</p>}
           <p className="tiny muted">
             Chỉ tài khoản được cấp quyền admin mới truy cập được dữ liệu.
@@ -1196,6 +1197,7 @@ export default function Dashboard() {
             <Users size={17} /> Ticket Support
           </button>
         )}
+        <a className="nav" href="/support" style={{textDecoration:"none"}}><Users size={17}/> Web hỗ trợ công khai</a>
         {isOwner && (
           <button type="button" className={"nav" + (tab === "subadmins" ? " active" : "")} onClick={() => navTo("subadmins")}>
             <ShieldCheck size={17} /> Quản lý cấp dưới
