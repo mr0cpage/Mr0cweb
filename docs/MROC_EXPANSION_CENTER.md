@@ -22,7 +22,7 @@
 
 - API Schema Registry stores versioned JSON schemas and OpenAPI-compatible documents.
 - Integration Directory stores provider metadata and requested scopes only; it does not store credentials or create OAuth sessions.
-- FAQ Builder stores draft/published help entries.
+- FAQ Builder stores draft/published help entries.\n- Media Library stores HTTPS asset metadata and accessibility alt text; files remain hosted at the configured storage provider.
 - Export Profiles store safe table/format presets and can export up to 5,000 rows from a fixed, non-secret column allowlist.
 - API Consumers tracks applications and their associated products without storing API secrets.
 - Media Library stores HTTPS asset metadata and accessibility alt text; it does not upload files itself.\n- Migration 032 creates six additive tables and extends the fixed Database Explorer metadata allowlist.
