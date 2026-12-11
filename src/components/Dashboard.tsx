@@ -2469,7 +2469,7 @@ export default function Dashboard() {
               {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {managementTab === "keygive" && (
             {/* ---------- KEYGIVE ---------- */}
-            {tab === "keygive" && (
+            {managementTab === "keygive" && (
               <>
                 <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
                   <div className="toolbar">
