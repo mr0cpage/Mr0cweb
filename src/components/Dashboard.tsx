@@ -1299,7 +1299,11 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "governance"
+              {tab === "plugins"
+                ? "MR0C / PLUGIN MARKETPLACE"
+                : tab === "database"
+                ? "MR0C / DATABASE EXPLORER"
+                : tab === "governance"
                 ? "MR0C / GOVERNANCE CENTER"
                 : tab === "ecosystem"
                 ? "MR0C / CREATIVE ECOSYSTEM"
@@ -1328,7 +1332,11 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "governance"
+              {tab === "plugins"
+                ? "Plugin Marketplace"
+                : tab === "database"
+                ? "Database Explorer"
+                : tab === "governance"
                 ? "Security & Operations Center"
                 : tab === "ecosystem"
                 ? "MR0C Creative Ecosystem"
