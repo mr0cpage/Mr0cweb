@@ -3,18 +3,36 @@ import { NextResponse } from "next/server";
 
 export async function requireAdmin(permission?: string) {
   const auth = await createAuthClient();
-  const { data: { user }, error } = await auth.auth.getUser();
+  const [{ data: { user }, error }, { data: { session } }] = await Promise.all([
+    auth.auth.getUser(), auth.auth.getSession()
+  ]);
 
-  if (error || !user) {
+  if (error || !user || !session) {
     return { response: NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 }), admin: null as null };
   }
 
   const db = createServiceClient();
+  let sessionId = "";
+  try {
+    const claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString("utf8"));
+    sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
+  } catch {}
+  const hasSshSession = async (role: "server" | "owner") => {
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
+    const { data } = await db.from("manager_ssh_sessions").select("session_id")
+      .eq("session_id", sessionId).eq("user_id", user.id).eq("role", role)
+      .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+    return !!data;
+  };
   if (user.app_metadata?.role === "admin") {
+    if (!(await hasSshSession("server"))) {
+      return { response: NextResponse.json({ error: "Chủ server phải đăng nhập bằng SSH key chính." }, { status: 403 }), admin: null as null };
+    }
     return { response: null, admin: { user, db, role: "owner" as const, permissions: ["*"] as string[], profile: null } };
   }
 
   if (user.app_metadata?.role === "admin_owner") {
+    if (!(await hasSshSession("owner"))) return { response: NextResponse.json({ error: "Owner phải đăng nhập bằng SSH key phụ." }, { status: 403 }), admin: null as null };
     if (!permission) {
       return { response: NextResponse.json({ error: "Chỉ Chủ server mới có quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
     }
