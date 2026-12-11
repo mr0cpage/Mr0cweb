@@ -40,13 +40,13 @@ const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var
 const button:React.CSSProperties={border:"1px solid var(--line2)",background:"var(--panel2)",color:"var(--text)",borderRadius:10,padding:"9px 12px",fontWeight:700,cursor:"pointer"};
 const field:React.CSSProperties={background:"var(--bg2)",border:"1px solid var(--line2)",color:"var(--text)",borderRadius:9,padding:"10px 12px"};
 export default function EcosystemCenter({role,permissions,onOpen}:{role:string;permissions:string[];onOpen:(action:string)=>void}){
- const roleDefaults:Preferences={...defaults,theme:role==="owner"?"midnight":role==="manager_owner"?"ocean":"violet",layout:role==="subadmin"?"compact":"comfortable"};
+ const roleDefaults=useMemo<Preferences>(()=>({...defaults,theme:role==="owner"?"midnight":role==="manager_owner"?"ocean":"violet",layout:role==="subadmin"?"compact":"comfortable"}),[role]);
  const [prefs,setPrefs]=useState<Preferences>(roleDefaults),[saved,setSaved]=useState<Preferences>(roleDefaults);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [section,setSection]=useState<"overview"|"studio"|"themes"|"widgets"|"language">("overview"),[query,setQuery]=useState(""),[group,setGroup]=useState("All");
  const isServerOwner=role==="owner";
  const has=(p?:string)=>!p||isServerOwner||permissions.includes(p)||permissions.includes(p.replace(".view",".manage"));
- const load=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/ecosystem/preferences",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không tải được tùy chỉnh.");const next={...roleDefaults,...(j.preferences||{})};setPrefs(next);setSaved(next);}catch(e){setError(e instanceof Error?e.message:"Không tải được dữ liệu.");}finally{setLoading(false);}},[role,roleDefaults]);
+ const load=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/ecosystem/preferences",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không tải được tùy chỉnh.");const next={...roleDefaults,...(j.preferences||{})};setPrefs(next);setSaved(next);}catch(e){setError(e instanceof Error?e.message:"Không tải được dữ liệu.");}finally{setLoading(false);}},[roleDefaults]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
   const selected=themes.find(t=>t.id===prefs.theme)||themes[0];
