@@ -144,7 +144,7 @@ export default function GovernanceCenter({role}:{role:Role}) {
         {approvals.map(a=><article key={a.id} style={{borderTop:"1px solid var(--line)",paddingTop:12,display:"grid",gap:7}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{a.summary}</b><strong style={{fontSize:12,color:a.status==="approved"?"#4ade80":a.status==="rejected"?"#f87171":"#fbbf24"}}>{a.status==="approved"?"Đã duyệt":a.status==="rejected"?"Đã từ chối":a.status==="pending"?"Chờ duyệt":a.status}</strong></div>
           <small style={{color:"var(--muted)"}}>{a.action_type} · {a.requester_name||"Owner"} · {fmt(a.created_at)}</small>
-          {a.payload?.target&&<div style={{fontSize:13}}>Đối tượng: {String(a.payload.target)}</div>}
+          {typeof a.payload?.target === "string" && <div style={{fontSize:13}}>Đối tượng: {a.payload.target}</div>}
           {a.request_note&&<div style={{fontSize:13,whiteSpace:"pre-wrap"}}>{a.request_note}</div>}
           {a.rejection_reason&&<div style={{fontSize:13,color:"#fca5a5"}}>Lý do từ chối: {a.rejection_reason}</div>}
           {a.review_note&&<div style={{fontSize:13,color:"var(--muted)"}}>Ghi chú duyệt: {a.review_note}</div>}
