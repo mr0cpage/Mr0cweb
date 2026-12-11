@@ -6,7 +6,7 @@ const themes = ["midnight","ocean","violet","emerald","amber"] as const;
 const layouts = ["comfortable","compact"] as const;
 const locales = ["vi","en"] as const;
 const widgets = ["quick-stats","recent-activity","notifications","support","products","shortcuts"] as const;
-const modules = ["ui-studio","theme-marketplace","widget-studio","activity-center","file-vault","workflow","command-center","notification-center","analytics","support-desk","backup-center","api-center","quick-search","integration-hub","system-monitor","release-center","identity-studio","automation-center","language-center"] as const;
+const modules = ["ui-studio","theme-marketplace","widget-studio","activity-center","file-vault","workflow","command-center","notification-center","analytics","support-desk","backup-center","api-center","quick-search","integration-hub","system-monitor","release-center","identity-studio","automation-center","language-center","security-center","approval-workflow","product-health"] as const;
 
 async function gate() {
   let result = await requireAdmin("chat.use");
