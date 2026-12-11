@@ -3,6 +3,11 @@ import { requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
+async function readBody(request: NextRequest): Promise<Record<string, any>> {
+  const value = await request.json().catch(() => null);
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+}
+
 const CATALOG = [
   { id: "license-analytics", name: "License Analytics", version: "1.0.0", category: "Analytics", description: "Báo cáo License, thiết bị, GetKey và sản phẩm.", action: "analytics", actionLabel: "Mở Analytics" },
   { id: "security-audit", name: "Security Audit", version: "1.0.0", category: "Security", description: "Theo dõi sự kiện bảo mật, đăng nhập SSH và phê duyệt.", action: "governance", actionLabel: "Mở Security Center" },
@@ -35,7 +40,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const gate = await requireAdmin();
   if (gate.response) return gate.response;
-  const body = await request.json().catch(() => ({}));
+  const body = await readBody(request);
   const pluginId = typeof body.plugin_id === "string" ? body.plugin_id : "";
   const plugin = CATALOG.find(item => item.id === pluginId);
   if (!plugin) return NextResponse.json({ error: "Plugin không có trong danh mục đã xác minh." }, { status: 400 });
