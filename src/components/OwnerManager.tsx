@@ -30,28 +30,28 @@ export default function OwnerManager() {
     setNotice("");
     try {
       if(files.length>2)throw new Error("Chỉ chọn một cặp file .txt và .pub cho mỗi lần nhập.");
-      if(files.some(file=>!/\\.(txt|pub)$/i.test(file.name)))throw new Error("Chỉ nhận file .txt và .pub do SSH Key Manager xuất.");
+      if(files.some(file=>!/\.(txt|pub)$/i.test(file.name)))throw new Error("Chỉ nhận file .txt và .pub do SSH Key Manager xuất.");
       const entries=await Promise.all(files.map(async file=>({file,text:await file.text()})));
       if(entries.some(entry=>/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i.test(entry.text))) {
         throw new Error("File chứa private key. Vì an toàn, chỉ nhập file public key .pub hoặc file thông tin .txt.");
       }
-      const txt=entries.find(entry=>/\\.txt$/i.test(entry.file.name));
-      const pub=entries.find(entry=>/\\.pub$/i.test(entry.file.name));
+      const txt=entries.find(entry=>/\.txt$/i.test(entry.file.name));
+      const pub=entries.find(entry=>/\.pub$/i.test(entry.file.name));
       if(txt&&pub) {
-        const txtBase=txt.file.name.replace(/\\.txt$/i,"").toLowerCase();
-        const pubBase=pub.file.name.replace(/\\.pub$/i,"").toLowerCase();
+        const txtBase=txt.file.name.replace(/\.txt$/i,"").toLowerCase();
+        const pubBase=pub.file.name.replace(/\.pub$/i,"").toLowerCase();
         if(txtBase!==pubBase)throw new Error("Tên file .txt và .pub không trùng nhau. Hãy chọn đúng một cặp file cùng tên.");
       }
       const extractPublicKey=(source:string)=>{
-        for(const line of source.split(/\\r?\\n/)) {
-          const match=line.match(/(?:^|:\\s*)(ssh-ed25519\\s+[A-Za-z0-9+/]+={0,3}(?:\\s+[^\\r\\n]*)?)/);
+        for(const line of source.split(/\r?\n/)) {
+          const match=line.match(/(?:^|:\s*)(ssh-ed25519\s+[A-Za-z0-9+/]+={0,3}(?:\s+[^\r\n]*)?)/);
           if(match?.[1])return match[1].trim();
         }
         return "";
       };
       const fromPub=pub?extractPublicKey(pub.text):"";
       const fromTxt=txt?extractPublicKey(txt.text):"";
-      if(fromPub&&fromTxt&&fromPub.split(/\\s+/).slice(0,2).join(" ")!==fromTxt.split(/\\s+/).slice(0,2).join(" ")) {
+      if(fromPub&&fromTxt&&fromPub.split(/\s+/).slice(0,2).join(" ")!==fromTxt.split(/\s+/).slice(0,2).join(" ")) {
         throw new Error("Public key trong hai file không khớp nhau. Hãy kiểm tra lại cặp file đã chọn.");
       }
       const key=fromPub||fromTxt;
