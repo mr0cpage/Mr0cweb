@@ -13,6 +13,8 @@ import InternalMessageToast from "@/components/InternalMessageToast";
 import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
 import NewsBoard from "@/components/NewsBoard";
+import OwnerManager from "@/components/OwnerManager";
+import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -45,7 +47,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "support" | "news";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news";
 
 type DeviceRow = {
   id: string;
@@ -108,13 +110,20 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loginMode, setLoginMode] = useState<"ssh"|"password">("ssh");
+  const [sshRole, setSshRole] = useState<"server"|"owner">("server");
+  const [sshUsername, setSshUsername] = useState("");
+  const [sshPrivateKey, setSshPrivateKey] = useState("");
+  const [sshKeyName, setSshKeyName] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
   const [managementTab, setManagementTab] = useState("maintenance");
-  const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
+  const [access, setAccess] = useState<{isOwner:boolean;role:string;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
+  const isOwnerAccount = access?.role === "manager_owner";
+  const canManageModders = isOwner || isOwnerAccount;
   const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
   const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || (!!impliedPermissions[permission] && !!access?.permissions.includes(impliedPermissions[permission]));
   const [showCreate, setShowCreate] = useState(false);
@@ -221,7 +230,7 @@ export default function Dashboard() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
       if (active) {
-        setAccess({ isOwner: data.isOwner === true, permissions: data.permissions || [] });
+        setAccess({ isOwner: data.isOwner === true, role: data.role || (data.isOwner ? "owner" : "subadmin"), permissions: data.permissions || [] });
         if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab("internal");
       }
     }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
@@ -499,14 +508,38 @@ export default function Dashboard() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const loginValue = email.trim();
-    const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
-    const { error: err } = await supabase.auth.signInWithPassword({
-      email: loginEmail,
-      password,
-    });
-    if (err) setError(err.message);
-    setBusy(false);
+    try {
+      if (loginMode === "password") {
+        const loginValue = email.trim();
+        const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
+        const { error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
+        if (err) throw err;
+      } else {
+        if (!sshPrivateKey.trim()) throw new Error("Chọn tệp SSH private key Ed25519 trước khi đăng nhập.");
+        if (sshRole === "owner" && !sshUsername.trim()) throw new Error("Nhập username Owner.");
+        const challengeResponse = await fetch("/api/auth/ssh/challenge", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: sshRole, username: sshUsername.trim() })
+        });
+        const challengeData = await challengeResponse.json().catch(() => ({}));
+        if (!challengeResponse.ok) throw new Error(challengeData.error || "Không tạo được SSH challenge.");
+        const signature = await signOpenSshEd25519(challengeData.challenge, sshPrivateKey);
+        const verifyResponse = await fetch("/api/auth/ssh/verify", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ challenge_id: challengeData.challenge_id, signature })
+        });
+        const verifyData = await verifyResponse.json().catch(() => ({}));
+        if (!verifyResponse.ok) throw new Error(verifyData.error || "Xác thực SSH thất bại.");
+        const { error: authError } = await supabase.auth.verifyOtp({ token_hash: verifyData.token_hash, type: "magiclink" });
+        if (authError) throw authError;
+        setSshPrivateKey("");
+        setSshKeyName("");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function requestPasswordReset() {
@@ -1015,7 +1048,8 @@ export default function Dashboard() {
   }
 
   function navTo(t: Tab) {
-    if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
+    if (t === "admin" || t === "workspace" || t === "owners") { if (!isOwner) return; }
+    if ((t === "modders" || t === "subadmins") && !canManageModders) return;
     if (t === "internal" && !hasPermission("chat.use")) return;
     if (t === "support" && !hasPermission("support.manage")) return;
     if (t === "news" && !isOwner && !hasPermission("news.manage")) return;
@@ -1055,33 +1089,39 @@ export default function Dashboard() {
           <p className="muted">
             Đăng nhập tài khoản quản trị để tiếp tục.
           </p>
+          <div style={{display:"flex",gap:8,marginBottom:12}}>
+            <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key</button>
+            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
+          </div>
           <form onSubmit={login} className="stack">
-            <label>
-              Email Chủ server / Tên đăng nhập quản trị phụ
-              <input
-                type="text"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email hoặc username"
-                required
-              />
-            </label>
-            <label>
-              Mật khẩu
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-              />
-            </label>
+            {loginMode === "ssh" ? <>
+              <label>Loại tài khoản SSH
+                <select value={sshRole} onChange={e=>setSshRole(e.target.value as "server"|"owner")}>
+                  <option value="server">Chủ server · SSH key chính</option>
+                  <option value="owner">Owner · SSH key phụ</option>
+                </select>
+              </label>
+              {sshRole === "owner" && <label>Username Owner
+                <input type="text" value={sshUsername} onChange={e=>setSshUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
+              </label>}
+              <label>Private key OpenSSH Ed25519
+                <input type="file" accept=".key,.pem,.openssh,*" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{setSshPrivateKey(await file.text());setSshKeyName(file.name);setError("");}catch{setError("Không đọc được tệp private key.");}}}/>
+              </label>
+              {sshKeyName && <p className="tiny muted">Đã chọn: {sshKeyName}. Private key được dùng cục bộ trong trình duyệt để ký challenge.</p>}
+              <p className="tiny muted">Chỉ chọn private key Ed25519 không mã hóa bằng passphrase. Không gửi private key cho bất kỳ ai.</p>
+            </> : <>
+              <label>Tên đăng nhập Modder
+                <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
+              </label>
+              <label>Mật khẩu Modder
+                <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required/>
+              </label>
+            </>}
             {error && <p className="error">{error}</p>}
             <button className="primary full" disabled={busy}>
-              {busy ? "Đang đăng nhập..." : "Đăng nhập Admin"}
+              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : "Đăng nhập Modder"}
             </button>
           </form>
-          <button type="button" className="plain full" disabled={busy} onClick={() => void requestPasswordReset()}>Quên mật khẩu Owner? Gửi email đặt lại</button>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
           {notice && <p className="success">{notice}</p>}
           <p className="tiny muted">
@@ -1207,11 +1247,8 @@ export default function Dashboard() {
           </button>
         )}
         <a className="nav" href="/support" style={{textDecoration:"none"}}><Users size={17}/> Web hỗ trợ công khai</a>
-        {isOwner && (
-          <button type="button" className={"nav" + (tab === "subadmins" ? " active" : "")} onClick={() => navTo("subadmins")}>
-            <ShieldCheck size={17} /> Quản lý cấp dưới
-          </button>
-        )}
+        {isOwner && <button type="button" className={"nav" + (tab === "owners" ? " active" : "")} onClick={() => navTo("owners")}><ShieldCheck size={17} /> Quản lý Owner</button>}
+        {canManageModders && <button type="button" className={"nav" + (tab === "modders" ? " active" : "")} onClick={() => navTo("modders")}><Users size={17} /> Quản lý Modder</button>}
         <div className="side-bottom">
           <div className="secure">
             <ShieldCheck size={18} />
@@ -2486,6 +2523,8 @@ export default function Dashboard() {
           {tab === "news" && <NewsBoard />}
           {tab === "support" && <SupportHub />}
           {tab === "internal" && <InternalHub mode="chat" />}
+          {tab === "owners" && isOwner && <OwnerManager />}
+          {tab === "modders" && canManageModders && <InternalHub mode="accounts" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
           {/* ---------- ONE UNIFIED MANAGEMENT AREA ---------- */}
