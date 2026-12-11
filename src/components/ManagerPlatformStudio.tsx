@@ -25,7 +25,7 @@ export default function ManagerPlatformStudio(){
  const list=data[kind];
  return <section style={{display:"grid",gap:13}}>
   <div style={{...panel,background:"radial-gradient(ellipse at 90% 0%,rgba(109,140,255,.16),transparent 45%),var(--panel)"}}>
-   <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",flexWrap:"wrap"}}><div><small style={{color:"var(--blue)",fontWeight:800,letterSpacing:2}}>MR0C / PLATFORM STUDIO</small><h2 style={{margin:"5px 0"}}>Developer, Content & Data Studio</h2><p style={{margin:0,color:"var(--muted)",fontSize:13}}>API schema registry · Integration catalog · FAQ · Export profiles · API consumers</p></div><button style={btn} disabled={busy} onClick={()=>void load()}><RefreshCw size={14}/> Làm mới</button></div>
+   <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",flexWrap:"wrap"}}><div><small style={{color:"var(--blue)",fontWeight:800,letterSpacing:2}}>MR0C / PLATFORM STUDIO</small><h2 style={{margin:"5px 0"}}>Developer, Content & Data Studio</h2><p style={{margin:0,color:"var(--muted)",fontSize:13}}>API schema registry · Integration catalog · FAQ · Export profiles · API consumers · Media Library</p></div><button style={btn} disabled={busy} onClick={()=>void load()}><RefreshCw size={14}/> Làm mới</button></div>
   </div>
   {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fca5a5"}}>{error}</div>}{notice&&<div role="status" style={{...panel,borderColor:"#27835c",color:"#86efac"}}>{notice}</div>}
   <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} style={{...btn,background:kind===t.id?"var(--blue2)":"var(--panel2)",color:kind===t.id?"#fff":"var(--text)"}} onClick={()=>setKind(t.id)}><Icon size={14} style={{verticalAlign:"middle"}}/> {t.label} · {data[t.id].length}</button>;})}</div>
@@ -69,10 +69,11 @@ export default function ManagerPlatformStudio(){
    {list.map(row=><article key={row.id} style={{borderTop:"1px solid var(--line)",paddingTop:10,display:"grid",gap:7}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}><div style={{minWidth:0}}><b>{row.name||row.display_name||row.question||row.provider||row.title}</b><small style={{display:"block",color:"var(--muted)",overflowWrap:"anywhere"}}>{row.version||row.category||row.source_table||row.contact||row.description||row.provider||row.asset_url||""}</small>{row.notes&&<small style={{display:"block",color:"var(--muted)"}}>{row.notes}</small>}</div><button style={btn} title="Xóa" disabled={busy} onClick={()=>void remove(row.id)}><Trash2 size={14}/></button></div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+     {kind==="exports"&&<button style={primary} disabled={busy} onClick={()=>void runExport(row.id)}>Xuất file</button>}
      {(["draft","active","archived","planned","listed","disabled","published","inactive"] as string[]).filter(s=>s!==row.status&&((kind==="schemas"&&["draft","active","archived"].includes(s))||(kind==="integrations"&&["planned","listed","disabled"].includes(s))||(kind==="faqs"&&["draft","published","archived"].includes(s))||(kind==="consumers"&&["active","inactive","archived"].includes(s))||(kind==="media"&&["active","archived"].includes(s)))).map(s=><button key={s} style={btn} disabled={busy} onClick={()=>void status(row.id,s)}>{s}</button>)}
     </div>
    </article>)}
   </div>
-  <small style={{color:"var(--muted)"}}>Chỉ Server Owner. Integration Catalog không thực hiện OAuth hoặc lưu secrets. Export Profiles hiện lưu cấu hình; không tự động xuất dữ liệu.</small>
+  <small style={{color:"var(--muted)"}}>Chỉ Server Owner. Integration Catalog không thực hiện OAuth hoặc lưu secrets. Export Profiles chỉ xuất các cột nằm trong danh sách cho phép, tối đa 5.000 dòng; không bao gồm License Key hoặc secrets.</small>
  </section>;
 }
