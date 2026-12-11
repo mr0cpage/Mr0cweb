@@ -12,6 +12,7 @@ import InternalHub from "@/components/InternalHub";
 import InternalMessageToast from "@/components/InternalMessageToast";
 import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
+import NewsBoard from "@/components/NewsBoard";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -41,9 +42,10 @@ import {
   ShieldOff,
   Link2,
   Users,
+  Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "support";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "support" | "news";
 
 type DeviceRow = {
   id: string;
@@ -1016,6 +1018,7 @@ export default function Dashboard() {
     if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
     if (t === "internal" && !hasPermission("chat.use")) return;
     if (t === "support" && !hasPermission("support.manage")) return;
+    if (t === "news" && !isOwner && !hasPermission("news.manage")) return;
     const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
     if (needed[t] && !hasPermission(needed[t]!)) return;
     if (t === "workspace") {
@@ -1188,6 +1191,11 @@ export default function Dashboard() {
         </button>
         )}
 
+        {(isOwner || hasPermission("news.manage")) && (
+          <button type="button" className={"nav" + (tab === "news" ? " active" : "")} onClick={() => navTo("news")}>
+            <Newspaper size={17} /> Bảng tin MR0C
+          </button>
+        )}
         {hasPermission("chat.use") && (
           <button type="button" className={"nav" + (tab === "internal" ? " active" : "")} onClick={() => navTo("internal")}>
             <Users size={17} /> Nhóm nội bộ
@@ -1225,7 +1233,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "support"
+              {tab === "news"
+                ? "MR0C COMMUNITY / BẢNG TIN"
+                : tab === "support"
                 ? "HỖ TRỢ / QUẢN LÝ TICKET"
                 : tab === "internal"
                 ? "NHÓM NỘI BỘ / CHAT RIÊNG"
@@ -1248,7 +1258,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "support"
+              {tab === "news"
+                ? "Bảng tin MR0C"
+                : tab === "support"
                 ? "Ticket Support"
                 : tab === "internal"
                 ? "Nhóm nội bộ"
@@ -2471,6 +2483,7 @@ export default function Dashboard() {
             </>
           )}
 
+          {tab === "news" && <NewsBoard />}
           {tab === "support" && <SupportHub />}
           {tab === "internal" && <InternalHub mode="chat" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
