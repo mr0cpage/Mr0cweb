@@ -5,7 +5,7 @@ export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const str=(v:unknown,n=500)=>typeof v==="string"?v.trim().slice(0,n):"";
-function ipHash(req:NextRequest){const raw=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||req.headers.get("x-real-ip")||"";if(!raw)return null;return createHash("sha256").update(process.env.SUPABASE_SERVICE_ROLE_KEY+"|"+raw).digest("hex");}
+function ipHash(req:NextRequest){const raw=req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"";if(!raw)return null;return createHash("sha256").update(process.env.SUPABASE_SERVICE_ROLE_KEY+"|"+raw).digest("hex");}
 function hashToken(token:string){return createHash("sha256").update(token).digest("hex");}
 export async function POST(req:NextRequest){
  const ip=ipHash(req);if(!ip)return fail("Không xác định được kết nối. Hãy thử tải lại trang.",400);
