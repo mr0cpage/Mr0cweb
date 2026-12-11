@@ -11,9 +11,11 @@ type ProductOption = {product_id:string;name:string;license_count?:number};
 const permissions = [
  ["keys.view","Xem License"],["keys.manage","Tạo / sửa / xóa License"],
  ["devices.view","Xem thiết bị"],["devices.manage","Quản lý / thu hồi thiết bị"],
- ["products.view","Xem sản phẩm"],["getkey.view","Xem kho GetKey"],["getkey.manage","Quản lý kho GetKey"],
+ ["products.view","Xem sản phẩm"],["products.manage","Quản lý sản phẩm"],
+ ["getkey.view","Xem kho GetKey"],["getkey.manage","Quản lý kho GetKey"],
  ["shortlinks.view","Xem Shortlink"],["shortlinks.manage","Tạo Shortlink"],
- ["support.manage","Xem và xử lý Ticket Support"],["news.manage","Đăng và quản lý Bảng tin MR0C"],["chat.moderate","Ghim tin nhắn"]
+ ["support.manage","Xem và xử lý Ticket Support"],["news.manage","Đăng và quản lý Bảng tin MR0C"],
+ ["chat.moderate","Điều hành nhóm nội bộ"],["customers.view","Xem khách hàng"],["reports.view","Xem báo cáo"]
 ] as const;
 const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:14};
 const field:React.CSSProperties={width:"100%",background:"var(--bg2)",border:"1px solid var(--line2)",borderRadius:9,padding:"10px 12px",color:"var(--text)"};
@@ -35,6 +37,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  const [pollOptions,setPollOptions]=useState("Có\nKhông");
  const [showPoll,setShowPoll]=useState(false);
  const [accounts,setAccounts]=useState<Account[]>([]);
+ const [availablePermissions,setAvailablePermissions]=useState<string[]>([]);
  const [products,setProducts]=useState<ProductOption[]>([]);
  const [newAccount,setNewAccount]=useState({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"] as string[],assigned_product_ids:[] as string[]});
  const [editing,setEditing]=useState<Record<string,Partial<Account>&{password?:string}>>({});
@@ -53,7 +56,7 @@ export default function InternalHub({mode}:{mode:Mode}){
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
  useEffect(()=>{if(mode!=="chat")return;void refresh();const timer=setInterval(()=>void refresh(),6000);return()=>clearInterval(timer);},[mode,refresh]);
- const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
+ const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);setAvailablePermissions(data.availablePermissions||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts"){void loadAccounts();void request("/api/products").then(d=>setProducts(d.products||[])).catch(()=>setProducts([]));}},[mode,loadAccounts,request]);
 
  async function send(){
@@ -113,10 +116,10 @@ export default function InternalHub({mode}:{mode:Mode}){
  function insertTag(tag:string){setText(v=>(v? v+" ":"")+"@"+tag+" ");}
 
  if(mode==="accounts")return <section style={{display:"grid",gap:14}}>
-  <div style={{...panel,display:"flex",alignItems:"center",gap:10}}><Shield size={20}/><div><b>Quản lý cấp dưới</b><div style={{fontSize:12,color:"var(--muted)"}}>Chỉ Chủ server được tạo tài khoản, cấp quyền và thu hồi quyền.</div></div></div>
+  <div style={{...panel,display:"flex",alignItems:"center",gap:10}}><Shield size={20}/><div><b>Quản lý Modder</b><div style={{fontSize:12,color:"var(--muted)"}}>Chủ server quản lý toàn bộ Modder; Owner chỉ quản lý Modder thuộc tài khoản của mình và chỉ được cấp quyền đã được Chủ server cho phép.</div></div></div>
   {notice&&<div role="status" style={panel}>{notice}</div>}
   <div style={{...panel,display:"grid",gap:12}}>
-   <h3 style={{margin:0}}>Tạo quản trị phụ</h3>
+   <h3 style={{margin:0}}>Tạo tài khoản Modder</h3>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
     <label style={labelStyle}>Tên đăng nhập<input style={field} value={newAccount.username} onChange={e=>setNewAccount(v=>({...v,username:e.target.value}))} placeholder="vd: moderator01"/></label>
     <label style={labelStyle}>ID tài khoản / tag<input style={field} value={newAccount.admin_tag} onChange={e=>setNewAccount(v=>({...v,admin_tag:e.target.value}))} placeholder="vd: MOD01"/></label>
@@ -125,7 +128,7 @@ export default function InternalHub({mode}:{mode:Mode}){
     <label style={labelStyle}>URL Avatar (HTTPS)<input style={field} value={newAccount.avatar_url} onChange={e=>setNewAccount(v=>({...v,avatar_url:e.target.value}))} placeholder="https://..."/></label>
    </div>
    <div style={{display:"grid",gap:8}}><b style={{fontSize:13}}>Quyền được cấp</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
-    {permissions.map(([id,name])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={newAccount.permissions.includes(id)} onChange={e=>setNewAccount(v=>({...v,permissions:e.target.checked?[...v.permissions,id]:v.permissions.filter(x=>x!==id)}))}/>{name}</label>)}
+    {permissions.filter(([id])=>availablePermissions.includes(id)).map(([id,name])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={newAccount.permissions.includes(id)} onChange={e=>setNewAccount(v=>({...v,permissions:e.target.checked?[...v.permissions,id]:v.permissions.filter(x=>x!==id)}))}/>{name}</label>)}
    </div></div>
    <div style={{display:"grid",gap:8}}><b style={{fontSize:13}}>Sản phẩm được giao</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8}}>{products.map(p=><label key={p.product_id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={newAccount.assigned_product_ids.includes(p.product_id)} onChange={e=>setNewAccount(v=>({...v,assigned_product_ids:e.target.checked?[...v.assigned_product_ids,p.product_id]:v.assigned_product_ids.filter(x=>x!==p.product_id)}))}/>{p.name} <small style={{color:"var(--muted)"}}>({p.product_id})</small></label>)}</div>{!products.length&&<small style={{color:"var(--muted)"}}>Chưa tải được danh sách sản phẩm.</small>}</div>
    <div><button style={btn} disabled={busy||!newAccount.username||!newAccount.admin_tag||!newAccount.display_name||!newAccount.password} onClick={()=>void createAccount()}><Plus size={16}/> Tạo tài khoản</button></div>
@@ -141,7 +144,7 @@ export default function InternalHub({mode}:{mode:Mode}){
      <label style={labelStyle}>Avatar URL<input style={field} value={v.avatar_url||""} onChange={e=>patchAccount(a,{avatar_url:e.target.value||null})}/></label>
      <label style={labelStyle}>Đổi mật khẩu<input style={field} type="password" placeholder="Để trống nếu giữ nguyên" value={v.password||""} onChange={e=>patchAccount(a,{password:e.target.value})}/></label>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:8}}>{permissions.map(([id,name])=><label key={id} style={{display:"flex",alignItems:"center",gap:8,fontSize:12}}><input type="checkbox" checked={(v.permissions||[]).includes(id)} onChange={e=>patchAccount(a,{permissions:e.target.checked?[...(v.permissions||[]),id]:(v.permissions||[]).filter(x=>x!==id)})}/>{name}</label>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:8}}>{permissions.filter(([id])=>availablePermissions.includes(id)).map(([id,name])=><label key={id} style={{display:"flex",alignItems:"center",gap:8,fontSize:12}}><input type="checkbox" checked={(v.permissions||[]).includes(id)} onChange={e=>patchAccount(a,{permissions:e.target.checked?[...(v.permissions||[]),id]:(v.permissions||[]).filter(x=>x!==id)})}/>{name}</label>)}</div>
     <div style={{display:"grid",gap:7}}><b style={{fontSize:12}}>Sản phẩm được giao ({(v.assigned_product_ids||[]).length})</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{products.map(p=><label key={p.product_id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(v.assigned_product_ids||[]).includes(p.product_id)} onChange={e=>patchAccount(a,{assigned_product_ids:e.target.checked?[...(v.assigned_product_ids||[]),p.product_id]:(v.assigned_product_ids||[]).filter(x=>x!==p.product_id)})}/>{p.name} <small style={{color:"var(--muted)"}}>({p.license_count||0} key)</small></label>)}</div></div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn} onClick={()=>void saveAccount(a)}><Save size={15}/> Lưu thay đổi</button><button style={secondary} onClick={()=>patchAccount(a,{active:!v.active})}>{v.active?"Đánh dấu khóa":"Mở lại"}</button><button style={{...secondary,color:"#dc2626"}} onClick={()=>void removeAccount(a)}><Trash2 size={15}/> Thu hồi tài khoản</button></div>
    </div>})}
