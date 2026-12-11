@@ -12,11 +12,12 @@ export async function GET(){
   const gate=await requireAdmin("chat.use");
   if(gate.response)return gate.response;
   const db=gate.admin!.db;
-  const [{data:messages,error},{data:accounts, error:accountsError}] = await Promise.all([
+  const [{data:messages,error},{data:accounts, error:accountsError},{data:ownerAccounts,error:ownerAccountsError}] = await Promise.all([
     db.from("manager_chat_messages").select("*").order("created_at",{ascending:false}).limit(150),
-    db.from("manager_subaccounts").select("user_id,username,admin_tag,display_name,avatar_url,active").eq("active",true).order("display_name")
+    db.from("manager_subaccounts").select("user_id,username,admin_tag,display_name,avatar_url,active").eq("active",true).order("display_name"),
+    db.from("manager_owner_accounts").select("user_id,username,admin_tag,display_name,avatar_url,active").eq("active",true).order("display_name")
   ]);
-  if(error||accountsError)return jsonError((error||accountsError)!.message,500);
+  if(error||accountsError||ownerAccountsError)return jsonError((error||accountsError||ownerAccountsError)!.message,500);
   const orderedMessages=(messages||[]).reverse();
   const ids=orderedMessages.map(m=>m.id);
   const [{data:polls},{data:options},{data:votes}] = await Promise.all([
@@ -39,7 +40,7 @@ export async function GET(){
     const ownerUser=authUsers?.users?.find(u=>u.app_metadata?.role==="admin");
     ownerMember=ownerUser?{user_id:ownerUser.id,username:"owner",admin_tag:"OWNER",display_name:(ownerUser.user_metadata?.full_name as string)||"Chủ server",avatar_url:(ownerUser.user_metadata?.avatar_url as string)||null}:null;
   }
-  const members=[...(ownerMember?[ownerMember]:[]),...(accounts||[]).filter(a=>a.user_id!==ownerMember?.user_id)];
+  const members=[...(ownerMember?[ownerMember]:[]),...(ownerAccounts||[]),...(accounts||[]).filter(a=>a.user_id!==ownerMember?.user_id)];
   if(!members.some(m=>m.user_id===self.user_id))members.push(self);
   return NextResponse.json({messages:enriched,members,self,role:gate.admin!.role,permissions:gate.admin!.permissions});
 }
