@@ -5,7 +5,7 @@ on:
     branches:
       - feature/mroc-60-admin-upgrade
       - feature/mroc-19-systems-upgrade
-      - feature/mroc-20-full-build
+      - feature/mroc-20-full-build\n      - feature/mroc-21-expansion-center
   pull_request:
     branches:
       - feature/mroc-60-admin-upgrade
