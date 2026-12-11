@@ -12,7 +12,8 @@ const entries:Entry[]=[
 {label:"Hướng dẫn tích hợp",detail:"Tài liệu",tab:"guide"},
 {label:"MR0C Workspace",detail:"Multi-Workspace, Thông báo, Kanban, Image Library, Checklist",tab:"workspace"},
 {label:"Plugin Marketplace",detail:"Cài đặt gói tính năng MR0C",tab:"plugins"},
-{label:"Database Explorer",detail:"Cấu trúc database chỉ đọc",tab:"database"}
+{label:"Database Explorer",detail:"Cấu trúc database chỉ đọc",tab:"database"},
+{label:"System Health Score",detail:"Điểm sức khỏe hệ thống",tab:"governance"}
 ];
 export default function GlobalCommandPalette({onNavigate}:{onNavigate:(tab:any)=>void}){
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[index,setIndex]=useState(0);
