@@ -10,6 +10,7 @@ const entries:Entry[]=[
 {label:"Quản lí link getkey",detail:"Kho GetKey",tab:"getkey"},
 {label:"Công cụ quản trị",detail:"Trung tâm quản trị",tab:"admin"},
 {label:"Hướng dẫn tích hợp",detail:"Tài liệu",tab:"guide"},
+{label:"Cậu Chủ Nhỏ MR0C",detail:"AI Assistant · Hỏi đáp và gỡ lỗi",tab:"assistant"},
 {label:"MR0C Workspace",detail:"Command Palette, Thông báo, Kanban, Image Library, Checklist",tab:"workspace"}
 ];
 export default function GlobalCommandPalette({onNavigate}:{onNavigate:(tab:any)=>void}){
