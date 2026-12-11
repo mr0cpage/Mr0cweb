@@ -81,8 +81,9 @@ export default function GovernanceCenter({role}:{role:Role}) {
   }
 
   async function review(id:string,status:"approved"|"rejected") {
-    const reason = status==="rejected" ? window.prompt("Nhập lý do từ chối (bắt buộc):") : window.prompt("Ghi chú duyệt (có thể để trống):") || "";
-    if(status==="rejected" && !reason?.trim()) {setError("Cần nhập lý do từ chối.");return;}
+    const promptedReason = status==="rejected" ? window.prompt("Nhập lý do từ chối (bắt buộc):") : window.prompt("Ghi chú duyệt (có thể để trống):");
+    const reason = promptedReason || "";
+    if(status==="rejected" && !reason.trim()) {setError("Cần nhập lý do từ chối.");return;}
     setBusy(true);setError("");setNotice("");
     try {
       await call("/api/governance",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review-approval",id,status,reason:reason.trim()})});
