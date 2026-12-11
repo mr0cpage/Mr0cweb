@@ -9,7 +9,8 @@ const safeText = (v: unknown, max: number) => typeof v === "string" ? v.trim().s
 
 function allowedForActor(gate: Awaited<ReturnType<typeof requireAdmin>>) {
   if (gate.admin?.role === "owner") return [...ALLOWED_PERMISSIONS];
-  const granted = new Set(gate.admin?.permissions || []);
+  const source = gate.admin?.role === "manager_owner" ? gate.admin.profile?.delegated_permissions : gate.admin?.permissions;
+  const granted = new Set(Array.isArray(source) ? source.filter((x: unknown): x is string => typeof x === "string") : []);
   return ALLOWED_PERMISSIONS.filter((p) => granted.has(p) || (p.endsWith(".view") && granted.has(p.replace(".view", ".manage"))));
 }
 
