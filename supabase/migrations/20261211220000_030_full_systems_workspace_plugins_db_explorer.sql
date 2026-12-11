@@ -31,7 +31,7 @@ declare
   table_name text;
 begin
   select id into default_id from public.manager_workspaces where slug = 'default';
-  foreach table_name in array array['kanban_boards','manager_announcements','manager_assets','checklist_lists','checklist_templates'] loop
+  foreach v_table_name in array array['kanban_boards','manager_announcements','manager_assets','checklist_lists','checklist_templates'] loop
     execute format('update public.%I set workspace_id = $1 where workspace_id is null', table_name) using default_id;
     execute format('alter table public.%I alter column workspace_id set not null', table_name);
     if not exists (
@@ -69,7 +69,7 @@ security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  table_name text;
+  v_table_name text;
   row_count bigint;
   column_list jsonb;
   result_tables jsonb := '[]'::jsonb;
@@ -82,17 +82,17 @@ begin
     'manager_workspaces','manager_plugin_installations',
     'kanban_boards','manager_announcements','manager_assets','checklist_lists'
   ] loop
-    execute format('select count(*) from public.%I', table_name) into row_count;
+    execute format('select count(*) from public.%I', v_table_name) into row_count;
     select coalesce(
       jsonb_agg(jsonb_build_object('name',column_name,'type',data_type,'nullable',is_nullable = 'YES') order by ordinal_position),
       '[]'::jsonb
     )
     into column_list
     from information_schema.columns
-    where table_schema = 'public' and information_schema.columns.table_name = mroc_database_overview.table_name;
+    where table_schema = 'public' and information_schema.columns.table_name = v_table_name;
 
     result_tables := result_tables || jsonb_build_array(jsonb_build_object(
-      'name',table_name,'rows',row_count,'columns',column_list
+      'name',v_table_name,'rows',row_count,'columns',column_list
     ));
   end loop;
 
