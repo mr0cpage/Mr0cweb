@@ -4,6 +4,12 @@ export const dynamic="force-dynamic";
 export async function GET(){
  let gate=await requireAdmin("chat.use");
  if(gate.response)gate=await requireAdmin("news.manage");
+ if(gate.response)gate=await requireAdmin("modders.manage");
  if(gate.response)return gate.response;
- return NextResponse.json({isOwner:gate.admin!.role==="owner",permissions:gate.admin!.permissions,profile:gate.admin!.profile});
+ return NextResponse.json({
+   isOwner:gate.admin!.role==="owner",
+   role:gate.admin!.role,
+   permissions:gate.admin!.permissions,
+   profile:gate.admin!.profile
+ });
 }
