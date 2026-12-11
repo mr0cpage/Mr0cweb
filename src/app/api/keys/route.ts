@@ -134,6 +134,7 @@ export async function GET(request: NextRequest) {
   const status = request.nextUrl.searchParams.get("status");
   const productId = request.nextUrl.searchParams.get("product_id");
   const q = request.nextUrl.searchParams.get("q")?.trim().toUpperCase();
+  const keyType = request.nextUrl.searchParams.get("type");
 
   let query = gate.admin!.db
     .from("license_keys")
@@ -151,6 +152,10 @@ export async function GET(request: NextRequest) {
   }
 
   let enriched = await enrichKeys(gate.admin!.db, data ?? []);
+
+  if (keyType === "standard" || keyType === "giveaway") {
+    enriched = enriched.filter((k) => k.key_type === keyType);
+  }
 
   if (productId) {
     enriched = enriched.filter((k) =>
@@ -175,6 +180,11 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const deviceLimit = Number(body.device_limit);
 
+  const keyType = body.key_type === "giveaway" ? "giveaway" : "standard";
+  const allowedLabels = ["NORMAL", "VIP", "TEST", "BETA", "TRANSFER"];
+  const keyLabel = keyType === "giveaway" ? "KEYGIVE" : (allowedLabels.includes(body.key_label) ? body.key_label : "NORMAL");
+  const quantity = keyType === "giveaway" ? Number(body.quantity ?? 1) : 1;
+
   const productIds: string[] = Array.isArray(body.product_ids)
     ? body.product_ids
         .map((p: unknown) =>
@@ -190,11 +200,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+    return NextResponse.json({ error: "Số lượng Keygive phải từ 1 đến 100." }, { status: 400 });
+  }
+
   if (!productIds.length) {
     return NextResponse.json(
       { error: "Chọn ít nhất một sản phẩm." },
       { status: 400 }
     );
+  }
+
+  if (keyType === "giveaway" && productIds.length !== 1) {
+    return NextResponse.json({ error: "Keygive chỉ được gắn với đúng một sản phẩm." }, { status: 400 });
   }
 
   const duration = parseDuration(body);
@@ -223,40 +241,40 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const key = makeKey();
+  const keyRows = Array.from({ length: quantity }, () => ({
+    key: makeKey(),
+    key_type: keyType,
+    key_label: keyLabel,
+    status: "active",
+    device_limit: deviceLimit,
+    duration_seconds: duration.duration_seconds,
+    is_permanent: duration.is_permanent,
+    activated_at: null,
+    expires_at: null,
+    created_by: gate.admin!.user.id,
+    product:
+      productIds.length > 1
+        ? "both"
+        : productIds[0]?.includes("website")
+          ? "website"
+          : "extension",
+  }));
 
-  const { data: inserted, error } = await gate.admin!.db
+  const { data: insertedRows, error } = await gate.admin!.db
     .from("license_keys")
-    .insert({
-      key,
-      status: "active",
-      device_limit: deviceLimit,
-      duration_seconds: duration.duration_seconds,
-      is_permanent: duration.is_permanent,
-      activated_at: null,
-      expires_at: null,
-      created_by: gate.admin!.user.id,
-      product:
-        productIds.length > 1
-          ? "both"
-          : productIds[0]?.includes("website")
-            ? "website"
-            : "extension",
-    })
-    .select("*")
-    .single();
+    .insert(keyRows)
+    .select("*");
 
-  if (error || !inserted) {
+  if (error || !insertedRows?.length) {
     return NextResponse.json(
       { error: error?.message ?? "Tạo key thất bại." },
       { status: 500 }
     );
   }
 
-  const linkRows = productIds.map((product_id) => ({
-    license_id: inserted.id,
-    product_id,
-  }));
+  const linkRows = insertedRows.flatMap((row) =>
+    productIds.map((product_id) => ({ license_id: row.id, product_id }))
+  );
 
   const { error: linkErr } = await gate.admin!.db
     .from("license_key_products")
@@ -266,15 +284,26 @@ export async function POST(request: NextRequest) {
     await gate.admin!.db
       .from("license_keys")
       .delete()
-      .eq("id", inserted.id);
-
+      .in("id", insertedRows.map((row) => row.id));
     return NextResponse.json({ error: linkErr.message }, { status: 500 });
   }
 
-  const enriched = await enrichKeys(gate.admin!.db, [inserted]);
-  await queueWebhookEvent(gate.admin!.db, "license.created", { license_id: inserted.id, status: inserted.status, product_ids: productIds, device_limit: inserted.device_limit });
+  const enriched = await enrichKeys(gate.admin!.db, insertedRows);
+  for (const row of insertedRows) {
+    await queueWebhookEvent(gate.admin!.db, "license.created", {
+      license_id: row.id,
+      status: row.status,
+      product_ids: productIds,
+      device_limit: row.device_limit,
+      key_type: keyType,
+      key_label: keyLabel,
+    });
+  }
 
-  return NextResponse.json({ key: enriched[0] }, { status: 201 });
+  return NextResponse.json(
+    keyType === "giveaway" ? { keys: enriched } : { key: enriched[0] },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(request: NextRequest) {
@@ -283,6 +312,24 @@ export async function PATCH(request: NextRequest) {
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
+
+  if (body.action === "set-label") {
+    const labels = ["NORMAL", "VIP", "TEST", "BETA", "TRANSFER"];
+    if (!body.id || !labels.includes(body.key_label)) {
+      return NextResponse.json({ error: "Nhãn Key không hợp lệ." }, { status: 400 });
+    }
+    const { data, error } = await gate.admin!.db
+      .from("license_keys")
+      .update({ key_label: body.key_label })
+      .eq("id", body.id)
+      .eq("key_type", "standard")
+      .select("*")
+      .single();
+    if (error || !data) {
+      return NextResponse.json({ error: error?.message ?? "Không thể đổi nhãn Key." }, { status: 400 });
+    }
+    return NextResponse.json({ key: data });
+  }
 
   if (!body.id || !["active", "revoked"].includes(body.status)) {
     return NextResponse.json(
