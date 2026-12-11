@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
-const ALLOWED_PERMISSIONS = ["chat.use","chat.moderate","keys.view","keys.manage","devices.view","devices.manage","products.view","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage"] as const;
+const ALLOWED_PERMISSIONS = ["chat.use","chat.moderate","support.manage","keys.view","keys.manage","devices.view","devices.manage","products.view","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage"] as const;
 const LOGIN_DOMAIN = "accounts.mroc.internal";
 const loginEmail = (username: string) => username.toLowerCase() + "@" + LOGIN_DOMAIN;
 const safeText = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
