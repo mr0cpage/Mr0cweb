@@ -10,7 +10,9 @@ const entries:Entry[]=[
 {label:"Quản lí link getkey",detail:"Kho GetKey",tab:"getkey"},
 {label:"Công cụ quản trị",detail:"Trung tâm quản trị",tab:"admin"},
 {label:"Hướng dẫn tích hợp",detail:"Tài liệu",tab:"guide"},
-{label:"MR0C Workspace",detail:"Command Palette, Thông báo, Kanban, Image Library, Checklist",tab:"workspace"}
+{label:"MR0C Workspace",detail:"Multi-Workspace, Thông báo, Kanban, Image Library, Checklist",tab:"workspace"},
+{label:"Plugin Marketplace",detail:"Cài đặt gói tính năng MR0C",tab:"plugins"},
+{label:"Database Explorer",detail:"Cấu trúc database chỉ đọc",tab:"database"}
 ];
 export default function GlobalCommandPalette({onNavigate}:{onNavigate:(tab:any)=>void}){
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[index,setIndex]=useState(0);
