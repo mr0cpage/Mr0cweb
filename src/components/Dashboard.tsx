@@ -123,6 +123,7 @@ export default function Dashboard() {
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
   const [managementTab, setManagementTab] = useState("maintenance");
+  const [hubInitialSection, setHubInitialSection] = useState("gifts");
   const [access, setAccess] = useState<{isOwner:boolean;role:string;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
   const isOwnerAccount = access?.role === "manager_owner";
@@ -2565,7 +2566,10 @@ export default function Dashboard() {
               }
               if (action === "support") { navTo("support"); return; }
               if (action === "guide") { navTo("guide"); return; }
-              if (action === "identity") { navTo(hasPermission("chat.use") ? "internal" : "ecosystem"); return; }
+              if (action === "identity") {
+                if (!isOwner) { flash("Hồ sơ cá nhân sẽ được mở rộng cho Role này trong bản tiếp theo."); return; }
+                setHubInitialSection("profile"); setManagementTab("hub"); setTab("admin"); return;
+              }
               flash("Module đang được kết nối với hệ thống hiện có.");
             }}
           />}
@@ -2676,7 +2680,7 @@ export default function Dashboard() {
                 </>
               )}
   
-              {managementTab === "hub" && <FeatureCenter />}
+              {managementTab === "hub" && <FeatureCenter initialSection={hubInitialSection} />}
               {managementTab === "modders" && <InternalHub mode="accounts" />}
               {managementTab === "workspace" && <WorkspaceHub />}
             </section>
