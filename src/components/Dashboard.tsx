@@ -14,6 +14,7 @@ import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
 import EcosystemCenter from "@/components/EcosystemCenter";
 import GovernanceCenter from "@/components/GovernanceCenter";
+import MrocAssistant from "@/components/MrocAssistant";
 import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/integrationPrompt";
 import {
   Sparkles,
+  Bot,
   KeyRound,
   Plus,
   Search,
@@ -50,7 +52,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "assistant";
 
 type DeviceRow = {
   id: string;
@@ -1076,7 +1078,7 @@ export default function Dashboard() {
     if (t === "admin" || t === "workspace" || t === "owners") { if (!isOwner) return; }
     if (t === "ecosystem" && !access) return;
     if ((t === "modders" || t === "subadmins") && !canManageModders) return;
-    if (t === "internal" && !hasPermission("chat.use")) return;
+    if ((t === "internal" || t === "assistant") && !hasPermission("chat.use")) return;
     if (t === "support" && !hasPermission("support.manage")) return;
     if (t === "news" && !isOwner && !hasPermission("news.manage")) return;
     const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
@@ -1268,6 +1270,11 @@ export default function Dashboard() {
             <Users size={17} /> Nhóm nội bộ
           </button>
         )}
+        {hasPermission("chat.use") && (
+          <button type="button" className={"nav" + (tab === "assistant" ? " active" : "")} onClick={() => navTo("assistant")}>
+            <Bot size={17} /> Cậu Chủ Nhỏ MR0C
+          </button>
+        )}
         {hasPermission("support.manage") && (
           <button type="button" className={"nav" + (tab === "support" ? " active" : "")} onClick={() => navTo("support")}>
             <Users size={17} /> Ticket Support
@@ -1301,6 +1308,8 @@ export default function Dashboard() {
                 ? "MR0C / GOVERNANCE CENTER"
                 : tab === "ecosystem"
                 ? "MR0C / CREATIVE ECOSYSTEM"
+                : tab === "assistant"
+                ? "MR0C / AI ASSISTANT"
                 : tab === "news"
                 ? "MR0C COMMUNITY / BẢNG TIN"
                 : tab === "support"
@@ -1326,7 +1335,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "governance"
+              {tab === "assistant"
+                ? "Cậu Chủ Nhỏ MR0C"
+                : tab === "governance"
                 ? "Security & Operations Center"
                 : tab === "ecosystem"
                 ? "MR0C Creative Ecosystem"
@@ -2561,6 +2572,7 @@ export default function Dashboard() {
             permissions={access.permissions}
             onOpen={(action) => {
               if (action === "governance") { setTab("governance"); setSidebarOpen(false); return; }
+              if (action === "assistant") { navTo("assistant"); return; }
               const adminSections: Record<string,string> = {
                 activity:"activity", workspace:"workspace", dashboard:"dashboard",
                 notifications:"notifications", analytics:"analytics", backup:"backup",
@@ -2581,6 +2593,7 @@ export default function Dashboard() {
               flash("Module đang được kết nối với hệ thống hiện có.");
             }}
           />}
+          {tab === "assistant" && <MrocAssistant />}
           {tab === "news" && <NewsBoard />}
           {tab === "support" && <SupportHub />}
           {tab === "internal" && <InternalHub mode="chat" initialProfileOpen={openIdentityProfile} />}
@@ -2739,6 +2752,13 @@ export default function Dashboard() {
               <p className="muted" style={{ fontSize: 12 }}>
                 File: <code>AI_KEY_MENU_INTEGRATION.txt</code>
               </p>
+              <div style={{ marginTop: 18 }}>
+                <h3>MR0C AI — Cậu Chủ Nhỏ</h3>
+                <p className="muted">Prompt nhân cách, kiến thức nền MR0C và hướng dẫn bật AI qua Vercel AI Gateway.</p>
+                <a className="primary" href="/MROC_AI_PERSONA.txt" download="MROC_AI_PERSONA.txt" style={{ display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+                  <Download size={17} /> DOWNLOAD MR0C AI PERSONA
+                </a>
+              </div>
             </div>
           )}
         </div>
