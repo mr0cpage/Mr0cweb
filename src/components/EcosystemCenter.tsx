@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AppWindow, Archive, Bell, Blocks, BookOpen, BriefcaseBusiness,
-  ChartNoAxesCombined, Check, ChevronRight, Cloud, Code2, Command, FileArchive,
+  ChartNoAxesCombined, Check, ChevronRight, Cloud, Code2, Command, Database, FileArchive, Layers3,
   FileText, Globe2, LayoutDashboard, LifeBuoy, LockKeyhole, Palette, Puzzle,
   RefreshCw, Rocket, Search, Settings2, ShieldCheck, SlidersHorizontal,
   Sparkles, Workflow, X
 } from "lucide-react";
 
-type ModuleId = "ui-studio"|"theme-marketplace"|"widget-studio"|"activity-center"|"file-vault"|"workflow"|"command-center"|"notification-center"|"analytics"|"support-desk"|"backup-center"|"api-center"|"quick-search"|"integration-hub"|"system-monitor"|"release-center"|"identity-studio"|"automation-center"|"language-center"|"security-center"|"approval-workflow"|"product-health";
+type ModuleId = "ui-studio"|"theme-marketplace"|"widget-studio"|"activity-center"|"file-vault"|"workflow"|"command-center"|"notification-center"|"analytics"|"support-desk"|"backup-center"|"api-center"|"quick-search"|"integration-hub"|"system-monitor"|"release-center"|"identity-studio"|"automation-center"|"language-center"|"security-center"|"approval-workflow"|"product-health"|"plugin-marketplace"|"database-explorer"|"multi-workspace"|"system-health-score";
 type ModuleItem = {id:ModuleId;name:string;group:string;description:string;icon:React.ComponentType<{size?:number}>;ownerOnly?:boolean;permission?:string;action?:string};
 type Preferences = {theme:string;layout:"comfortable"|"compact";locale:"vi"|"en";widgets:string[];pinnedModules:ModuleId[]};
 const defaults:Preferences={theme:"midnight",layout:"comfortable",locale:"vi",widgets:["quick-stats","recent-activity","notifications","support","products","shortcuts"],pinnedModules:[]};
@@ -35,7 +35,11 @@ const modules:ModuleItem[]=[
 {id:"language-center",name:"Language Center",group:"Personal",description:"Ngôn ngữ và tùy chọn hiển thị.",icon:Globe2,action:"language"},
 {id:"security-center",name:"Security Center",group:"Operations",description:"Nhật ký bảo mật và cảnh báo hoạt động.",icon:ShieldCheck,permission:"security.view",action:"governance"},
 {id:"approval-workflow",name:"Approval Workflow",group:"Operations",description:"Owner gửi yêu cầu; Server Owner duyệt hoặc từ chối kèm lý do.",icon:Workflow,permission:"approvals.request",action:"governance"},
-{id:"product-health",name:"Product Health Monitor",group:"Developer",description:"Theo dõi API, phiên bản, kết nối và lỗi gần đây từng sản phẩm.",icon:Activity,permission:"products.view",action:"governance"}
+{id:"product-health",name:"Product Health Monitor",group:"Developer",description:"Theo dõi API, phiên bản, kết nối và lỗi gần đây từng sản phẩm.",icon:Activity,permission:"products.view",action:"governance"},
+{id:"plugin-marketplace",name:"Plugin Marketplace",group:"Developer",description:"Cài đặt các gói tính năng tích hợp sẵn đã được kiểm tra.",icon:Puzzle,ownerOnly:true,action:"plugins"},
+{id:"database-explorer",name:"Database Explorer",group:"Developer",description:"Xem cấu trúc và số lượng bản ghi database ở chế độ chỉ đọc.",icon:Database,ownerOnly:true,action:"database"},
+{id:"multi-workspace",name:"Multi-Workspace",group:"Workspace",description:"Tạo, chuyển đổi và lưu trữ các không gian làm việc độc lập.",icon:Layers3,ownerOnly:true,action:"workspace"},
+{id:"system-health-score",name:"System Health Score",group:"Operations",description:"Điểm sức khỏe tổng hợp của API, webhook, automation và backup.",icon:Activity,permission:"security.view",action:"governance"}
 ];
 const themes=[{id:"midnight",name:"Midnight",colors:["#070a10","#101621","#6d8cff"]},{id:"ocean",name:"Ocean",colors:["#06121b","#0c2433","#39b7d8"]},{id:"violet",name:"Violet",colors:["#100b1b","#211638","#a78bfa"]},{id:"emerald",name:"Emerald",colors:["#07150f","#10271c","#48d6a0"]},{id:"amber",name:"Amber",colors:["#171006","#2a1c0d","#f0a35e"]}];
 const widgetList=[["quick-stats","Thống kê nhanh"],["recent-activity","Hoạt động gần đây"],["notifications","Thông báo mới"],["support","Ticket hỗ trợ"],["products","Sản phẩm"],["shortcuts","Lối tắt nhanh"]] as const;

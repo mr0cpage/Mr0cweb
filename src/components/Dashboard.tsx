@@ -14,6 +14,8 @@ import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
 import EcosystemCenter from "@/components/EcosystemCenter";
 import GovernanceCenter from "@/components/GovernanceCenter";
+import PluginMarketplace from "@/components/PluginMarketplace";
+import DatabaseExplorer from "@/components/DatabaseExplorer";
 import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
@@ -50,7 +52,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database";
 
 type DeviceRow = {
   id: string;
@@ -1073,7 +1075,7 @@ export default function Dashboard() {
   }
 
   function navTo(t: Tab) {
-    if (t === "admin" || t === "workspace" || t === "owners") { if (!isOwner) return; }
+    if (t === "admin" || t === "workspace" || t === "owners" || t === "plugins" || t === "database") { if (!isOwner) return; }
     if (t === "ecosystem" && !access) return;
     if ((t === "modders" || t === "subadmins") && !canManageModders) return;
     if (t === "internal" && !hasPermission("chat.use")) return;
@@ -1297,7 +1299,11 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "governance"
+              {tab === "plugins"
+                ? "MR0C / PLUGIN MARKETPLACE"
+                : tab === "database"
+                ? "MR0C / DATABASE EXPLORER"
+                : tab === "governance"
                 ? "MR0C / GOVERNANCE CENTER"
                 : tab === "ecosystem"
                 ? "MR0C / CREATIVE ECOSYSTEM"
@@ -1326,7 +1332,11 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "governance"
+              {tab === "plugins"
+                ? "Plugin Marketplace"
+                : tab === "database"
+                ? "Database Explorer"
+                : tab === "governance"
                 ? "Security & Operations Center"
                 : tab === "ecosystem"
                 ? "MR0C Creative Ecosystem"
@@ -2556,11 +2566,20 @@ export default function Dashboard() {
           )}
 
           {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
+          {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
+            if (action === "governance") { navTo("governance"); return; }
+            if (action === "devices") { navTo("devices"); return; }
+            const sections: Record<string,string> = { analytics:"analytics", tasks:"tasks", releases:"releases", workspace:"workspace", api:"api" };
+            if (sections[action]) { setManagementTab(sections[action]); navTo("admin"); }
+          }} />}
+          {tab === "database" && isOwner && <DatabaseExplorer /> }
           {tab === "ecosystem" && access && <EcosystemCenter
             role={access.role}
             permissions={access.permissions}
             onOpen={(action) => {
               if (action === "governance") { setTab("governance"); setSidebarOpen(false); return; }
+              if (action === "plugins") { navTo("plugins"); return; }
+              if (action === "database") { navTo("database"); return; }
               const adminSections: Record<string,string> = {
                 activity:"activity", workspace:"workspace", dashboard:"dashboard",
                 notifications:"notifications", analytics:"analytics", backup:"backup",
