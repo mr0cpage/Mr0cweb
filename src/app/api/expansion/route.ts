@@ -18,19 +18,18 @@ export async function GET() {
   const gate = await owner();
   if (gate.response) return gate.response;
   const db = gate.db!;
-  const [customers, billing, incidents, flags, experiments, pages] = await Promise.all([
+  const [customers, billing, incidents, experiments, pages] = await Promise.all([
     db.from("manager_customers").select("*").order("created_at", { ascending: false }).limit(250),
     db.from("manager_billing_records").select("*,manager_customers(display_name,email)").order("created_at", { ascending: false }).limit(250),
     db.from("manager_incidents").select("*").order("created_at", { ascending: false }).limit(150),
-    db.from("manager_feature_flags").select("*").order("created_at", { ascending: false }).limit(200),
     db.from("manager_experiments").select("*").order("created_at", { ascending: false }).limit(150),
     db.from("manager_content_pages").select("*").order("updated_at", { ascending: false }).limit(200)
   ]);
-  const errors = [customers.error,billing.error,incidents.error,flags.error,experiments.error,pages.error].filter(Boolean);
+  const errors = [customers.error,billing.error,incidents.error,experiments.error,pages.error].filter(Boolean);
   if (errors.length) return fail("Không tải được dữ liệu Expansion Center. Kiểm tra migration 031 đã được áp dụng.", 503);
   return NextResponse.json({
     customers: customers.data || [], billing: billing.data || [], incidents: incidents.data || [],
-    flags: flags.data || [], experiments: experiments.data || [], pages: pages.data || [],
+    experiments: experiments.data || [], pages: pages.data || [],
     generated_at: new Date().toISOString()
   });
 }
@@ -68,14 +67,6 @@ export async function POST(request: NextRequest) {
       title,description:str(body.description,4000),severity:allowed(str(body.severity,20),["low","medium","high","critical"],"medium"),
       affected_product_ids:Array.isArray(body.affected_product_ids)?body.affected_product_ids.filter((x:unknown)=>typeof x==="string").slice(0,30):[],
       created_by:userId
-    }).select("*").single();
-  } else if (action === "flag") {
-    const flag_key = str(body.flag_key,80).toLowerCase();
-    if (!/^[a-z][a-z0-9._-]{1,79}$/.test(flag_key)) return fail("Flag key cần 2–80 ký tự, bắt đầu bằng chữ thường.");
-    result = await db.from("manager_feature_flags").insert({
-      flag_key,description:str(body.description,1000),enabled:body.enabled===true,
-      rollout_percentage:Math.max(0,Math.min(100,Number(body.rollout_percentage??100)||0)),
-      scope:body.scope && typeof body.scope==="object"&&!Array.isArray(body.scope)?body.scope:{},updated_by:userId
     }).select("*").single();
   } else if (action === "experiment") {
     const name = str(body.name,160);
@@ -116,11 +107,6 @@ export async function PATCH(request: NextRequest) {
   } else if (resource==="incident") {
     const status=allowed(str(body.status,20),["open","investigating","monitoring","resolved"],"open");
     result=await db.from("manager_incidents").update({status,resolved_at:status==="resolved"?now:null,updated_at:now}).eq("id",id).select("*").single();
-  } else if (resource==="flag") {
-    result=await db.from("manager_feature_flags").update({
-      enabled:body.enabled===true,rollout_percentage:Math.max(0,Math.min(100,Number(body.rollout_percentage??100)||0)),
-      updated_by:userId,updated_at:now
-    }).eq("id",id).select("*").single();
   } else if (resource==="experiment") {
     const status=allowed(str(body.status,20),["draft","running","paused","completed"],"draft");
     result=await db.from("manager_experiments").update({status,updated_at:now}).eq("id",id).select("*").single();
@@ -137,7 +123,7 @@ export async function DELETE(request: NextRequest) {
   if (gate.response) return gate.response;
   const rawResource = str(request.nextUrl.searchParams.get("resource"),30);\n  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   const id = str(request.nextUrl.searchParams.get("id"),80);
-  const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",flag:"manager_feature_flags",experiment:"manager_experiments",page:"manager_content_pages"};
+  const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",experiment:"manager_experiments",page:"manager_content_pages"};
   if(!id||!tables[resource]) return fail("Yêu cầu xóa không hợp lệ.");
   const {error}=await gate.db!.from(tables[resource]).delete().eq("id",id);
   if(error) return fail("Không thể xóa dữ liệu.",400);
