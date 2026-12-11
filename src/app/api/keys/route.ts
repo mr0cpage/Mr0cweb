@@ -239,6 +239,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (!(products ?? []).find((p) => p.product_id === pid)?.is_active) {
+      return NextResponse.json(
+        { error: `Sản phẩm đang tắt: ${pid}` },
+        { status: 400 }
+      );
+    }
   }
 
   const keyRows = Array.from({ length: quantity }, () => ({
