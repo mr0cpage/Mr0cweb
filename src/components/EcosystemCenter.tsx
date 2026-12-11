@@ -30,7 +30,7 @@ const modules:ModuleItem[]=[
 {id:"integration-hub",name:"Integration Hub",group:"Developer",description:"Hướng dẫn tích hợp và kết nối sản phẩm.",icon:Puzzle,permission:"keys.view",action:"guide"},
 {id:"system-monitor",name:"System Monitor",group:"Developer",description:"Trạng thái dịch vụ và sản phẩm.",icon:ShieldCheck,ownerOnly:true,action:"system"},
 {id:"release-center",name:"Release Center",group:"Developer",description:"Phiên bản sản phẩm và thông tin phát hành.",icon:Rocket,ownerOnly:true,action:"releases"},
-{id:"identity-studio",name:"Identity Studio",group:"Personal",description:"Hồ sơ, thông tin hiển thị và nhận diện tài khoản.",icon:BriefcaseBusiness,action:"identity"},
+{id:"identity-studio",name:"Identity Studio",group:"Personal",description:"Hồ sơ, thông tin hiển thị và nhận diện tài khoản.",icon:BriefcaseBusiness,permission:"chat.use",action:"identity"},
 {id:"automation-center",name:"Automation Center",group:"Personal",description:"Lịch tác vụ và quy tắc tự động.",icon:Settings2,ownerOnly:true,action:"tasks"},
 {id:"language-center",name:"Language Center",group:"Personal",description:"Ngôn ngữ và tùy chọn hiển thị.",icon:Globe2,action:"language"}
 ];
