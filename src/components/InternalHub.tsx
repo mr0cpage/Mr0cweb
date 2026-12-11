@@ -12,7 +12,7 @@ const permissions = [
  ["devices.view","Xem thiết bị"],["devices.manage","Quản lý / thu hồi thiết bị"],
  ["products.view","Xem sản phẩm"],["getkey.view","Xem kho GetKey"],["getkey.manage","Quản lý kho GetKey"],
  ["shortlinks.view","Xem Shortlink"],["shortlinks.manage","Tạo Shortlink"],
- ["chat.moderate","Ghim tin nhắn"]
+ ["support.manage","Xem và xử lý Ticket Support"],["chat.moderate","Ghim tin nhắn"]
 ] as const;
 const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:14};
 const field:React.CSSProperties={width:"100%",background:"var(--bg2)",border:"1px solid var(--line2)",borderRadius:9,padding:"10px 12px",color:"var(--text)"};
