@@ -40,15 +40,15 @@ export async function POST(request: NextRequest) {
     email = owner.username + "@accounts.mroc.internal";
   }
 
-  if (!verifySshSignature(publicKey, row.challenge, signature)) {
-    await db.from("security_events").insert({ event_type: "ssh_login_failed", severity: "warning", summary: "Xác thực SSH thất bại", actor_id: row.user_id || null, details: { role: row.role } });
-    return NextResponse.json({ error: "Chữ ký SSH không hợp lệ." }, { status: 401 });
-  }
-
   const { data: consumed, error: consumeError } = await db.from("manager_ssh_challenges")
     .update({ used_at: new Date().toISOString() }).eq("id", challengeId).is("used_at", null)
     .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
   if (consumeError || !consumed) return NextResponse.json({ error: "Challenge đã được sử dụng. Hãy thử lại." }, { status: 409 });
+
+  if (!verifySshSignature(publicKey, row.challenge, signature)) {
+    await db.from("security_events").insert({ event_type: "ssh_login_failed", severity: "warning", summary: "Xác thực SSH thất bại", actor_id: row.user_id || null, details: { role: row.role } });
+    return NextResponse.json({ error: "Chữ ký SSH không hợp lệ." }, { status: 401 });
+  }
 
   const { data: link, error: linkError } = await db.auth.admin.generateLink({ type: "magiclink", email });
   const tokenHash = link?.properties?.hashed_token;
