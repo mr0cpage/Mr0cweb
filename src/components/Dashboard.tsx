@@ -107,6 +107,7 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
+  const [managementSection, setManagementSection] = useState<"workspace" | "tools" | "center">("tools");
   const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
   const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
@@ -898,9 +899,14 @@ export default function Dashboard() {
   function navTo(t: Tab) {
     if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
     if (t === "internal" && !hasPermission("chat.use")) return;
-    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
+    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.manage", guide:"keys.view" };
     if (needed[t] && !hasPermission(needed[t]!)) return;
-    setTab(t);
+    if (t === "workspace") {
+      setManagementSection("workspace");
+      setTab("admin");
+    } else {
+      setTab(t);
+    }
     setSidebarOpen(false);
   }
 
@@ -1046,19 +1052,10 @@ export default function Dashboard() {
         {isOwner && (
         <button
           type="button"
-          className={"nav" + (tab === "workspace" ? " active" : "")}
-          onClick={() => navTo("workspace")}
-        >
-          <Layers3 size={17} /> Workspace mới
-        </button>
-        )}
-        {isOwner && (
-        <button
-          type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
-          <ShieldCheck size={17} /> Công cụ quản trị
+          <ShieldCheck size={17} /> Quản lý
         </button>
         )}
         {hasPermission("keys.view") && (
@@ -1106,10 +1103,8 @@ export default function Dashboard() {
                 ? "NHÓM NỘI BỘ / CHAT RIÊNG"
                 : tab === "subadmins"
                 ? "QUẢN TRỊ / QUẢN LÝ CẤP DƯỚI"
-                : tab === "workspace"
-                ? "WORKSPACE / CÔNG CỤ MỚI"
                 : tab === "admin"
-                ? "QUẢN TRỊ / TRUNG TÂM ĐIỀU KHIỂN"
+                ? "QUẢN LÝ / TRUNG TÂM ĐIỀU KHIỂN"
                 : tab === "getkey"
                 ? "GETKEY / KHO LIÊN KẾT"
                 : tab === "shortlinks"
@@ -1129,10 +1124,8 @@ export default function Dashboard() {
                 ? "Nhóm nội bộ"
                 : tab === "subadmins"
                 ? "Quản lý cấp dưới"
-                : tab === "workspace"
-                ? "MR0C Workspace"
                 : tab === "admin"
-                ? "Trung tâm quản trị"
+                ? "Quản lý"
                 : tab === "getkey"
                 ? "Quản lí link getkey"
                 : tab === "shortlinks"
@@ -1160,7 +1153,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          {tab === "workspace" && <WorkspaceHub />}
+
 
           {/* ---------- KEYS / OVERVIEW ---------- */}
           {(tab === "keys" || tab === "overview") && (
@@ -2323,8 +2316,38 @@ export default function Dashboard() {
           {tab === "internal" && <InternalHub mode="chat" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
-          {/* ---------- ADMIN TOOLS ---------- */}
-          {tab === "admin" && <><AdminTools products={products} /><AdminCenter products={products} /></>}
+          {/* ---------- UNIFIED MANAGEMENT AREA ---------- */}
+          {tab === "admin" && isOwner && (
+            <section style={{ display: "grid", gap: 14 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 10, border: "1px solid var(--line)", borderRadius: 12, background: "var(--panel)" }}>
+                {([
+                  ["tools", "Công cụ quản trị"],
+                  ["center", "Trung tâm quản trị"],
+                  ["workspace", "Workspace"],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setManagementSection(id)}
+                    style={{
+                      padding: "9px 13px",
+                      borderRadius: 9,
+                      border: "1px solid var(--line2)",
+                      background: managementSection === id ? "var(--blue2)" : "var(--panel2)",
+                      color: "var(--text)",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {managementSection === "tools" && <AdminTools products={products} />}
+              {managementSection === "center" && <AdminCenter products={products} />}
+              {managementSection === "workspace" && <WorkspaceHub />}
+            </section>
+          )}
 
           {/* ---------- GUIDE ---------- */}
           {tab === "guide" && (
