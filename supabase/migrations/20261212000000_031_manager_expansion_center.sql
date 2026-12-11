@@ -79,5 +79,5 @@ revoke all on public.manager_customers, public.manager_billing_records, public.m
   public.manager_experiments, public.manager_content_pages
   from anon, authenticated;
 grant all on public.manager_customers, public.manager_billing_records, public.manager_incidents,
-  public.manager_feature_flags, public.manager_experiments, public.manager_content_pages
+  public.manager_experiments, public.manager_content_pages
   to service_role;
