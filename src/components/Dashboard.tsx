@@ -231,7 +231,7 @@ export default function Dashboard() {
       if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
       if (active) {
         setAccess({ isOwner: data.isOwner === true, role: data.role || (data.isOwner ? "owner" : "subadmin"), permissions: data.permissions || [] });
-        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab("internal");
+        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab((data.permissions || []).includes("modders.manage") ? "modders" : "internal");
       }
     }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
     return () => { active = false; };
@@ -512,8 +512,12 @@ export default function Dashboard() {
       if (loginMode === "password") {
         const loginValue = email.trim();
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
-        const { error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
+        const { data: passwordSession, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
         if (err) throw err;
+        if (passwordSession.user?.app_metadata?.role !== "admin_sub") {
+          await supabase.auth.signOut();
+          throw new Error("Chỉ tài khoản Modder được đăng nhập bằng mật khẩu. Chủ server và Owner phải dùng SSH Key.");
+        }
       } else {
         if (!sshPrivateKey.trim()) throw new Error("Chọn tệp SSH private key Ed25519 trước khi đăng nhập.");
         if (sshRole === "owner" && !sshUsername.trim()) throw new Error("Nhập username Owner.");
