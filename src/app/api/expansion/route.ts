@@ -110,7 +110,7 @@ export async function PATCH(request: NextRequest) {
   const db = gate.db!, userId = gate.userId;
   const body = await request.json().catch(() => ({}));
   const rawResource = str(body.resource,30), id = str(body.id,80), action = str(body.action,40);
-  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
+  const resource = rawResource === "dependencies" ? "dependency" : rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   if (!id) return fail("Thiếu ID.");
   const now = new Date().toISOString();
   let result: any;
