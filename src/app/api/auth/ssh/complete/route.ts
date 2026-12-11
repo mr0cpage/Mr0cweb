@@ -1,0 +1,60 @@
+import { createHash } from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => ({}));
+  const grantToken = typeof body.grant_token === "string" ? body.grant_token : "";
+  if (grantToken.length < 32 || grantToken.length > 256) {
+    return NextResponse.json({ error: "Mã hoàn tất SSH không hợp lệ." }, { status: 400 });
+  }
+
+  const auth = await createAuthClient();
+  const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
+    auth.auth.getUser(), auth.auth.getSession()
+  ]);
+  const user = userData.user;
+  const session = sessionData.session;
+  if (userError || sessionError || !user || !session) {
+    return NextResponse.json({ error: "Phiên Supabase chưa được thiết lập. Hãy đăng nhập lại." }, { status: 401 });
+  }
+
+  let claims: Record<string, unknown>;
+  try {
+    claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString("utf8"));
+  } catch {
+    return NextResponse.json({ error: "Không đọc được thông tin phiên đăng nhập." }, { status: 401 });
+  }
+  const sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(sessionId)) {
+    return NextResponse.json({ error: "Phiên đăng nhập không có mã session hợp lệ." }, { status: 401 });
+  }
+
+  const db = createServiceClient();
+  const tokenHash = createHash("sha256").update(grantToken).digest("hex");
+  const { data: grant, error: grantError } = await db.from("manager_ssh_login_grants")
+    .select("id,user_id,role,expires_at,used_at").eq("token_hash", tokenHash).maybeSingle();
+  if (grantError || !grant || grant.used_at || grant.user_id !== user.id || new Date(grant.expires_at).getTime() < Date.now()) {
+    return NextResponse.json({ error: "Mã hoàn tất SSH đã hết hạn hoặc không khớp tài khoản." }, { status: 403 });
+  }
+
+  const expectedRole = grant.role === "server" ? "admin" : "admin_owner";
+  if (user.app_metadata?.role !== expectedRole) {
+    return NextResponse.json({ error: "Vai trò tài khoản không khớp với SSH challenge." }, { status: 403 });
+  }
+
+  const { data: consumed, error: consumeError } = await db.from("manager_ssh_login_grants")
+    .update({ used_at: new Date().toISOString() }).eq("id", grant.id).is("used_at", null)
+    .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
+  if (consumeError || !consumed) return NextResponse.json({ error: "Mã hoàn tất SSH đã được sử dụng." }, { status: 409 });
+
+  const { error: sessionInsertError } = await db.from("manager_ssh_sessions").insert({
+    session_id: sessionId, user_id: user.id, role: grant.role,
+    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString()
+  });
+  if (sessionInsertError) return NextResponse.json({ error: "Không thể kích hoạt phiên SSH." }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
