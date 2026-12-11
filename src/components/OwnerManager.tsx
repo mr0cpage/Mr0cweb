@@ -13,6 +13,7 @@ const button: React.CSSProperties = { border:0, borderRadius:8, padding:"9px 13p
 
 export default function OwnerManager() {
   const [owners,setOwners]=useState<Owner[]>([]);
+  const [ownerGrants,setOwnerGrants]=useState<Record<string,string[]>>({});
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
   const [publicKey,setPublicKey]=useState("");
@@ -29,7 +30,7 @@ export default function OwnerManager() {
     return data;
   },[]);
   const load=useCallback(async()=>{
-    try{const data=await request("/api/owners");setOwners(data.owners||[]);}
+    try{const data=await request("/api/owners");setOwners(data.owners||[]);setOwnerGrants(Object.fromEntries((data.owners||[]).map((o:Owner)=>[o.user_id,o.permissions||[]])));}
     catch(error){setNotice(error instanceof Error?error.message:"Không tải được danh sách Owner.");}
   },[request]);
   useEffect(()=>{void load();},[load]);
@@ -80,7 +81,8 @@ export default function OwnerManager() {
             <button style={{...button,background:"#a33"}} disabled={busy} onClick={()=>void remove(owner)}>Xóa</button>
           </div>
         </div>
-        <small style={{color:"var(--text2)"}}>Quyền được giao: {(owner.permissions||[]).filter(x=>x!=="chat.use"&&x!=="modders.manage").join(", ")||"Chưa cấp quyền tính năng"}</small>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.permissions||[]),id]:(current[owner.user_id]||owner.permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
+        <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{permissions:ownerGrants[owner.user_id]||owner.permissions})}>Lưu quyền Owner</button>
         {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
           <textarea style={field} rows={3} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)} placeholder="SSH public key mới"/>
           <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementKey.trim()} onClick={()=>void patch(owner,{ssh_public_key:replacementKey}).then(()=>{setEditId("");setReplacementKey("");})}>Lưu SSH key mới</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
