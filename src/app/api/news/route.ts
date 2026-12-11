@@ -6,7 +6,7 @@ const safeName = (s:string) => s.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
 export async function GET() {
  const { createServiceClient } = await import("@/lib/supabase/server");
  const db=createServiceClient();
- const {data,error}=await db.from("manager_posts").select("id,title,content,kind,attachments,is_pinned,author_name,created_at,updated_at").eq("status","published").order("is_pinned",{ascending:false}).order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await db.from("manager_posts").select("id,title,content,kind,attachments,is_pinned,author_id,author_name,created_at,updated_at").eq("status","published").order("is_pinned",{ascending:false}).order("created_at",{ascending:false}).limit(100);
  if(error)return NextResponse.json({error:"Không tải được bảng tin."},{status:500});
  return NextResponse.json({posts:data||[]});
 }
