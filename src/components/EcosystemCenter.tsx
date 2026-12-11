@@ -47,6 +47,15 @@ export default function EcosystemCenter({role,permissions,onOpen}:{role:string;p
  const has=(p?:string)=>!p||isServerOwner||permissions.includes(p)||permissions.includes(p.replace(".view",".manage"));
  const load=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/ecosystem/preferences",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không tải được tùy chỉnh.");const next={...defaults,...(j.preferences||{})};setPrefs(next);setSaved(next);}catch(e){setError(e instanceof Error?e.message:"Không tải được dữ liệu.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  const selected=themes.find(t=>t.id===prefs.theme)||themes[0];
+  const root=document.documentElement;
+  root.style.setProperty("--bg",selected.colors[0]);
+  root.style.setProperty("--panel",selected.colors[1]);
+  root.style.setProperty("--blue",selected.colors[2]);
+  root.style.setProperty("--blue2",selected.colors[2]);
+  root.style.setProperty("--radius",prefs.layout==="compact"?"8px":"14px");
+ },[prefs.theme,prefs.layout]);
  async function save(){setBusy(true);setError("");setNotice("");try{const r=await fetch("/api/ecosystem/preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(prefs)});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không lưu được.");const next={...defaults,...j.preferences};setPrefs(next);setSaved(next);setNotice("Đã lưu tùy chỉnh cho tài khoản này.");}catch(e){setError(e instanceof Error?e.message:"Không lưu được tùy chỉnh.");}finally{setBusy(false);}}
  const visible=useMemo(()=>modules.filter(m=>(group==="All"||m.group===group)&&(m.name+" "+m.description).toLowerCase().includes(query.toLowerCase())),[group,query]);
  function openModule(m:ModuleItem){if(m.ownerOnly&&!isServerOwner){setError("Module này chỉ dành cho Server Owner.");return;}if(!has(m.permission)){setError("Tài khoản chưa được cấp quyền sử dụng module này.");return;}if(["studio","themes","widgets","language"].includes(m.action||"")){setSection(m.action as typeof section);return;}if(m.action==="search"){window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}));return;}onOpen(m.action||"dashboard");}
