@@ -1249,6 +1249,15 @@ export default function Dashboard() {
         {isOwner && (
         <button
           type="button"
+          className={"nav" + (tab === "expansion" ? " active" : "")}
+          onClick={() => navTo("expansion")}
+        >
+          <Sparkles size={17} /> Expansion Center
+        </button>
+        )}
+        {isOwner && (
+        <button
+          type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
