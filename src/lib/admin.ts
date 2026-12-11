@@ -48,6 +48,7 @@ export async function requireAdmin(permission?: string) {
       "keys.view":["keys.manage"], "products.view":["products.manage"], "devices.view":["devices.manage"],
       "getkey.view":["getkey.manage"], "shortlinks.view":["shortlinks.manage"]
     };
+    if (permission === "approvals.review") return { response: NextResponse.json({ error: "Chỉ Server Owner mới được duyệt yêu cầu." }, { status: 403 }), admin: null as null };
     const granted = permission === "approvals.request" || permission === "security.view" || permissions.includes(permission) || permissions.includes("*") || (implied[permission] || []).some(p => permissions.includes(p));
     if (!granted) return { response: NextResponse.json({ error: "Bạn không được cấp quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
     return { response: null, admin: { user, db, role: "manager_owner" as const, permissions, profile } };
