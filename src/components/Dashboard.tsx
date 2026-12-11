@@ -17,7 +17,8 @@ import GovernanceCenter from "@/components/GovernanceCenter";
 import PluginMarketplace from "@/components/PluginMarketplace";
 import DatabaseExplorer from "@/components/DatabaseExplorer";
 import NewsBoard from "@/components/NewsBoard";
-import OwnerManager from "@/components/OwnerManager";\nimport ManagerExpansion from "@/components/ManagerExpansion";
+import OwnerManager from "@/components/OwnerManager";
+import ManagerExpansion from "@/components/ManagerExpansion";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
@@ -387,7 +388,8 @@ export default function Dashboard() {
   }
 
   async function addGetkeyLinks() {
-    const links = getkeyLinks.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const links = getkeyLinks.split(/\r?
+/).map((x) => x.trim()).filter(Boolean);
     if (!getkeyProduct) { flash("Vui lòng chọn sản phẩm.", true); return; }
     if (!links.length) { flash("Vui lòng nhập ít nhất một link Link4m.", true); return; }
     setBusy(true);
@@ -929,13 +931,15 @@ export default function Dashboard() {
 
   function exportBulkCSV() {
     if (!bulkResult || !bulkResult.keys.length) return;
-    const header = "key,device_limit,duration,status\n";
+    const header = "key,device_limit,duration,status
+";
     const durationText = bulkResult.is_permanent
       ? "forever"
       : String(bulkResult.duration_seconds ?? "");
     const rows = bulkResult.keys
       .map((k) => `${k},${bulkResult.device_limit},${durationText},${bulkResult.status}`)
-      .join("\n");
+      .join("
+");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -950,7 +954,8 @@ export default function Dashboard() {
   async function copyAllBulkKeys() {
     if (!bulkResult || !bulkResult.keys.length) return;
     try {
-      await navigator.clipboard.writeText(bulkResult.keys.join("\n"));
+      await navigator.clipboard.writeText(bulkResult.keys.join("
+"));
       flash("Đã sao chép toàn bộ Key.");
     } catch {
       flash("Không sao chép được.", true);
@@ -2346,13 +2351,15 @@ export default function Dashboard() {
                 <textarea
                   value={shortlinkImport}
                   onChange={(e) => setShortlinkImport(e.target.value)}
-                  placeholder={`MR0C-XXXXXX-XXXXXX-XXXXXX | https://short.example/abc\nMR0C-YYYYYY-YYYYYY-YYYYYY | https://short.example/def`}
+                  placeholder={`MR0C-XXXXXX-XXXXXX-XXXXXX | https://short.example/abc
+MR0C-YYYYYY-YYYYYY-YYYYYY | https://short.example/def`}
                   rows={5}
                   style={{ width: "100%", resize: "vertical", margin: "10px 0" }}
                 />
                 <div className="actions">
                   <button type="button" className="primary" disabled={busy || !shortlinkImport.trim()} onClick={async () => {
-                    const records = shortlinkImport.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+                    const records = shortlinkImport.split(/\r?
+/).map((line) => line.trim()).filter(Boolean).map((line) => {
                       const parts = line.split("|");
                       return { license_key: (parts.shift() || "").trim(), short_url: parts.join("|").trim() };
                     });
@@ -2427,7 +2434,8 @@ export default function Dashboard() {
                 </div>
                 <div className="field" style={{ marginTop: 12 }}>
                   <label>Danh sách Link4m (mỗi dòng một link)</label>
-                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\\nhttps://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />
+                  <textarea rows={6} value={getkeyLinks} onChange={(e) => setGetkeyLinks(e.target.value)} placeholder="https://link4m.com/xxxxxx\
+https://link4m.com/yyyyyy" style={{ width: "100%", resize: "vertical" }} />
                 </div>
                 <button type="button" className="primary" style={{ marginTop: 12 }} disabled={busy} onClick={addGetkeyLinks}><Plus size={16}/> Thêm link vào kho</button>
               </div>
@@ -2565,7 +2573,8 @@ export default function Dashboard() {
             </>
           )}
 
-          {tab === "expansion" && isOwner && <ManagerExpansion />}\n          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
+          {tab === "expansion" && isOwner && <ManagerExpansion />}
+          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
           {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
             if (action === "governance") { navTo("governance"); return; }
             if (action === "devices") { navTo("devices"); return; }
