@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     });
     if (created.error || !created.data.user) return NextResponse.json({error:created.error?.message || "Không tạo được tài khoản."},{status:400});
     const ownerId = gate.admin!.role === "manager_owner" ? gate.admin!.user.id : (safeText(body.owner_id,80) || null);
+    if (ownerId) { const { data: owner } = await gate.admin!.db.from("manager_owner_accounts").select("user_id").eq("user_id",ownerId).eq("active",true).maybeSingle(); if (!owner) { await gate.admin!.db.auth.admin.deleteUser(created.data.user.id); return NextResponse.json({error:"Owner được gán không tồn tại hoặc đã bị khóa."},{status:400}); } }
     const {error} = await gate.admin!.db.from("manager_subaccounts").insert({
       user_id:created.data.user.id, username, admin_tag, display_name, avatar_url, permissions,
       assigned_product_ids:Array.isArray(body.assigned_product_ids)?body.assigned_product_ids.filter((x:unknown):x is string=>typeof x==="string").slice(0,100):[],
@@ -112,12 +113,20 @@ export async function PATCH(request: NextRequest) {
     updates.assigned_product_ids=ids;
   }
   if (body.active !== undefined) updates.active = body.active === true;
+  if (body.owner_id !== undefined) {
+    if (gate.admin!.role !== "owner") return NextResponse.json({error:"Chỉ Chủ server được chuyển Modder giữa các Owner."},{status:403});
+    const nextOwner = safeText(body.owner_id,80) || null;
+    if (nextOwner) { const {data:owner}=await db.from("manager_owner_accounts").select("user_id").eq("user_id",nextOwner).eq("active",true).maybeSingle(); if(!owner)return NextResponse.json({error:"Owner được gán không tồn tại hoặc đã bị khóa."},{status:400}); }
+    updates.owner_id = nextOwner;
+  }
   if (typeof body.password === "string" && body.password.length) {
     if (body.password.length < 10) return NextResponse.json({error:"Mật khẩu mới phải có ít nhất 10 ký tự."},{status:400});
     const authUpdate = await db.auth.admin.updateUserById(user_id,{password:body.password});
     if (authUpdate.error) return NextResponse.json({error:authUpdate.error.message},{status:400});
   }
-  const {data,error} = await db.from("manager_subaccounts").update(updates).eq("user_id",user_id)
+  let updateQuery = db.from("manager_subaccounts").update(updates).eq("user_id",user_id);
+  if (gate.admin!.role === "manager_owner") updateQuery = updateQuery.eq("owner_id", gate.admin!.user.id);
+  const {data,error} = await updateQuery
     .select("user_id,username,admin_tag,display_name,avatar_url,permissions,assigned_product_ids,owner_id,active,created_at,updated_at").single();
   if (error) return NextResponse.json({error:error.message},{status:400});
   if (typeof body.username === "string" && data.username !== current.username) {
