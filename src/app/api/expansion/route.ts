@@ -144,7 +144,7 @@ export async function DELETE(request: NextRequest) {
   const gate = await owner();
   if (gate.response) return gate.response;
   const rawResource = str(request.nextUrl.searchParams.get("resource"),30);
-  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
+  const resource = rawResource === "dependencies" ? "dependency" : rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   const id = str(request.nextUrl.searchParams.get("id"),80);
   const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",experiment:"manager_experiments",page:"manager_content_pages",plan:"manager_pricing_plans",dependency:"manager_product_dependencies"};
   if(!id||!tables[resource]) return fail("Yêu cầu xóa không hợp lệ.");
