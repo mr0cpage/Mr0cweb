@@ -16,7 +16,7 @@ export default function FeatureCenter(){
  useEffect(()=>{void load();},[load]);
  async function create(action:string,payload:Row){setBusy(true);setError("");setMessage("");try{const r=await fetch("/api/manager/hub",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...payload})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không thể lưu.");setMessage("Đã tạo thành công.");await load();return j.item;}catch(e){setError(e instanceof Error?e.message:"Có lỗi xảy ra.");}finally{setBusy(false);}}
  async function update(type:string,id:string,patch:Row){setBusy(true);try{const r=await fetch("/api/manager/hub",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({type,id,...patch})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không thể cập nhật.");setMessage("Đã cập nhật.");await load();}catch(e){setError(e instanceof Error?e.message:"Có lỗi xảy ra.");}finally{setBusy(false);}}
- const tabs=[["gifts","Gift Code",Gift],["referrals","Referral",Users],["events","Sự kiện",CalendarDays],["news","Tin tức",Newspaper],["notifications","Thông báo",Bell],["analytics","Thống kê",ChartNoAxesCombined],["status","Trạng thái",Activity],["profile","Hồ sơ",UserCircle]] as const;
+ const tabs=[["gifts","Gift Code",Gift],["referrals","Referral",Users],["events","Sự kiện",CalendarDays],["notifications","Thông báo",Bell],["analytics","Thống kê",ChartNoAxesCombined],["status","Trạng thái",Activity],["profile","Hồ sơ",UserCircle]] as const;
  const dt=(v:string)=>v?new Date(v).toLocaleString("vi-VN"):"Không giới hạn";
  return <section style={{display:"grid",gap:14}}>
   <div style={{...panel,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
