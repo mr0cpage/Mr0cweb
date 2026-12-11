@@ -107,7 +107,7 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
-  const [managementSection, setManagementSection] = useState<"workspace" | "tools" | "center">("tools");
+  const [managementTab, setManagementTab] = useState("maintenance");
   const [access, setAccess] = useState<{isOwner:boolean;permissions:string[]}|null>(null);
   const isOwner = access?.isOwner === true;
   const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
@@ -2316,24 +2316,30 @@ export default function Dashboard() {
           {tab === "internal" && <InternalHub mode="chat" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
-          {/* ---------- UNIFIED MANAGEMENT AREA ---------- */}
+          {/* ---------- ONE UNIFIED MANAGEMENT AREA ---------- */}
           {tab === "admin" && isOwner && (
             <section style={{ display: "grid", gap: 14 }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 10, border: "1px solid var(--line)", borderRadius: 12, background: "var(--panel)" }}>
                 {([
-                  ["tools", "Công cụ quản trị"],
-                  ["center", "Trung tâm quản trị"],
+                  ["dashboard", "Bảng điều khiển"], ["maintenance", "Bảo trì"], ["expiring", "Cảnh báo hết hạn"],
+                  ["activity", "Nhật ký hoạt động"], ["search", "Tìm kiếm nâng cao"], ["history", "Lịch sử GetKey"],
+                  ["analytics", "Thống kê"], ["notifications", "Thông báo"], ["backup", "Sao lưu / Khôi phục"],
+                  ["product-settings", "Cài đặt sản phẩm"], ["settings", "Tùy chỉnh"],
+                  ["security", "Bảo mật"], ["releases", "Phiên bản sản phẩm"], ["api", "Khóa API"],
+                  ["webhooks", "Webhook"], ["deliveries", "Lịch sử gửi webhook"], ["tasks", "Lịch tự động"],
+                  ["groups", "Nhóm giấy phép"], ["categories", "Danh mục sản phẩm"], ["flags", "Bật/tắt tính năng"],
+                  ["changelog", "Lịch sử cập nhật"], ["approvals", "Xác nhận thao tác"], ["system", "Tình trạng hệ thống"],
                   ["workspace", "Workspace"],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setManagementSection(id)}
+                    onClick={() => setManagementTab(id)}
                     style={{
                       padding: "9px 13px",
                       borderRadius: 9,
                       border: "1px solid var(--line2)",
-                      background: managementSection === id ? "var(--blue2)" : "var(--panel2)",
+                      background: managementTab === id ? "var(--blue2)" : "var(--panel2)",
                       color: "var(--text)",
                       fontWeight: 700,
                       cursor: "pointer",
@@ -2342,10 +2348,11 @@ export default function Dashboard() {
                     {label}
                   </button>
                 ))}
+                <button type="button" onClick={() => window.location.reload()} style={{ padding: "9px 13px", borderRadius: 9, border: "1px solid var(--line2)", background: "var(--panel2)", color: "var(--text)", fontWeight: 700 }}>Làm mới</button>
               </div>
-              {managementSection === "tools" && <AdminTools products={products} />}
-              {managementSection === "center" && <AdminCenter products={products} />}
-              {managementSection === "workspace" && <WorkspaceHub />}
+              {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
+              {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
+              {managementTab === "workspace" && <WorkspaceHub />}
             </section>
           )}
 
