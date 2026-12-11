@@ -2485,7 +2485,7 @@ export default function Dashboard() {
                   ["webhooks", "Webhook"], ["deliveries", "Lịch sử gửi webhook"], ["tasks", "Lịch tự động"],
                   ["groups", "Nhóm giấy phép"], ["categories", "Danh mục sản phẩm"], ["flags", "Bật/tắt tính năng"],
                   ["changelog", "Lịch sử cập nhật"], ["approvals", "Xác nhận thao tác"], ["system", "Tình trạng hệ thống"],
-                  ["keygive", "Keygive · Key quà"], ["workspace", "Workspace"],
+                  ["keygive", "Keygive · Key quà"], ["modders", "Quản lý Modder"], ["workspace", "Workspace"],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
@@ -2572,6 +2572,7 @@ export default function Dashboard() {
                 </>
               )}
   
+              {managementTab === "modders" && <InternalHub mode="accounts" />}
               {managementTab === "workspace" && <WorkspaceHub />}
             </section>
           )}
