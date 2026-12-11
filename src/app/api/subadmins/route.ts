@@ -104,7 +104,7 @@ export async function PATCH(request: NextRequest) {
   }
   if (body.permissions !== undefined) {
     if (!Array.isArray(body.permissions)) return NextResponse.json({error:"Danh sách quyền không hợp lệ."},{status:400});
-    const allowed = new Set(allowedForActor(gate));
+    const allowed = new Set<string>(allowedForActor(gate));
     updates.permissions = Array.from(new Set(["chat.use", ...body.permissions.filter((p: unknown): p is string => typeof p === "string" && allowed.has(p))]));
   }
   if (body.assigned_product_ids !== undefined) {
