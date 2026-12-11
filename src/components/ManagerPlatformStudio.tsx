@@ -14,7 +14,7 @@ const primary:React.CSSProperties={...btn,background:"var(--blue2)",color:"#fff"
 export default function ManagerPlatformStudio(){
  const [kind,setKind]=useState<Kind>("schemas"),[data,setData]=useState<Record<Kind,Row[]>>({schemas:[],integrations:[],faqs:[],exports:[],consumers:[],media:[]});
  const [products,setProducts]=useState<Row[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [form,setForm]=useState<Record<string,string>>({name:"",version:"1.0.0",description:"",spec:'{"openapi":"3.1.0","info":{"title":"Example API","version":"1.0.0"},"paths":{}}',provider:"",display_name:"",category:"developer",scopes:"",notes:"",question:"",answer:"",locale:"vi-VN",source_table:"products",format:"json",contact:"",product_id:"",asset_url:"",alt_text:"",mime_type:"image/png",category:"general"});
+ const [form,setForm]=useState<Record<string,string>>({name:"",version:"1.0.0",description:"",spec:'{"openapi":"3.1.0","info":{"title":"Example API","version":"1.0.0"},"paths":{}}',provider:"",display_name:"",category:"developer",scopes:"",notes:"",question:"",answer:"",locale:"vi-VN",source_table:"products",format:"json",contact:"",product_id:"",asset_url:"",alt_text:"",mime_type:"image/png",media_category:"general"});
  const load=useCallback(async()=>{setBusy(true);setError("");try{const r=await fetch("/api/platform-studio",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Không tải được dữ liệu.");setData({schemas:d.schemas||[],integrations:d.integrations||[],faqs:d.faqs||[],exports:d.exports||[],consumers:d.consumers||[],media:d.media||[]});setProducts(d.products||[]);}catch(e){setError(e instanceof Error?e.message:"Lỗi tải dữ liệu.");}finally{setBusy(false);}},[]);
  useEffect(()=>{void load();},[load]);
  const set=(key:string,value:string)=>setForm(x=>({...x,[key]:value}));
@@ -54,11 +54,11 @@ export default function ManagerPlatformStudio(){
    <select style={field} value={form.format} onChange={e=>set("format",e.target.value)}><option value="json">JSON</option><option value="csv">CSV</option></select>
    <button style={primary} disabled={busy||!form.name.trim()}><Plus size={14}/> Lưu cấu hình</button>
   </form>}
-  {kind==="media"&&<form style={panel} onSubmit={e=>{e.preventDefault();void save("media",{title:form.name,asset_url:form.asset_url,alt_text:form.alt_text,mime_type:form.mime_type,category:form.category});}}>
+  {kind==="media"&&<form style={panel} onSubmit={e=>{e.preventDefault();void save("media",{title:form.name,asset_url:form.asset_url,alt_text:form.alt_text,mime_type:form.mime_type,category:form.media_category});}}>
    <b>Thêm tài nguyên media</b><small style={{color:"var(--muted)"}}>Lưu metadata và URL HTTPS; tệp vẫn được lưu tại nhà cung cấp lưu trữ hiện tại.</small>
    {input("name","Tên tài nguyên")}{input("asset_url","URL HTTPS của tệp")}{input("alt_text","Văn bản thay thế (alt text)")}
    <select style={field} value={form.mime_type} onChange={e=>set("mime_type",e.target.value)}><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option><option value="image/svg+xml">SVG</option><option value="video/mp4">MP4</option><option value="application/pdf">PDF</option></select>
-   {input("category","Danh mục")}<button style={primary} disabled={busy||!form.name.trim()||!form.asset_url.startsWith("https://")}><Plus size={14}/> Thêm tài nguyên</button>
+   {input("media_category","Danh mục")}<button style={primary} disabled={busy||!form.name.trim()||!form.asset_url.startsWith("https://")}><Plus size={14}/> Thêm tài nguyên</button>
   </form>}
   {kind==="consumers"&&<form style={panel} onSubmit={e=>{e.preventDefault();void save("consumer",{name:form.name,contact:form.contact,description:form.description,product_id:form.product_id,notes:form.notes});}}>
    <b>Đăng ký ứng dụng sử dụng API</b>{input("name","Tên ứng dụng")}{input("contact","Đầu mối liên hệ")}{input("description","Mô tả")}
