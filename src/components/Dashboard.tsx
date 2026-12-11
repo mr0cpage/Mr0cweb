@@ -98,6 +98,7 @@ export default function Dashboard() {
   const [session, setSession] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
+  const [giveawayKeys, setGiveawayKeys] = useState<LicenseKey[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -247,6 +248,19 @@ export default function Dashboard() {
       return next;
     });
   }, [statusFilter, productFilter, query]);
+
+  const loadGiveawayKeys = useCallback(async () => {
+    const res = await fetch("/api/keys?type=giveaway");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { flash(data.error || "Không tải được Keygive.", true); return; }
+    setGiveawayKeys(data.keys || []);
+  }, []);
+
+  useEffect(() => {
+    if (session && tab === "admin" && managementTab === "keygive") {
+      void loadGiveawayKeys();
+    }
+  }, [session, tab, managementTab, loadGiveawayKeys]);
 
   const loadProducts = useCallback(async () => {
     const params = new URLSearchParams();
@@ -560,6 +574,7 @@ export default function Dashboard() {
       const count = (data.keys || []).length;
       flash("Đã tạo " + count + " Keygive.");
       setGiveawayQuantity("1");
+      await loadGiveawayKeys();
       await loadKeys();
     } catch {
       flash("Lỗi mạng khi tạo Keygive.", true);
@@ -625,6 +640,7 @@ export default function Dashboard() {
     else {
       flash(item.status === "active" ? "Đã khóa Key." : "Đã mở khóa Key.");
       await loadKeys();
+      if (item.key_type === "giveaway") await loadGiveawayKeys();
     }
     setBusy(false);
   }
@@ -2514,7 +2530,7 @@ export default function Dashboard() {
                 <div className="table-wrap"><table>
                   <thead><tr><th>Keygive</th><th>Sản phẩm</th><th>Trạng thái</th><th>Thiết bị</th><th>Thời hạn</th><th>Kích hoạt</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
                   <tbody>
-                    {keys.filter((item) => item.key_type === "giveaway").length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
+                    {giveawayKeys.length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
                     {keys.filter((item) => item.key_type === "giveaway").map((item) => <tr key={item.id}>
                       <td><span className="mono">{item.key}</span><div><span className="badge product">KEYGIVE</span></div></td>
                       <td>{(item.products || []).map((p) => <span key={p.product_id} className="badge product">{p.name}</span>)}</td>
