@@ -5,6 +5,10 @@ import { requireAdmin } from "@/lib/admin";
 export const dynamic = "force-dynamic";
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const str = (value: unknown, max = 500) => String(value ?? "").trim().slice(0, max);
+async function readBody(request: NextRequest): Promise<Record<string, any>> {
+  const value = await request.json().catch(() => null);
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+}
 
 async function resolveWorkspace(db: any, requestedId?: string | null) {
   let query = db.from("manager_workspaces")
@@ -55,7 +59,7 @@ export async function POST(request: NextRequest) {
   if (gate.response) return gate.response;
   const db = gate.admin!.db;
   const userId = gate.admin!.user.id;
-  const body = await request.json().catch(() => ({}));
+  const body = await readBody(request);
   const action = str(body.action, 50);
 
   if (action === "create-workspace") {
@@ -163,7 +167,7 @@ export async function PATCH(request: NextRequest) {
   const gate = await requireAdmin();
   if (gate.response) return gate.response;
   const db = gate.admin!.db;
-  const body = await request.json().catch(() => ({}));
+  const body = await readBody(request);
   const action = str(body.action, 50);
   const id = str(body.id, 80);
 
