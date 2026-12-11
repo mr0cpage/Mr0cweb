@@ -57,6 +57,8 @@ create table if not exists public.manager_experiments (
   updated_at timestamptz not null default now()
 );
 
+alter table public.manager_customers add column if not exists contact_preferences jsonb not null default '{"email_updates":false,"product_updates":false}'::jsonb;
+
 create table if not exists public.manager_content_pages (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
@@ -103,7 +105,7 @@ begin
     'manager_workspaces','manager_plugin_installations',
     'kanban_boards','manager_announcements','manager_assets','checklist_lists',
     'manager_customers','manager_billing_records','manager_incidents',
-    'manager_experiments','manager_content_pages'
+    'manager_experiments','manager_content_pages','manager_pricing_plans','manager_product_dependencies','manager_incident_events'
   ] loop
     execute format('select count(*) from public.%I', v_table_name) into row_count;
     select coalesce(
@@ -122,3 +124,44 @@ end;
 $$;
 revoke all on function public.mroc_database_overview() from public, anon, authenticated;
 grant execute on function public.mroc_database_overview() to service_role;
+
+-- Additional new management tools: pricing catalog, dependency map and incident timeline.
+create table if not exists public.manager_pricing_plans (
+  id uuid primary key default gen_random_uuid(),
+  product_id text not null references public.products(product_id) on delete cascade,
+  plan_name text not null check (char_length(trim(plan_name)) between 1 and 120),
+  description text not null default '',
+  amount numeric(14,2) not null default 0 check (amount >= 0),
+  currency char(3) not null default 'VND',
+  billing_interval text not null default 'one_time' check (billing_interval in ('one_time','monthly','yearly')),
+  is_active boolean not null default true,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(product_id, plan_name)
+);
+create table if not exists public.manager_product_dependencies (
+  id uuid primary key default gen_random_uuid(),
+  product_id text not null references public.products(product_id) on delete cascade,
+  depends_on_product_id text not null references public.products(product_id) on delete cascade,
+  dependency_type text not null default 'required' check (dependency_type in ('required','optional')),
+  notes text not null default '',
+  is_active boolean not null default true,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  check (product_id <> depends_on_product_id),
+  unique(product_id, depends_on_product_id)
+);
+create table if not exists public.manager_incident_events (
+  id uuid primary key default gen_random_uuid(),
+  incident_id uuid not null references public.manager_incidents(id) on delete cascade,
+  event_type text not null default 'note' check (event_type in ('created','status_changed','note')),
+  message text not null,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.manager_pricing_plans enable row level security;
+alter table public.manager_product_dependencies enable row level security;
+alter table public.manager_incident_events enable row level security;
+revoke all on public.manager_pricing_plans, public.manager_product_dependencies, public.manager_incident_events from anon, authenticated;
+grant all on public.manager_pricing_plans, public.manager_product_dependencies, public.manager_incident_events to service_role;
