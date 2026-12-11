@@ -131,6 +131,6 @@ export default function ManagerExpansion(){
     </div>
    </article>)}
   </div>
-  <small style={{color:"var(--muted)"}}>Chỉ Server Owner được truy cập. Các bản ghi tài chính chỉ là dữ liệu quản trị nội bộ; không xử lý thanh toán thực tế. Feature flags được lưu trong Manager và chưa tự động điều khiển mã sản phẩm cho đến khi sản phẩm tích hợp API kiểm tra flag.</small>
+  <small style={{color:"var(--muted)"}}>Chỉ Server Owner được truy cập. Các bản ghi tài chính chỉ là dữ liệu quản trị nội bộ; không xử lý thanh toán thực tế. Các bản ghi thử nghiệm và trang nội dung hiện được quản lý nội bộ; chưa tự động xuất bản ra website công khai.</small>
  </section>;
 }
