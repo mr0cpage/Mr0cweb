@@ -28,20 +28,20 @@ alter table public.checklist_templates add column if not exists workspace_id uui
 do $$
 declare
   default_id uuid;
-  table_name text;
+  v_table_name text;
 begin
   select id into default_id from public.manager_workspaces where slug = 'default';
   foreach v_table_name in array array['kanban_boards','manager_announcements','manager_assets','checklist_lists','checklist_templates'] loop
-    execute format('update public.%I set workspace_id = $1 where workspace_id is null', table_name) using default_id;
-    execute format('alter table public.%I alter column workspace_id set not null', table_name);
+    execute format('update public.%I set workspace_id = $1 where workspace_id is null', v_table_name) using default_id;
+    execute format('alter table public.%I alter column workspace_id set not null', v_table_name);
     if not exists (
       select 1 from pg_constraint
-      where conrelid = format('public.%I', table_name)::regclass
-        and conname = table_name || '_workspace_id_fkey'
+      where conrelid = format('public.%I', v_table_name)::regclass
+        and conname = v_table_name || '_workspace_id_fkey'
     ) then
-      execute format('alter table public.%I add constraint %I foreign key (workspace_id) references public.manager_workspaces(id) on delete restrict', table_name, table_name || '_workspace_id_fkey');
+      execute format('alter table public.%I add constraint %I foreign key (workspace_id) references public.manager_workspaces(id) on delete restrict', v_table_name, v_table_name || '_workspace_id_fkey');
     end if;
-    execute format('create index if not exists %I on public.%I(workspace_id, created_at desc)', table_name || '_workspace_created_idx', table_name);
+    execute format('create index if not exists %I on public.%I(workspace_id, created_at desc)', v_table_name || '_workspace_created_idx', v_table_name);
   end loop;
 end $$;
 
@@ -74,7 +74,7 @@ declare
   column_list jsonb;
   result_tables jsonb := '[]'::jsonb;
 begin
-  foreach table_name in array array[
+  foreach v_table_name in array array[
     'products','license_keys','license_key_products','license_devices',
     'getkey_link_pool','license_shortlinks','license_key_groups',
     'admin_activity_logs','security_events','admin_approval_requests',
