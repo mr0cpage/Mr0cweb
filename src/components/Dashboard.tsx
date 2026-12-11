@@ -12,6 +12,7 @@ import InternalHub from "@/components/InternalHub";
 import InternalMessageToast from "@/components/InternalMessageToast";
 import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
+import EcosystemCenter from "@/components/EcosystemCenter";
 import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
@@ -20,6 +21,7 @@ import {
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
 } from "@/lib/integrationPrompt";
 import {
+  Sparkles,
   KeyRound,
   Plus,
   Search,
@@ -47,7 +49,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem";
 
 type DeviceRow = {
   id: string;
@@ -1069,6 +1071,7 @@ export default function Dashboard() {
 
   function navTo(t: Tab) {
     if (t === "admin" || t === "workspace" || t === "owners") { if (!isOwner) return; }
+    if (t === "ecosystem" && !access) return;
     if ((t === "modders" || t === "subadmins") && !canManageModders) return;
     if (t === "internal" && !hasPermission("chat.use")) return;
     if (t === "support" && !hasPermission("support.manage")) return;
@@ -1178,6 +1181,7 @@ export default function Dashboard() {
         </div>
 
         <div className="side-label">KHÔNG GIAN LÀM VIỆC</div>
+        {access && <button type="button" className={"nav" + (tab === "ecosystem" ? " active" : "")} onClick={() => navTo("ecosystem")}><Sparkles size={17} /> MR0C Ecosystem</button>}
         {hasPermission("keys.view") && (
         <button
           type="button"
@@ -1290,7 +1294,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "news"
+              {tab === "ecosystem"
+                ? "MR0C / CREATIVE ECOSYSTEM"
+                : tab === "news"
                 ? "MR0C COMMUNITY / BẢNG TIN"
                 : tab === "support"
                 ? "HỖ TRỢ / QUẢN LÝ TICKET"
@@ -1315,7 +1321,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "news"
+              {tab === "ecosystem"
+                ? "MR0C Creative Ecosystem"
+                : tab === "news"
                 ? "Bảng tin MR0C"
                 : tab === "support"
                 ? "Ticket Support"
@@ -2540,6 +2548,27 @@ export default function Dashboard() {
             </>
           )}
 
+          {tab === "ecosystem" && access && <EcosystemCenter
+            role={access.role}
+            permissions={access.permissions}
+            onOpen={(action) => {
+              const adminSections: Record<string,string> = {
+                activity:"activity", workspace:"workspace", dashboard:"dashboard",
+                notifications:"notifications", analytics:"analytics", backup:"backup",
+                api:"api", system:"system", releases:"releases", tasks:"tasks", hub:"hub"
+              };
+              if (adminSections[action]) {
+                if (!isOwner) { flash("Module này cần quyền Server Owner.", true); return; }
+                setManagementTab(adminSections[action]);
+                setTab("admin");
+                return;
+              }
+              if (action === "support") { navTo("support"); return; }
+              if (action === "guide") { navTo("guide"); return; }
+              if (action === "identity") { navTo(hasPermission("chat.use") ? "internal" : "ecosystem"); return; }
+              flash("Module đang được kết nối với hệ thống hiện có.");
+            }}
+          />}
           {tab === "news" && <NewsBoard />}
           {tab === "support" && <SupportHub />}
           {tab === "internal" && <InternalHub mode="chat" />}
