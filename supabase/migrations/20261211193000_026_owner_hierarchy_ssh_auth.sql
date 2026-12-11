@@ -36,3 +36,29 @@ revoke all on public.manager_owner_accounts from anon, authenticated;
 revoke all on public.manager_ssh_challenges from anon, authenticated;
 grant all on public.manager_owner_accounts to service_role;
 grant all on public.manager_ssh_challenges to service_role;
+
+create table if not exists public.manager_ssh_login_grants (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text not null unique,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('server','owner')),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.manager_ssh_sessions (
+  session_id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('server','owner')),
+  expires_at timestamptz not null,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists manager_ssh_grants_expiry_idx on public.manager_ssh_login_grants(expires_at);
+create index if not exists manager_ssh_sessions_user_idx on public.manager_ssh_sessions(user_id, expires_at desc);
+alter table public.manager_ssh_login_grants enable row level security;
+alter table public.manager_ssh_sessions enable row level security;
+revoke all on public.manager_ssh_login_grants from anon, authenticated;
+revoke all on public.manager_ssh_sessions from anon, authenticated;
+grant all on public.manager_ssh_login_grants to service_role;
+grant all on public.manager_ssh_sessions to service_role;
