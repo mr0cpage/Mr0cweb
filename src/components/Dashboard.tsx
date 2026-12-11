@@ -10,6 +10,7 @@ import WorkspaceHub from "@/components/WorkspaceHub";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import InternalHub from "@/components/InternalHub";
 import InternalMessageToast from "@/components/InternalMessageToast";
+import SupportHub from "@/components/SupportHub";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -41,7 +42,7 @@ import {
   Users,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "support";
 
 type DeviceRow = {
   id: string;
@@ -503,6 +504,17 @@ export default function Dashboard() {
     });
     if (err) setError(err.message);
     setBusy(false);
+  }
+
+  async function requestPasswordReset() {
+    setError(""); setNotice("");
+    const target = email.trim().toLowerCase();
+    if (!target.includes("@") || target.endsWith("@accounts.mroc.internal")) { setError("Nhập email thật của tài khoản Owner để nhận liên kết khôi phục."); return; }
+    setBusy(true);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(target, { redirectTo: window.location.origin + "/reset-password" });
+    setBusy(false);
+    if (resetError) setError(resetError.message);
+    else setNotice("Đã gửi yêu cầu. Hãy kiểm tra email Owner và thư mục Spam.");
   }
 
   async function logout() {
@@ -1002,6 +1014,7 @@ export default function Dashboard() {
   function navTo(t: Tab) {
     if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
     if (t === "internal" && !hasPermission("chat.use")) return;
+    if (t === "support" && !hasPermission("support.manage")) return;
     const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
     if (needed[t] && !hasPermission(needed[t]!)) return;
     if (t === "workspace") {
@@ -1064,6 +1077,8 @@ export default function Dashboard() {
               {busy ? "Đang đăng nhập..." : "Đăng nhập Admin"}
             </button>
           </form>
+          <button type="button" className="plain full" disabled={busy} onClick={() => void requestPasswordReset()}>Quên mật khẩu Owner? Gửi email đặt lại</button>
+          {notice && <p className="success">{notice}</p>}
           <p className="tiny muted">
             Chỉ tài khoản được cấp quyền admin mới truy cập được dữ liệu.
           </p>
@@ -1176,6 +1191,11 @@ export default function Dashboard() {
             <Users size={17} /> Nhóm nội bộ
           </button>
         )}
+        {hasPermission("support.manage") && (
+          <button type="button" className={"nav" + (tab === "support" ? " active" : "")} onClick={() => navTo("support")}>
+            <Users size={17} /> Ticket Support
+          </button>
+        )}
         {isOwner && (
           <button type="button" className={"nav" + (tab === "subadmins" ? " active" : "")} onClick={() => navTo("subadmins")}>
             <ShieldCheck size={17} /> Quản lý cấp dưới
@@ -1202,7 +1222,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "internal"
+              {tab === "support"
+                ? "HỖ TRỢ / QUẢN LÝ TICKET"
+                : tab === "internal"
                 ? "NHÓM NỘI BỘ / CHAT RIÊNG"
                 : tab === "subadmins"
                 ? "QUẢN TRỊ / QUẢN LÝ CẤP DƯỚI"
@@ -1223,7 +1245,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "internal"
+              {tab === "support"
+                ? "Ticket Support"
+                : tab === "internal"
                 ? "Nhóm nội bộ"
                 : tab === "subadmins"
                 ? "Quản lý cấp dưới"
@@ -2444,6 +2468,7 @@ export default function Dashboard() {
             </>
           )}
 
+          {tab === "support" && <SupportHub />}
           {tab === "internal" && <InternalHub mode="chat" />}
           {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
