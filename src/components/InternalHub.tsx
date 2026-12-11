@@ -39,9 +39,8 @@ export default function InternalHub({mode}:{mode:Mode}){
  const [accounts,setAccounts]=useState<Account[]>([]);
  const [owners,setOwners]=useState<{user_id:string;username:string;display_name:string}[]>([]);
  const [availablePermissions,setAvailablePermissions]=useState<string[]>([]);
- const [availablePermissions,setAvailablePermissions]=useState<string[]>([]);
  const [products,setProducts]=useState<ProductOption[]>([]);
- const [newAccount,setNewAccount]=useState({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"] as string[],assigned_product_ids:[] as string[]});
+ const [newAccount,setNewAccount]=useState({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"] as string[],assigned_product_ids:[] as string[],owner_id:""});
  const [editing,setEditing]=useState<Record<string,Partial<Account>&{password?:string}>>({});
  const [profile,setProfile]=useState({admin_tag:"",display_name:"",avatar_url:""});
  const [showProfile,setShowProfile]=useState(false);
@@ -58,7 +57,7 @@ export default function InternalHub({mode}:{mode:Mode}){
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
  useEffect(()=>{if(mode!=="chat")return;void refresh();const timer=setInterval(()=>void refresh(),6000);return()=>clearInterval(timer);},[mode,refresh]);
- const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);setAvailablePermissions(data.availablePermissions||[]);const access=await request("/api/internal/access");setIsOwner(access.isOwner===true);if(access.isOwner){const ownerData=await request("/api/owners");setOwners(ownerData.owners||[]);}else{setOwners([]);}setAvailablePermissions(data.availablePermissions||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
+ const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);setAvailablePermissions(data.availablePermissions||[]);const access=await request("/api/internal/access");setIsOwner(access.isOwner===true);if(access.isOwner){const ownerData=await request("/api/owners");setOwners(ownerData.owners||[]);}else{setOwners([]);}}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts"){void loadAccounts();void request("/api/products").then(d=>setProducts(d.products||[])).catch(()=>setProducts([]));}},[mode,loadAccounts,request]);
 
  async function send(){
@@ -96,7 +95,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  }
  async function createAccount(){
   setBusy(true);setNotice("");
-  try{await request("/api/subadmins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",...newAccount})});setNewAccount({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"],assigned_product_ids:[],owner_id:""});setNotice("Đã tạo tài khoản quản trị phụ.");await loadAccounts();}
+  try{await request("/api/subadmins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",...newAccount})});setNewAccount({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"],assigned_product_ids:[],owner_id:""});setNotice("Đã tạo tài khoản Modder.");await loadAccounts();}
   catch(e){setNotice(e instanceof Error?e.message:"Tạo tài khoản thất bại.");}
   finally{setBusy(false);}
  }
