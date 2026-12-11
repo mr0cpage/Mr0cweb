@@ -132,19 +132,24 @@ export async function POST(request:NextRequest) {
 }
 
 export async function PATCH(request:NextRequest) {
-  const gate=await owner(); if(gate.response)return gate.response;
-  const body=await request.json().catch(()=>({})), resource=str(body.resource,30), id=str(body.id,80);
+  const gate=await owner();
+  if(gate.response)return gate.response;
+  const body=await request.json().catch(()=>({}));
+  const resource=str(body.resource,30);
+  const id=str(body.id,80);
   if(!id||!TABLES[resource])return fail("Yêu cầu cập nhật không hợp lệ.");
-  const now=new Date().toISOString(); let patch:Record<string,unknown>={updated_at:now};
+  const patch:Record<string,unknown>={updated_at:new Date().toISOString()};
   if(resource==="schema")patch.status=allowed(str(body.status,20),["draft","active","archived"],"draft");
-  else if(resource==="integration")patch.status=allowed(str(body.status,20),["planned","connected","disabled"],"planned");
+  else if(resource==="integration")patch.status=allowed(str(body.status,20),["planned","listed","disabled"],"planned");
   else if(resource==="faq")patch.status=allowed(str(body.status,20),["draft","published","archived"],"draft");
   else if(resource==="export")patch.format=allowed(str(body.format,10),["json","csv"],"json");
-  else if(resource==="consumer")patch.status=allowed(str(body.status,20),["active","inactive","archived"],"active");\n  else if(resource==="media")patch.status=allowed(str(body.status,20),["active","archived"],"active");
+  else if(resource==="consumer")patch.status=allowed(str(body.status,20),["active","inactive","archived"],"active");
+  else if(resource==="media")patch.status=allowed(str(body.status,20),["active","archived"],"active");
   const {data,error}=await gate.db!.from(TABLES[resource]).update(patch).eq("id",id).select("*").single();
   if(error)return fail("Không cập nhật được: "+error.message);
   return NextResponse.json({ok:true,row:data});
 }
+
 export async function DELETE(request:NextRequest) {
   const gate=await owner(); if(gate.response)return gate.response;
   const resource=str(request.nextUrl.searchParams.get("resource"),30),id=str(request.nextUrl.searchParams.get("id"),80);
