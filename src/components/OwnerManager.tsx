@@ -39,7 +39,7 @@ export default function OwnerManager() {
     setBusy(true);setNotice("");
     try{
       await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,ssh_public_key:publicKey,delegated_permissions:grants})});
-      setUsername("");setDisplayName("");setPublicKey("");setGrants(["modders.manage","chat.use"]);
+      setUsername("");setDisplayName("");setPublicKey("");setGrants(["chat.use","products.view"]);
       setNotice("Đã tạo Owner. Hãy gửi username và hướng dẫn tạo SSH key phụ cho người được cấp.");
       await load();
     }catch(error){setNotice(error instanceof Error?error.message:"Không tạo được Owner.");}
@@ -81,7 +81,7 @@ export default function OwnerManager() {
             <button style={{...button,background:"#a33"}} disabled={busy} onClick={()=>void remove(owner)}>Xóa</button>
           </div>
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.delegated_permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.permissions||[]),id]:(current[owner.user_id]||owner.permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.delegated_permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.delegated_permissions||[]),id]:(current[owner.user_id]||owner.permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
         <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{delegated_permissions:ownerGrants[owner.user_id]||owner.delegated_permissions})}>Lưu quyền Owner</button>
         {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
           <textarea style={field} rows={3} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)} placeholder="SSH public key mới"/>
