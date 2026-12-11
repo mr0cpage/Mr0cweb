@@ -557,6 +557,7 @@ export default function Dashboard() {
       setSshLoginPending(false);
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
+      if (loginMode === "ssh") { setSshPrivateKey(""); setSshKeyName(""); }
       setBusy(false);
     }
   }
@@ -1110,7 +1111,7 @@ export default function Dashboard() {
           </p>
           <div style={{display:"flex",gap:8,marginBottom:12}}>
             <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key</button>
-            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
+            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setSshPrivateKey("");setSshKeyName("");setError("");}}>Modder · Mật khẩu</button>
           </div>
           <form onSubmit={login} className="stack">
             {loginMode === "ssh" ? <>
@@ -1124,7 +1125,7 @@ export default function Dashboard() {
                 <input type="text" value={sshUsername} onChange={e=>setSshUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
               </label>}
               <label>Private key OpenSSH Ed25519
-                <input type="file" accept=".key,.pem,.openssh,*" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{setSshPrivateKey(await file.text());setSshKeyName(file.name);setError("");}catch{setError("Không đọc được tệp private key.");}}}/>
+                <input type="file" accept=".key,.pem,.openssh,*" onChange={async e=>{const file=e.target.files?.[0];e.currentTarget.value="";if(!file)return;try{setSshPrivateKey(await file.text());setSshKeyName(file.name);setError("");}catch{setError("Không đọc được tệp private key.");}}}/>
               </label>
               {sshKeyName && <p className="tiny muted">Đã chọn: {sshKeyName}. Private key được dùng cục bộ trong trình duyệt để ký challenge.</p>}
               <p className="tiny muted">Chỉ chọn private key Ed25519 không mã hóa bằng passphrase. Không gửi private key cho bất kỳ ai.</p>
