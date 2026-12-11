@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 import { parseEd25519PublicKey } from "@/lib/ssh";
 
 export const dynamic = "force-dynamic";
-const ALLOWED_OWNER_PERMISSIONS = ["chat.use","modders.manage","support.manage","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
+const ALLOWED_OWNER_PERMISSIONS = ["chat.use","modders.manage","products.view","support.manage","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const emailFor = (username: string) => username + "@accounts.mroc.internal";
 
