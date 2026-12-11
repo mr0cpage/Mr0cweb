@@ -17,7 +17,7 @@ import GovernanceCenter from "@/components/GovernanceCenter";
 import PluginMarketplace from "@/components/PluginMarketplace";
 import DatabaseExplorer from "@/components/DatabaseExplorer";
 import NewsBoard from "@/components/NewsBoard";
-import OwnerManager from "@/components/OwnerManager";
+import OwnerManager from "@/components/OwnerManager";\nimport ManagerExpansion from "@/components/ManagerExpansion";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
@@ -52,7 +52,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion";
 
 type DeviceRow = {
   id: string;
@@ -2565,7 +2565,7 @@ export default function Dashboard() {
             </>
           )}
 
-          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
+          {tab === "expansion" && isOwner && <ManagerExpansion />}\n          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
           {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
             if (action === "governance") { navTo("governance"); return; }
             if (action === "devices") { navTo("devices"); return; }
