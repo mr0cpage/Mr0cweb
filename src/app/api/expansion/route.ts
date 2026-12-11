@@ -93,7 +93,8 @@ export async function PATCH(request: NextRequest) {
   if (gate.response) return gate.response;
   const db = gate.db!, userId = gate.userId;
   const body = await request.json().catch(() => ({}));
-  const rawResource = str(body.resource,30), id = str(body.id,80), action = str(body.action,40);\n  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
+  const rawResource = str(body.resource,30), id = str(body.id,80), action = str(body.action,40);
+  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   if (!id) return fail("Thiếu ID.");
   const now = new Date().toISOString();
   let result: any;
@@ -121,7 +122,8 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const gate = await owner();
   if (gate.response) return gate.response;
-  const rawResource = str(request.nextUrl.searchParams.get("resource"),30);\n  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
+  const rawResource = str(request.nextUrl.searchParams.get("resource"),30);
+  const resource = rawResource.endsWith("s") && rawResource !== "status" ? rawResource.slice(0,-1) : rawResource;
   const id = str(request.nextUrl.searchParams.get("id"),80);
   const tables:Record<string,string>={customer:"manager_customers",billing:"manager_billing_records",incident:"manager_incidents",experiment:"manager_experiments",page:"manager_content_pages"};
   if(!id||!tables[resource]) return fail("Yêu cầu xóa không hợp lệ.");
