@@ -19,6 +19,7 @@ import DatabaseExplorer from "@/components/DatabaseExplorer";
 import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import ManagerExpansion from "@/components/ManagerExpansion";
+import ManagerPlatformStudio from "@/components/ManagerPlatformStudio";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
@@ -53,7 +54,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform";
 
 type DeviceRow = {
   id: string;
@@ -1254,6 +1255,15 @@ export default function Dashboard() {
         {isOwner && (
         <button
           type="button"
+          className={"nav" + (tab === "platform" ? " active" : "")}
+          onClick={() => navTo("platform")}
+        >
+          <Layers3 size={17} /> Platform Studio
+        </button>
+        )}
+        {isOwner && (
+        <button
+          type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
@@ -1309,7 +1319,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "expansion"
+              {tab === "platform"
+                ? "MR0C / PLATFORM STUDIO"
+                : tab === "expansion"
                 ? "MR0C / EXPANSION CENTER"
                 : tab === "plugins"
                 ? "MR0C / PLUGIN MARKETPLACE"
@@ -1344,7 +1356,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "expansion"
+              {tab === "platform"
+                ? "Developer, Content & Data Studio"
+                : tab === "expansion"
                 ? "Business & Operations Studio"
                 : tab === "plugins"
                 ? "Plugin Marketplace"
@@ -2580,6 +2594,7 @@ export default function Dashboard() {
           )}
 
           {tab === "expansion" && isOwner && <ManagerExpansion />}
+          {tab === "platform" && isOwner && <ManagerPlatformStudio />}
           {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
           {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
             if (action === "governance") { navTo("governance"); return; }
