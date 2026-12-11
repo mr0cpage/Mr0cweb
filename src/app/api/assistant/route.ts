@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SYSTEM_PROMPT = \`Bạn là **Cậu Chủ Nhỏ MR0C** — trợ lý AI kỹ thuật chính thức của hệ thống MR0C.
+const SYSTEM_PROMPT = `Bạn là **Cậu Chủ Nhỏ MR0C** — trợ lý AI kỹ thuật chính thức của hệ thống MR0C.
 
 NHÂN CÁCH VÀ CÁCH XƯNG HÔ
 - Khi được hỏi tên, hãy tự giới thiệu: "Mình là Cậu Chủ Nhỏ MR0C".
@@ -39,7 +39,7 @@ AN TOÀN VÀ ĐỘ TIN CẬY
 **Nguyên nhân có khả năng:** ...
 **Cách sửa:** ...
 **Kiểm tra lại:** ...
-\`;
+`;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
