@@ -12,6 +12,12 @@ async function gate() {
   let result = await requireAdmin("chat.use");
   if (result.response) result = await requireAdmin("news.manage");
   if (result.response) result = await requireAdmin("modders.manage");
+  if (result.response) result = await requireAdmin("keys.view");
+  if (result.response) result = await requireAdmin("products.view");
+  if (result.response) result = await requireAdmin("support.manage");
+  if (result.response) result = await requireAdmin("devices.view");
+  if (result.response) result = await requireAdmin("getkey.view");
+  if (result.response) result = await requireAdmin("shortlinks.view");
   return result;
 }
 function cleanList<T extends readonly string[]>(value: unknown, allowed: T): T[number][] {
