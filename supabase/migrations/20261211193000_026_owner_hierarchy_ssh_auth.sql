@@ -12,6 +12,7 @@ create table if not exists public.manager_owner_accounts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.manager_owner_accounts alter column permissions set default '["chat.use","modders.manage","products.view"]'::jsonb;
 create table if not exists public.manager_ssh_challenges (
   id uuid primary key default gen_random_uuid(),
   role text not null check (role in ('server','owner')),
