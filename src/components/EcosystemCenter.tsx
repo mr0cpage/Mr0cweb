@@ -9,7 +9,7 @@ import {
   Sparkles, Workflow, X
 } from "lucide-react";
 
-type ModuleId = "ui-studio"|"theme-marketplace"|"widget-studio"|"activity-center"|"file-vault"|"workflow"|"command-center"|"notification-center"|"analytics"|"support-desk"|"backup-center"|"api-center"|"quick-search"|"integration-hub"|"system-monitor"|"release-center"|"identity-studio"|"automation-center"|"language-center";
+type ModuleId = "ui-studio"|"theme-marketplace"|"widget-studio"|"activity-center"|"file-vault"|"workflow"|"command-center"|"notification-center"|"analytics"|"support-desk"|"backup-center"|"api-center"|"quick-search"|"integration-hub"|"system-monitor"|"release-center"|"identity-studio"|"automation-center"|"language-center"|"security-center"|"approval-workflow"|"product-health";
 type ModuleItem = {id:ModuleId;name:string;group:string;description:string;icon:React.ComponentType<{size?:number}>;ownerOnly?:boolean;permission?:string;action?:string};
 type Preferences = {theme:string;layout:"comfortable"|"compact";locale:"vi"|"en";widgets:string[];pinnedModules:ModuleId[]};
 const defaults:Preferences={theme:"midnight",layout:"comfortable",locale:"vi",widgets:["quick-stats","recent-activity","notifications","support","products","shortcuts"],pinnedModules:[]};
@@ -32,7 +32,10 @@ const modules:ModuleItem[]=[
 {id:"release-center",name:"Release Center",group:"Developer",description:"Phiên bản sản phẩm và thông tin phát hành.",icon:Rocket,ownerOnly:true,action:"releases"},
 {id:"identity-studio",name:"Identity Studio",group:"Personal",description:"Hồ sơ, thông tin hiển thị và nhận diện tài khoản.",icon:BriefcaseBusiness,permission:"chat.use",action:"identity"},
 {id:"automation-center",name:"Automation Center",group:"Personal",description:"Lịch tác vụ và quy tắc tự động.",icon:Settings2,ownerOnly:true,action:"tasks"},
-{id:"language-center",name:"Language Center",group:"Personal",description:"Ngôn ngữ và tùy chọn hiển thị.",icon:Globe2,action:"language"}
+{id:"language-center",name:"Language Center",group:"Personal",description:"Ngôn ngữ và tùy chọn hiển thị.",icon:Globe2,action:"language"},
+{id:"security-center",name:"Security Center",group:"Operations",description:"Nhật ký bảo mật và cảnh báo hoạt động.",icon:ShieldCheck,permission:"security.view",action:"governance"},
+{id:"approval-workflow",name:"Approval Workflow",group:"Operations",description:"Owner gửi yêu cầu; Server Owner duyệt hoặc từ chối kèm lý do.",icon:Workflow,permission:"approvals.request",action:"governance"},
+{id:"product-health",name:"Product Health Monitor",group:"Developer",description:"Theo dõi API, phiên bản, kết nối và lỗi gần đây từng sản phẩm.",icon:Activity,permission:"products.view",action:"governance"}
 ];
 const themes=[{id:"midnight",name:"Midnight",colors:["#070a10","#101621","#6d8cff"]},{id:"ocean",name:"Ocean",colors:["#06121b","#0c2433","#39b7d8"]},{id:"violet",name:"Violet",colors:["#100b1b","#211638","#a78bfa"]},{id:"emerald",name:"Emerald",colors:["#07150f","#10271c","#48d6a0"]},{id:"amber",name:"Amber",colors:["#171006","#2a1c0d","#f0a35e"]}];
 const widgetList=[["quick-stats","Thống kê nhanh"],["recent-activity","Hoạt động gần đây"],["notifications","Thông báo mới"],["support","Ticket hỗ trợ"],["products","Sản phẩm"],["shortcuts","Lối tắt nhanh"]] as const;
@@ -45,7 +48,7 @@ export default function EcosystemCenter({role,permissions,onOpen}:{role:string;p
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [section,setSection]=useState<"overview"|"studio"|"themes"|"widgets"|"language">("overview"),[query,setQuery]=useState(""),[group,setGroup]=useState("All");
  const isServerOwner=role==="owner";
- const has=(p?:string)=>!p||isServerOwner||permissions.includes(p)||permissions.includes(p.replace(".view",".manage"));
+ const has=(p?:string)=>!p||isServerOwner||(p==="approvals.request"||p==="security.view" ? role==="manager_owner" : permissions.includes(p)||permissions.includes(p.replace(".view",".manage")));
  const load=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/ecosystem/preferences",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Không tải được tùy chỉnh.");const next={...roleDefaults,...(j.preferences||{})};setPrefs(next);setSaved(next);}catch(e){setError(e instanceof Error?e.message:"Không tải được dữ liệu.");}finally{setLoading(false);}},[roleDefaults]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
@@ -64,7 +67,7 @@ export default function EcosystemCenter({role,permissions,onOpen}:{role:string;p
  if(loading)return <div style={panel}>Đang tải MR0C Creative Ecosystem...</div>;
  return <section style={{display:"grid",gap:14}}>
   <div style={{...panel,background:"radial-gradient(ellipse at 90% 0%,rgba(109,140,255,.18),transparent 45%),var(--panel)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap"}}>
-   <div><div style={{fontSize:10,letterSpacing:2,color:"var(--muted)",fontWeight:800}}>MR0C / CREATIVE ECOSYSTEM</div><h2 style={{fontSize:25,margin:"7px 0 4px"}}>Control Center</h2><p style={{margin:0,color:"var(--muted)",fontSize:13}}>19 module · Role: {role==="owner"?"Server Owner":role==="manager_owner"?"Owner":"Modder"} · Tùy chỉnh được lưu theo tài khoản</p></div>
+   <div><div style={{fontSize:10,letterSpacing:2,color:"var(--muted)",fontWeight:800}}>MR0C / CREATIVE ECOSYSTEM</div><h2 style={{fontSize:25,margin:"7px 0 4px"}}>Control Center</h2><p style={{margin:0,color:"var(--muted)",fontSize:13}}>22 module · Role: {role==="owner"?"Server Owner":role==="manager_owner"?"Owner":"Modder"} · Tùy chỉnh được lưu theo tài khoản</p></div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={button} onClick={()=>void load()}><RefreshCw size={14} style={{verticalAlign:"middle"}}/> Làm mới</button><button className="primary" disabled={!isDirty||busy} onClick={()=>void save()}><Check size={15}/> {busy?"Đang lưu...":"Lưu thay đổi"}</button></div>
   </div>
   {error&&<div className="alert error">{error}<button style={{...button,float:"right",padding:"2px 8px"}} onClick={()=>setError("")}>Đóng</button></div>}

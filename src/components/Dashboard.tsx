@@ -13,6 +13,7 @@ import InternalMessageToast from "@/components/InternalMessageToast";
 import SupportHub from "@/components/SupportHub";
 import FeatureCenter from "@/components/FeatureCenter";
 import EcosystemCenter from "@/components/EcosystemCenter";
+import GovernanceCenter from "@/components/GovernanceCenter";
 import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
@@ -49,7 +50,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance";
 
 type DeviceRow = {
   id: string;
@@ -1296,7 +1297,9 @@ export default function Dashboard() {
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "ecosystem"
+              {tab === "governance"
+                ? "MR0C / GOVERNANCE CENTER"
+                : tab === "ecosystem"
                 ? "MR0C / CREATIVE ECOSYSTEM"
                 : tab === "news"
                 ? "MR0C COMMUNITY / BẢNG TIN"
@@ -1323,7 +1326,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "ecosystem"
+              {tab === "governance"
+                ? "Security & Operations Center"
+                : tab === "ecosystem"
                 ? "MR0C Creative Ecosystem"
                 : tab === "news"
                 ? "Bảng tin MR0C"
@@ -2550,10 +2555,12 @@ export default function Dashboard() {
             </>
           )}
 
+          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
           {tab === "ecosystem" && access && <EcosystemCenter
             role={access.role}
             permissions={access.permissions}
             onOpen={(action) => {
+              if (action === "governance") { setTab("governance"); setSidebarOpen(false); return; }
               const adminSections: Record<string,string> = {
                 activity:"activity", workspace:"workspace", dashboard:"dashboard",
                 notifications:"notifications", analytics:"analytics", backup:"backup",
