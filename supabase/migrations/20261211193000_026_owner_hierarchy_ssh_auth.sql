@@ -3,6 +3,8 @@ create table if not exists public.manager_owner_accounts (
   user_id uuid primary key references auth.users(id) on delete cascade,
   username text not null unique check (username ~ '^[a-z0-9._-]{3,32}$'),
   display_name text not null,
+  admin_tag text not null default 'OWNER',
+  avatar_url text,
   ssh_public_key text not null,
   ssh_fingerprint text not null unique,
   permissions jsonb not null default '["chat.use","modders.manage","products.view"]'::jsonb,
