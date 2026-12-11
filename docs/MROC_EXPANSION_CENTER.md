@@ -18,6 +18,15 @@
 - Feature flag management already exists in Admin Center (product_feature_flags), so Expansion Center does not create a second flag system.
 - Product releases, API key management, webhooks, scheduled tasks, support tickets, device history, approvals, activity logs, notifications, backup/restore, analytics, Workspace and Database Explorer remain in their existing modules.
 
+## Additional Platform Studio
+
+- API Schema Registry stores versioned JSON schemas and OpenAPI-compatible documents.
+- Integration Directory stores provider metadata and requested scopes only; it does not store credentials or create OAuth sessions.
+- FAQ Builder stores draft/published help entries.
+- Export Profiles store safe table/format presets; they do not automatically export data.
+- API Consumers tracks applications and their associated products without storing API secrets.
+- Migration 032 creates five additive tables and extends the fixed Database Explorer metadata allowlist.
+
 ## API
 
 - GET /api/expansion: load customer, billing, incident, experiment and content-page records.
