@@ -930,15 +930,13 @@ export default function Dashboard() {
 
   function exportBulkCSV() {
     if (!bulkResult || !bulkResult.keys.length) return;
-    const header = "key,device_limit,duration,status
-";
+    const header = "key,device_limit,duration,status\n";
     const durationText = bulkResult.is_permanent
       ? "forever"
       : String(bulkResult.duration_seconds ?? "");
     const rows = bulkResult.keys
       .map((k) => `${k},${bulkResult.device_limit},${durationText},${bulkResult.status}`)
-      .join("
-");
+      .join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
