@@ -2484,69 +2484,69 @@ export default function Dashboard() {
               {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {managementTab === "keygive" && (
-            {/* ---------- KEYGIVE ---------- */}
-            {managementTab === "keygive" && (
-              <>
-                <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
-                  <div className="toolbar">
-                    <div>
-                      <h2>Tạo Keygive</h2>
-                      <p className="muted">Key quà tặng riêng, có thời hạn, giới hạn thiết bị và chỉ áp dụng cho một sản phẩm được chọn.</p>
-                    </div>
-                    <span className="badge product">KEYGIVE</span>
-                  </div>
-                  <form className="create-panel" onSubmit={createGiveaway}>
-                    <div className="form-grid">
-                      <label>Sản phẩm áp dụng
-                        <select value={giveawayProduct} onChange={(e) => setGiveawayProduct(e.target.value)} required>
-                          <option value="">-- Chọn sản phẩm --</option>
-                          {products.filter((p) => p.is_active).map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}
-                        </select>
-                      </label>
-                      <label>Số lượng Key
-                        <input type="number" min={1} max={100} value={giveawayQuantity} onChange={(e) => setGiveawayQuantity(e.target.value)} required />
-                      </label>
-                      <label>Giới hạn thiết bị tối đa
-                        <input type="number" min={1} max={1000} value={giveawayDeviceLimit} onChange={(e) => setGiveawayDeviceLimit(e.target.value)} required />
-                      </label>
-                    </div>
-                    <div className="field">
-                      <label>Thời hạn sử dụng</label>
-                      <div className="duration-row">
-                        <label>Ngày<input type="number" min={0} value={giveawayDays} disabled={giveawayPermanent} onChange={(e) => setGiveawayDays(e.target.value)} /></label>
-                        <label>Giờ<input type="number" min={0} max={23} value={giveawayHours} disabled={giveawayPermanent} onChange={(e) => setGiveawayHours(e.target.value)} /></label>
-                        <label>Phút<input type="number" min={0} max={59} value={giveawayMinutes} disabled={giveawayPermanent} onChange={(e) => setGiveawayMinutes(e.target.value)} /></label>
-                        <label>Giây<input type="number" min={0} max={59} value={giveawaySeconds} disabled={giveawayPermanent} onChange={(e) => setGiveawaySeconds(e.target.value)} /></label>
+                <>
+                  <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
+                    <div className="toolbar">
+                      <div>
+                        <h2>Tạo Keygive</h2>
+                        <p className="muted">Key quà tặng riêng, có thời hạn, giới hạn thiết bị và chỉ áp dụng cho một sản phẩm được chọn.</p>
                       </div>
-                      <label className="checkbox-row"><input type="checkbox" checked={giveawayPermanent} onChange={(e) => setGiveawayPermanent(e.target.checked)} /> Key không hết hạn</label>
-                      <p className="muted" style={{ fontSize: 12 }}>Thời hạn bắt đầu tính từ lần kích hoạt hợp lệ đầu tiên.</p>
+                      <span className="badge product">KEYGIVE</span>
                     </div>
-                    <div className="form-actions">
-                      <button className="primary" type="submit" disabled={busy || !hasPermission("keys.manage")}>{busy ? "Đang tạo..." : "Tạo Keygive"}</button>
-                    </div>
-                  </form>
-                </div>
-                <div className="toolbar"><div><h2>Danh sách Keygive</h2><p className="muted">Các key quà được lưu chung trong hệ thống License hiện tại.</p></div><button className="secondary" type="button" onClick={() => loadKeys()}><RefreshCw size={15}/> Làm mới</button></div>
-                <div className="table-wrap"><table>
-                  <thead><tr><th>Keygive</th><th>Sản phẩm</th><th>Trạng thái</th><th>Thiết bị</th><th>Thời hạn</th><th>Kích hoạt</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
-                  <tbody>
-                    {giveawayKeys.length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
-                    {keys.filter((item) => item.key_type === "giveaway").map((item) => <tr key={item.id}>
-                      <td><span className="mono">{item.key}</span><div><span className="badge product">KEYGIVE</span></div></td>
-                      <td>{(item.products || []).map((p) => <span key={p.product_id} className="badge product">{p.name}</span>)}</td>
-                      <td><span className={"badge " + (item.status === "active" ? "active" : "revoked")}>{item.status === "active" ? "Active" : "Revoked"}</span>{!item.activated_at && item.status === "active" && <span className="badge pending">Chưa kích hoạt</span>}</td>
-                      <td>{item.devices_used || 0} / {item.device_limit}</td>
-                      <td>{formatDuration(item.duration_seconds, item.is_permanent)}</td>
-                      <td>{fmt(item.activated_at)}</td><td>{item.is_permanent ? "Vĩnh viễn" : fmt(item.expires_at)}</td>
-                      <td><div className="actions"><button type="button" className="icon-btn" title="Sao chép" onClick={() => copyKey(item.key)}><Copy size={14}/></button><button type="button" className="icon-btn" title={item.status === "active" ? "Khóa" : "Mở khóa"} disabled={!hasPermission("keys.manage")} onClick={() => void toggleKey(item)}>{item.status === "active" ? <Ban size={14}/> : <Power size={14}/>}</button></div></td>
-                    </tr>)}
-                  </tbody>
-                </table></div>
-              </>
-            )}
-  
-  
+                    <form className="create-panel" onSubmit={createGiveaway}>
+                      <div className="form-grid">
+                        <label>Sản phẩm áp dụng
+                          <select value={giveawayProduct} onChange={(e) => setGiveawayProduct(e.target.value)} required>
+                            <option value="">-- Chọn sản phẩm --</option>
+                            {products.filter((p) => p.is_active).map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}
+                          </select>
+                        </label>
+                        <label>Số lượng Key
+                          <input type="number" min={1} max={100} value={giveawayQuantity} onChange={(e) => setGiveawayQuantity(e.target.value)} required />
+                        </label>
+                        <label>Giới hạn thiết bị tối đa
+                          <input type="number" min={1} max={1000} value={giveawayDeviceLimit} onChange={(e) => setGiveawayDeviceLimit(e.target.value)} required />
+                        </label>
+                      </div>
+                      <div className="field">
+                        <label>Thời hạn sử dụng</label>
+                        <div className="duration-row">
+                          <label>Ngày<input type="number" min={0} value={giveawayDays} disabled={giveawayPermanent} onChange={(e) => setGiveawayDays(e.target.value)} /></label>
+                          <label>Giờ<input type="number" min={0} max={23} value={giveawayHours} disabled={giveawayPermanent} onChange={(e) => setGiveawayHours(e.target.value)} /></label>
+                          <label>Phút<input type="number" min={0} max={59} value={giveawayMinutes} disabled={giveawayPermanent} onChange={(e) => setGiveawayMinutes(e.target.value)} /></label>
+                          <label>Giây<input type="number" min={0} max={59} value={giveawaySeconds} disabled={giveawayPermanent} onChange={(e) => setGiveawaySeconds(e.target.value)} /></label>
+                        </div>
+                        <label className="checkbox-row"><input type="checkbox" checked={giveawayPermanent} onChange={(e) => setGiveawayPermanent(e.target.checked)} /> Key không hết hạn</label>
+                        <p className="muted" style={{ fontSize: 12 }}>Thời hạn bắt đầu tính từ lần kích hoạt hợp lệ đầu tiên.</p>
+                      </div>
+                      <div className="form-actions">
+                        <button className="primary" type="submit" disabled={busy || !hasPermission("keys.manage")}>{busy ? "Đang tạo..." : "Tạo Keygive"}</button>
+                      </div>
+                    </form>
+                  </div>
+                  <div className="toolbar">
+                    <div><h2>Danh sách Keygive</h2><p className="muted">Các key quà được lưu chung trong hệ thống License hiện tại.</p></div>
+                    <button className="secondary" type="button" onClick={() => void loadGiveawayKeys()}><RefreshCw size={15}/> Làm mới</button>
+                  </div>
+                  <div className="table-wrap"><table>
+                    <thead><tr><th>Keygive</th><th>Sản phẩm</th><th>Trạng thái</th><th>Thiết bị</th><th>Thời hạn</th><th>Kích hoạt</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                      {giveawayKeys.length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
+                      {giveawayKeys.map((item) => <tr key={item.id}>
+                        <td><span className="mono">{item.key}</span><div><span className="badge product">KEYGIVE</span></div></td>
+                        <td>{(item.products || []).map((p) => <span key={p.product_id} className="badge product">{p.name}</span>)}</td>
+                        <td><span className={"badge " + (item.status === "active" ? "active" : "revoked")}>{item.status === "active" ? "Active" : "Revoked"}</span>{!item.activated_at && item.status === "active" && <span className="badge pending">Chưa kích hoạt</span>}</td>
+                        <td>{item.devices_used || 0} / {item.device_limit}</td>
+                        <td>{formatDuration(item.duration_seconds, item.is_permanent)}</td>
+                        <td>{fmt(item.activated_at)}</td>
+                        <td>{item.is_permanent ? "Vĩnh viễn" : fmt(item.expires_at)}</td>
+                        <td><div className="actions"><button type="button" className="icon-btn" title="Sao chép" onClick={() => copyKey(item.key)}><Copy size={14}/></button><button type="button" className="icon-btn" title={item.status === "active" ? "Khóa" : "Mở khóa"} disabled={!hasPermission("keys.manage")} onClick={() => void toggleKey(item)}>{item.status === "active" ? <Ban size={14}/> : <Power size={14}/>}</button></div></td>
+                      </tr>)}
+                    </tbody>
+                  </table></div>
+                </>
               )}
+  
               {managementTab === "workspace" && <WorkspaceHub />}
             </section>
           )}
