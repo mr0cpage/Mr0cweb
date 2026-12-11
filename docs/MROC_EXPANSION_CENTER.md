@@ -4,7 +4,10 @@
 
 - **Customer Directory**: basic customer records with display name, optional email, external reference, tags, status and internal notes.
 - **Billing Ledger**: internal invoice/payment status records. This is bookkeeping only; it does not charge cards, connect to a payment gateway, or claim a payment was received.
-- **Incident Register**: incident title, description, severity, affected product IDs and lifecycle state.
+- **Incident Register & Timeline**: incident title, description, severity, affected product IDs, lifecycle state and a chronological event history.
+- **Pricing Plans**: product-linked price plans with one-time, monthly or yearly intervals; records only, not payment collection.
+- **Product Dependency Map**: required/optional dependencies between existing products.
+- **Customer Segmentation**: customer tags, contact preferences and a basic linked billing history.
 - **Experiment Registry**: A/B experiment records with a draft/running/paused/completed lifecycle. It does not allocate production traffic or calculate experiment results.
 - **Content Page Drafts**: create, publish or archive internal page records. Publishing here changes the record status only; it does not automatically publish a public website page.
 - **API Playground**: read-only GET probes for a fixed allowlist of internal endpoints. No arbitrary URLs, write requests or secrets.
@@ -32,8 +35,11 @@ Migration 031_manager_expansion_center creates five additive tables:
 - manager_incidents
 - manager_experiments
 - manager_content_pages
+- manager_pricing_plans
+- manager_product_dependencies
+- manager_incident_events
 
-RLS is enabled. Direct anon and authenticated access is revoked; the server-side service role accesses these tables only after the Owner session gate. Billing records reference customers with ON DELETE SET NULL.
+RLS is enabled. Direct anon and authenticated access is revoked; the server-side service role accesses these tables only after the Owner session gate. Billing records reference customers with ON DELETE SET NULL. Pricing plans and dependency links reference the existing products catalog; incident timeline events cascade with their incident.
 
 The fixed, read-only mroc_database_overview() allowlist is extended for these tables. Backup and restore include the new records, with customer rows restored before billing records.
 
