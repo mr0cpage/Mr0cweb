@@ -33,39 +33,104 @@ export async function GET() {
   return NextResponse.json({schemas:schemas.data||[],integrations:integrations.data||[],faqs:faqs.data||[],exports:exports.data||[],consumers:consumers.data||[],media:media.data||[],products:products.data||[]});
 }
 export async function POST(request:NextRequest) {
-  const gate=await owner(); if(gate.response)return gate.response;
-  const body=await request.json().catch(()=>({})), db=gate.db!, userId=gate.userId;
-  const action=str(body.action,30); let result:any;
-  if(action==="run-export") {\n    const id=str(body.id,80); if(!id)return fail("Thiếu ID cấu hình xuất.");\n    const {data:profile,error:profileError}=await db.from(TABLES.export).select("*").eq("id",id).single();\n    if(profileError||!profile)return fail("Không tìm thấy cấu hình xuất.",404);\n    const safeColumns:Record<string,string[]>={products:["product_id","name","is_active","current_version","created_at"],manager_customers:["id","display_name","email","status","tags","created_at"],manager_billing_records:["id","customer_id","reference","description","amount","currency","status","due_at","paid_at","created_at"],manager_incidents:["id","title","severity","status","affected_product_ids","started_at","resolved_at","created_at"],manager_experiments:["id","name","hypothesis","status","starts_at","ends_at","created_at"],manager_content_pages:["id","slug","title","body","status","published_at","created_at"],manager_pricing_plans:["id","product_id","plan_name","description","amount","currency","billing_interval","is_active","created_at"],manager_product_dependencies:["id","product_id","depends_on_product_id","dependency_type","notes","is_active","created_at"],manager_api_schemas:["id","name","version","description","status","created_at"],manager_integrations:["id","provider","display_name","category","status","scopes","notes","created_at"],manager_faq_entries:["id","question","answer","category","locale","status","sort_order","created_at"],manager_api_consumers:["id","name","contact","description","product_id","status","notes","created_at"],manager_media_assets:["id","title","asset_url","alt_text","mime_type","category","status","created_at"]};\n    const available=safeColumns[profile.source_table]||[]; const columns=Array.isArray(profile.columns)&&profile.columns.length?profile.columns.filter((x:string)=>available.includes(x)):available;\n    if(!columns.length)return fail("Không có cột hợp lệ để xuất.");\n    const {data:rows,error}=await db.from(profile.source_table).select(columns.join(",")).limit(5000);\n    if(error)return fail("Xuất dữ liệu thất bại: "+error.message,500);\n    return NextResponse.json({ok:true,format:profile.format,filename:profile.name.replace(/[^a-z0-9-_]/gi,"_"),columns,rows:rows||[]});\n  } else if(action==="schema") {
+  const gate=await owner();
+  if(gate.response)return gate.response;
+  const body=await request.json().catch(()=>({}));
+  const db=gate.db!;
+  const userId=gate.userId;
+  const action=str(body.action,30);
+  let result:any;
+
+  if(action==="run-export") {
+    const id=str(body.id,80);
+    if(!id)return fail("Thiếu ID cấu hình xuất.");
+    const {data:profile,error:profileError}=await db.from(TABLES.export).select("*").eq("id",id).single();
+    if(profileError||!profile)return fail("Không tìm thấy cấu hình xuất.",404);
+    const safeColumns:Record<string,string[]> = {
+      products:["product_id","name","is_active","current_version","created_at"],
+      manager_customers:["id","display_name","email","status","tags","created_at"],
+      manager_billing_records:["id","customer_id","reference","description","amount","currency","status","due_at","paid_at","created_at"],
+      manager_incidents:["id","title","severity","status","affected_product_ids","started_at","resolved_at","created_at"],
+      manager_experiments:["id","name","hypothesis","status","starts_at","ends_at","created_at"],
+      manager_content_pages:["id","slug","title","body","status","published_at","created_at"],
+      manager_pricing_plans:["id","product_id","plan_name","description","amount","currency","billing_interval","is_active","created_at"],
+      manager_product_dependencies:["id","product_id","depends_on_product_id","dependency_type","notes","is_active","created_at"],
+      manager_api_schemas:["id","name","version","description","status","created_at"],
+      manager_integrations:["id","provider","display_name","category","status","scopes","notes","created_at"],
+      manager_faq_entries:["id","question","answer","category","locale","status","sort_order","created_at"],
+      manager_api_consumers:["id","name","contact","description","product_id","status","notes","created_at"],
+      manager_media_assets:["id","title","asset_url","alt_text","mime_type","category","status","created_at"]
+    };
+    const sourceTable=str(profile.source_table,80);
+    const available=safeColumns[sourceTable]||[];
+    const columns=Array.isArray(profile.columns)&&profile.columns.length
+      ? profile.columns.filter((column:string)=>available.includes(column))
+      : available;
+    if(!columns.length)return fail("Không có cột hợp lệ để xuất.");
+    const {data:rows,error}=await db.from(sourceTable).select(columns.join(",")).limit(5000);
+    if(error)return fail("Xuất dữ liệu thất bại: "+error.message,500);
+    return NextResponse.json({
+      ok:true,
+      format:profile.format,
+      filename:str(profile.name,120).replace(/[^a-z0-9-_]/gi,"_"),
+      columns,
+      rows:rows||[]
+    });
+  }
+
+  if(action==="schema") {
     const name=str(body.name,160),version=str(body.version,40),description=str(body.description,2000),raw=str(body.spec,200000);
     if(!name||!version)return fail("Nhập tên schema và phiên bản.");
-    let spec:unknown={}; try{spec=JSON.parse(raw||"{}");}catch{return fail("Schema phải là JSON hợp lệ.");}
+    let spec:unknown={};
+    try{spec=JSON.parse(raw||"{}");}catch{return fail("Schema phải là JSON hợp lệ.");}
     if(!spec||typeof spec!=="object"||Array.isArray(spec))return fail("Schema phải là một đối tượng JSON.");
     result=await db.from(TABLES.schema).insert({name,version,description,spec,status:"draft",created_by:userId}).select("*").single();
   } else if(action==="integration") {
     const provider=str(body.provider,100),display_name=str(body.display_name,160);
     if(!provider||!display_name)return fail("Nhập nhà cung cấp và tên kết nối.");
-    result=await db.from(TABLES.integration).insert({provider,display_name,category:allowed(str(body.category,60),["analytics","storage","email","payments","developer","other"],"other"),status:"planned",scopes:Array.isArray(body.scopes)?body.scopes.filter((x:unknown)=>typeof x==="string").slice(0,30).map((x:string)=>x.slice(0,80)):[],metadata:{},notes:str(body.notes,2000),created_by:userId}).select("*").single();
+    result=await db.from(TABLES.integration).insert({
+      provider,display_name,
+      category:allowed(str(body.category,60),["analytics","storage","email","payments","developer","other"],"other"),
+      status:"planned",
+      scopes:Array.isArray(body.scopes)?body.scopes.filter((x:unknown)=>typeof x==="string").slice(0,30).map((x:string)=>x.slice(0,80)):[],
+      metadata:{},notes:str(body.notes,2000),created_by:userId
+    }).select("*").single();
   } else if(action==="faq") {
     const question=str(body.question,500),answer=str(body.answer,10000);
     if(!question||!answer)return fail("Nhập câu hỏi và câu trả lời.");
-    result=await db.from(TABLES.faq).insert({question,answer,category:str(body.category,100)||"general",locale:allowed(str(body.locale,20),["vi-VN","en-US"],"vi-VN"),created_by:userId}).select("*").single();
+    result=await db.from(TABLES.faq).insert({
+      question,answer,category:str(body.category,100)||"general",
+      locale:allowed(str(body.locale,20),["vi-VN","en-US"],"vi-VN"),created_by:userId
+    }).select("*").single();
   } else if(action==="export") {
     const name=str(body.name,160),source_table=str(body.source_table,80);
     const safe=["products","manager_customers","manager_billing_records","manager_incidents","manager_experiments","manager_content_pages","manager_pricing_plans","manager_product_dependencies","manager_api_schemas","manager_integrations","manager_faq_entries","manager_api_consumers","manager_media_assets"];
     if(!name||!safe.includes(source_table))return fail("Tên và bảng nguồn không hợp lệ.");
-    result=await db.from(TABLES.export).insert({name,source_table,format:allowed(str(body.format,10),["json","csv"],"json"),columns:Array.isArray(body.columns)?body.columns.filter((x:unknown)=>typeof x==="string").slice(0,50):[],filters:{},created_by:userId}).select("*").single();
+    result=await db.from(TABLES.export).insert({
+      name,source_table,format:allowed(str(body.format,10),["json","csv"],"json"),
+      columns:[],filters:{},created_by:userId
+    }).select("*").single();
   } else if(action==="media") {
     const title=str(body.title,160),asset_url=str(body.asset_url,2000);
     if(!title||!/^https:\/\//i.test(asset_url))return fail("Nhập tiêu đề và URL HTTPS hợp lệ.");
-    result=await db.from(TABLES.media).insert({title,asset_url,alt_text:str(body.alt_text,500),mime_type:allowed(str(body.mime_type,80),["image/png","image/jpeg","image/webp","image/svg+xml","video/mp4","application/pdf"],"image/*"),category:str(body.category,100)||"general",created_by:userId}).select("*").single();
+    result=await db.from(TABLES.media).insert({
+      title,asset_url,alt_text:str(body.alt_text,500),
+      mime_type:allowed(str(body.mime_type,80),["image/png","image/jpeg","image/webp","image/svg+xml","video/mp4","application/pdf"],"image/png"),
+      category:str(body.category,100)||"general",created_by:userId
+    }).select("*").single();
   } else if(action==="consumer") {
-    const name=str(body.name,160); if(!name)return fail("Nhập tên ứng dụng sử dụng API.");
-    result=await db.from(TABLES.consumer).insert({name,contact:str(body.contact,200),description:str(body.description,1000),product_id:str(body.product_id,120)||null,notes:str(body.notes,2000),created_by:userId}).select("*").single();
+    const name=str(body.name,160);
+    if(!name)return fail("Nhập tên ứng dụng sử dụng API.");
+    result=await db.from(TABLES.consumer).insert({
+      name,contact:str(body.contact,200),description:str(body.description,1000),
+      product_id:str(body.product_id,120)||null,notes:str(body.notes,2000),created_by:userId
+    }).select("*").single();
   } else return fail("Thao tác không hợp lệ.");
+
   if(result.error)return fail(result.error.code==="23505"?"Bản ghi đã tồn tại.":"Không thể lưu: "+result.error.message);
   return NextResponse.json({ok:true,row:result.data},{status:201});
 }
+
 export async function PATCH(request:NextRequest) {
   const gate=await owner(); if(gate.response)return gate.response;
   const body=await request.json().catch(()=>({})), resource=str(body.resource,30), id=str(body.id,80);
