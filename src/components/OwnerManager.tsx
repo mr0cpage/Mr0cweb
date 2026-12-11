@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Owner = {
   user_id: string; username: string; display_name: string; ssh_fingerprint: string;
-  permissions: string[]; active: boolean; created_at: string;
+  delegated_permissions: string[]; active: boolean; created_at: string;
 };
 const permissions = [["keys.view","Xem License Key"],["keys.manage","Tạo / sửa License Key"],["products.view","Xem sản phẩm"],["products.manage","Quản lý sản phẩm"],["devices.view","Xem thiết bị"],["devices.manage","Quản lý thiết bị"],["getkey.view","Xem link GetKey"],["getkey.manage","Quản lý GetKey"],["shortlinks.view","Xem Shortlink"],["shortlinks.manage","Quản lý Shortlink"],["support.manage","Đội ngũ Support"],["news.manage","Bảng tin MR0C"],["customers.view","Xem khách hàng"],["reports.view","Xem báo cáo"]];
 const panel: React.CSSProperties = { border:"1px solid var(--line)", borderRadius:12, padding:16, background:"var(--panel)", display:"grid", gap:12 };
@@ -17,7 +17,7 @@ export default function OwnerManager() {
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
   const [publicKey,setPublicKey]=useState("");
-  const [grants,setGrants]=useState<string[]>(["modders.manage","chat.use","products.view"]);
+  const [grants,setGrants]=useState<string[]>(["chat.use","products.view"]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [editId,setEditId]=useState("");
@@ -30,7 +30,7 @@ export default function OwnerManager() {
     return data;
   },[]);
   const load=useCallback(async()=>{
-    try{const data=await request("/api/owners");setOwners(data.owners||[]);setOwnerGrants(Object.fromEntries((data.owners||[]).map((o:Owner)=>[o.user_id,o.permissions||[]])));}
+    try{const data=await request("/api/owners");setOwners(data.owners||[]);setOwnerGrants(Object.fromEntries((data.owners||[]).map((o:Owner)=>[o.user_id,o.delegated_permissions||[]])));}
     catch(error){setNotice(error instanceof Error?error.message:"Không tải được danh sách Owner.");}
   },[request]);
   useEffect(()=>{void load();},[load]);
@@ -38,7 +38,7 @@ export default function OwnerManager() {
   async function createOwner(){
     setBusy(true);setNotice("");
     try{
-      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,ssh_public_key:publicKey,permissions:grants})});
+      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,ssh_public_key:publicKey,delegated_permissions:grants})});
       setUsername("");setDisplayName("");setPublicKey("");setGrants(["modders.manage","chat.use"]);
       setNotice("Đã tạo Owner. Hãy gửi username và hướng dẫn tạo SSH key phụ cho người được cấp.");
       await load();
@@ -81,8 +81,8 @@ export default function OwnerManager() {
             <button style={{...button,background:"#a33"}} disabled={busy} onClick={()=>void remove(owner)}>Xóa</button>
           </div>
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.permissions||[]),id]:(current[owner.user_id]||owner.permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
-        <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{permissions:ownerGrants[owner.user_id]||owner.permissions})}>Lưu quyền Owner</button>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.delegated_permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.permissions||[]),id]:(current[owner.user_id]||owner.permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
+        <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{delegated_permissions:ownerGrants[owner.user_id]||owner.delegated_permissions})}>Lưu quyền Owner</button>
         {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
           <textarea style={field} rows={3} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)} placeholder="SSH public key mới"/>
           <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementKey.trim()} onClick={()=>void patch(owner,{ssh_public_key:replacementKey}).then(()=>{setEditId("");setReplacementKey("");})}>Lưu SSH key mới</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
