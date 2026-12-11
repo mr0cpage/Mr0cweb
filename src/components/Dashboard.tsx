@@ -899,7 +899,7 @@ export default function Dashboard() {
   function navTo(t: Tab) {
     if (t === "admin" || t === "workspace" || t === "subadmins") { if (!isOwner) return; }
     if (t === "internal" && !hasPermission("chat.use")) return;
-    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.manage", guide:"keys.view" };
+    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
     if (needed[t] && !hasPermission(needed[t]!)) return;
     if (t === "workspace") {
       setManagementSection("workspace");
