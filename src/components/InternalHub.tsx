@@ -6,7 +6,7 @@ type Mode = "chat" | "accounts";
 type Member = {user_id:string;username:string;admin_tag:string;display_name:string;avatar_url:string|null};
 type Poll = {id:string;question:string;created_by:string|null;options:{id:string;label:string}[];votes:{option_id:string;user_id:string|null}[]};
 type Message = {id:string;sender_user_id:string|null;sender_name:string;sender_tag:string;content:string;attachment_url:string|null;is_pinned:boolean;edited_at:string|null;revoked_at:string|null;created_at:string;poll:Poll|null};
-type Account = Member & {permissions:string[];assigned_product_ids:string[];active:boolean;created_at:string};
+type Account = Member & {permissions:string[];assigned_product_ids:string[];owner_id?:string|null;active:boolean;created_at:string};
 type ProductOption = {product_id:string;name:string;license_count?:number};
 const permissions = [
  ["keys.view","Xem License"],["keys.manage","Tạo / sửa / xóa License"],
@@ -37,6 +37,8 @@ export default function InternalHub({mode}:{mode:Mode}){
  const [pollOptions,setPollOptions]=useState("Có\nKhông");
  const [showPoll,setShowPoll]=useState(false);
  const [accounts,setAccounts]=useState<Account[]>([]);
+ const [owners,setOwners]=useState<{user_id:string;username:string;display_name:string}[]>([]);
+ const [availablePermissions,setAvailablePermissions]=useState<string[]>([]);
  const [availablePermissions,setAvailablePermissions]=useState<string[]>([]);
  const [products,setProducts]=useState<ProductOption[]>([]);
  const [newAccount,setNewAccount]=useState({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"] as string[],assigned_product_ids:[] as string[]});
@@ -56,7 +58,7 @@ export default function InternalHub({mode}:{mode:Mode}){
   }catch(e){setNotice(e instanceof Error?e.message:"Không tải được nhóm chat.");}
  },[request]);
  useEffect(()=>{if(mode!=="chat")return;void refresh();const timer=setInterval(()=>void refresh(),6000);return()=>clearInterval(timer);},[mode,refresh]);
- const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);setAvailablePermissions(data.availablePermissions||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
+ const loadAccounts=useCallback(async()=>{try{const data=await request("/api/subadmins");setAccounts(data.accounts||[]);setAvailablePermissions(data.availablePermissions||[]);const access=await request("/api/internal/access");setIsOwner(access.isOwner===true);if(access.isOwner){const ownerData=await request("/api/owners");setOwners(ownerData.owners||[]);}else{setOwners([]);}setAvailablePermissions(data.availablePermissions||[]);}catch(e){setNotice(e instanceof Error?e.message:"Không tải được tài khoản.");}},[request]);
  useEffect(()=>{if(mode==="accounts"){void loadAccounts();void request("/api/products").then(d=>setProducts(d.products||[])).catch(()=>setProducts([]));}},[mode,loadAccounts,request]);
 
  async function send(){
@@ -94,7 +96,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  }
  async function createAccount(){
   setBusy(true);setNotice("");
-  try{await request("/api/subadmins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",...newAccount})});setNewAccount({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"],assigned_product_ids:[]});setNotice("Đã tạo tài khoản quản trị phụ.");await loadAccounts();}
+  try{await request("/api/subadmins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"create",...newAccount})});setNewAccount({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"],assigned_product_ids:[],owner_id:""});setNotice("Đã tạo tài khoản quản trị phụ.");await loadAccounts();}
   catch(e){setNotice(e instanceof Error?e.message:"Tạo tài khoản thất bại.");}
   finally{setBusy(false);}
  }
@@ -126,6 +128,7 @@ export default function InternalHub({mode}:{mode:Mode}){
     <label style={labelStyle}>Tên hiển thị<input style={field} value={newAccount.display_name} onChange={e=>setNewAccount(v=>({...v,display_name:e.target.value}))} placeholder="Tên quản trị"/></label>
     <label style={labelStyle}>Mật khẩu ban đầu<input style={field} type="password" value={newAccount.password} onChange={e=>setNewAccount(v=>({...v,password:e.target.value}))} placeholder="Ít nhất 10 ký tự"/></label>
     <label style={labelStyle}>URL Avatar (HTTPS)<input style={field} value={newAccount.avatar_url} onChange={e=>setNewAccount(v=>({...v,avatar_url:e.target.value}))} placeholder="https://..."/></label>
+    {isOwner&&<label style={labelStyle}>Gán cho Owner<select style={field} value={newAccount.owner_id} onChange={e=>setNewAccount(v=>({...v,owner_id:e.target.value}))}><option value="">Không gán Owner</option>{owners.map(o=><option key={o.user_id} value={o.user_id}>{o.display_name} (@{o.username})</option>)}</select></label>}
    </div>
    <div style={{display:"grid",gap:8}}><b style={{fontSize:13}}>Quyền được cấp</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
     {permissions.filter(([id])=>availablePermissions.includes(id)).map(([id,name])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={newAccount.permissions.includes(id)} onChange={e=>setNewAccount(v=>({...v,permissions:e.target.checked?[...v.permissions,id]:v.permissions.filter(x=>x!==id)}))}/>{name}</label>)}
@@ -145,6 +148,7 @@ export default function InternalHub({mode}:{mode:Mode}){
      <label style={labelStyle}>Đổi mật khẩu<input style={field} type="password" placeholder="Để trống nếu giữ nguyên" value={v.password||""} onChange={e=>patchAccount(a,{password:e.target.value})}/></label>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:8}}>{permissions.filter(([id])=>availablePermissions.includes(id)).map(([id,name])=><label key={id} style={{display:"flex",alignItems:"center",gap:8,fontSize:12}}><input type="checkbox" checked={(v.permissions||[]).includes(id)} onChange={e=>patchAccount(a,{permissions:e.target.checked?[...(v.permissions||[]),id]:(v.permissions||[]).filter(x=>x!==id)})}/>{name}</label>)}</div>
+    {isOwner&&<label style={labelStyle}>Owner phụ trách<select style={field} value={v.owner_id||""} onChange={e=>patchAccount(a,{owner_id:e.target.value||null})}><option value="">Không gán Owner</option>{owners.map(o=><option key={o.user_id} value={o.user_id}>{o.display_name} (@{o.username})</option>)}</select></label>}
     <div style={{display:"grid",gap:7}}><b style={{fontSize:12}}>Sản phẩm được giao ({(v.assigned_product_ids||[]).length})</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{products.map(p=><label key={p.product_id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(v.assigned_product_ids||[]).includes(p.product_id)} onChange={e=>patchAccount(a,{assigned_product_ids:e.target.checked?[...(v.assigned_product_ids||[]),p.product_id]:(v.assigned_product_ids||[]).filter(x=>x!==p.product_id)})}/>{p.name} <small style={{color:"var(--muted)"}}>({p.license_count||0} key)</small></label>)}</div></div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn} onClick={()=>void saveAccount(a)}><Save size={15}/> Lưu thay đổi</button><button style={secondary} onClick={()=>patchAccount(a,{active:!v.active})}>{v.active?"Đánh dấu khóa":"Mở lại"}</button><button style={{...secondary,color:"#dc2626"}} onClick={()=>void removeAccount(a)}><Trash2 size={15}/> Thu hồi tài khoản</button></div>
    </div>})}
