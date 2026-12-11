@@ -44,18 +44,6 @@ create table if not exists public.manager_incidents (
   updated_at timestamptz not null default now()
 );
 
-create table if not exists public.manager_feature_flags (
-  id uuid primary key default gen_random_uuid(),
-  flag_key text not null unique check (flag_key ~ '^[a-z][a-z0-9._-]{1,79}$'),
-  description text not null default '',
-  enabled boolean not null default false,
-  rollout_percentage smallint not null default 100 check (rollout_percentage between 0 and 100),
-  scope jsonb not null default '{}'::jsonb,
-  updated_by uuid,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
 create table if not exists public.manager_experiments (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 1 and 160),
@@ -84,12 +72,11 @@ create table if not exists public.manager_content_pages (
 alter table public.manager_customers enable row level security;
 alter table public.manager_billing_records enable row level security;
 alter table public.manager_incidents enable row level security;
-alter table public.manager_feature_flags enable row level security;
 alter table public.manager_experiments enable row level security;
 alter table public.manager_content_pages enable row level security;
 
 revoke all on public.manager_customers, public.manager_billing_records, public.manager_incidents,
-  public.manager_feature_flags, public.manager_experiments, public.manager_content_pages
+  public.manager_experiments, public.manager_content_pages
   from anon, authenticated;
 grant all on public.manager_customers, public.manager_billing_records, public.manager_incidents,
   public.manager_feature_flags, public.manager_experiments, public.manager_content_pages
