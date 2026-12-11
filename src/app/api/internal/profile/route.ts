@@ -14,7 +14,13 @@ export async function PATCH(request:NextRequest){
   if(error)return NextResponse.json({error:error.message},{status:400});
   return NextResponse.json({ok:true});
  }
- const tag=typeof body.admin_tag==="string"?body.admin_tag.trim():gate.admin!.profile.admin_tag;
+ if(gate.admin!.role==="manager_owner"){
+  const {error}=await gate.admin!.db.from("manager_owner_accounts").update({display_name:name,avatar_url:avatar||null,updated_at:new Date().toISOString()}).eq("user_id",gate.admin!.user.id);
+  if(error)return NextResponse.json({error:error.message},{status:400});
+  await gate.admin!.db.auth.admin.updateUserById(gate.admin!.user.id,{user_metadata:{...gate.admin!.user.user_metadata,full_name:name,avatar_url:avatar||null}});
+  return NextResponse.json({ok:true});
+ }
+ const tag=typeof body.admin_tag==="string"?body.admin_tag.trim():(gate.admin!.profile as {admin_tag:string}).admin_tag;
  if(!/^[A-Za-z0-9_-]{2,24}$/.test(tag)||["OWNER","EVERYONE"].includes(tag.toUpperCase()))return NextResponse.json({error:"ID tài khoản không hợp lệ hoặc đã được dành riêng."},{status:400});
  const {error}=await gate.admin!.db.from("manager_subaccounts").update({display_name:name,admin_tag:tag,avatar_url:avatar||null,updated_at:new Date().toISOString()}).eq("user_id",gate.admin!.user.id);
  if(error)return NextResponse.json({error:error.message},{status:400});
