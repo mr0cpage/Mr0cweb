@@ -82,6 +82,15 @@ export async function PATCH(request: NextRequest) {
     updates.delegated_permissions = Array.from(new Set(body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p))));
   }
   if (body.active !== undefined) updates.active = body.active === true;
+  const keyRotated = body.ssh_public_key !== undefined;
+  const disabled = body.active === false;
+  if (keyRotated || disabled) {
+    const revokedAt = new Date().toISOString();
+    await db.from("manager_ssh_sessions").update({ revoked_at: revokedAt })
+      .eq("user_id", userId).eq("role", "owner").is("revoked_at", null);
+    await db.from("manager_ssh_login_grants").update({ used_at: revokedAt })
+      .eq("user_id", userId).eq("role", "owner").is("used_at", null);
+  }
   const { data, error } = await db.from("manager_owner_accounts").update(updates).eq("user_id", userId)
     .select("user_id,username,display_name,ssh_fingerprint,delegated_permissions,active,created_at,updated_at").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
