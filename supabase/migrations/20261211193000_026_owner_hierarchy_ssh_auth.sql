@@ -24,6 +24,8 @@ alter table public.manager_subaccounts
   add column if not exists owner_id uuid references public.manager_owner_accounts(user_id) on delete set null;
 create index if not exists manager_subaccounts_owner_id_idx on public.manager_subaccounts(owner_id);
 create index if not exists manager_ssh_challenges_expiry_idx on public.manager_ssh_challenges(expires_at);
+alter table public.manager_ssh_challenges add column if not exists ip_hash text;
+create index if not exists manager_ssh_challenges_ip_created_idx on public.manager_ssh_challenges(ip_hash, created_at desc);
 alter table public.manager_owner_accounts enable row level security;
 alter table public.manager_ssh_challenges enable row level security;
 revoke all on public.manager_owner_accounts from anon, authenticated;
