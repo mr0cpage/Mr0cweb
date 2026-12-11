@@ -111,6 +111,7 @@ export default function Dashboard() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginMode, setLoginMode] = useState<"ssh"|"password">("ssh");
+  const [sshLoginPending, setSshLoginPending] = useState(false);
   const [sshRole, setSshRole] = useState<"server"|"owner">("server");
   const [sshUsername, setSshUsername] = useState("");
   const [sshPrivateKey, setSshPrivateKey] = useState("");
@@ -225,6 +226,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!session) { setAccess(null); return; }
+    if (sshLoginPending) return;
     let active = true;
     fetch("/api/internal/access").then(async res => {
       const data = await res.json().catch(() => ({}));
@@ -235,7 +237,7 @@ export default function Dashboard() {
       }
     }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
     return () => { active = false; };
-  }, [session]);
+  }, [session, sshLoginPending]);
 
   const loadKeys = useCallback(async () => {
     const params = new URLSearchParams();
@@ -534,12 +536,25 @@ export default function Dashboard() {
         });
         const verifyData = await verifyResponse.json().catch(() => ({}));
         if (!verifyResponse.ok) throw new Error(verifyData.error || "Xác thực SSH thất bại.");
+        setSshLoginPending(true);
         const { error: authError } = await supabase.auth.verifyOtp({ token_hash: verifyData.token_hash, type: "magiclink" });
-        if (authError) throw authError;
+        if (authError) { setSshLoginPending(false); throw authError; }
+        const completeResponse = await fetch("/api/auth/ssh/complete", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grant_token: verifyData.grant_token })
+        });
+        const completeData = await completeResponse.json().catch(() => ({}));
+        if (!completeResponse.ok) {
+          await supabase.auth.signOut();
+          setSshLoginPending(false);
+          throw new Error(completeData.error || "Không kích hoạt được phiên SSH.");
+        }
+        setSshLoginPending(false);
         setSshPrivateKey("");
         setSshKeyName("");
       }
     } catch (err) {
+      setSshLoginPending(false);
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
       setBusy(false);
