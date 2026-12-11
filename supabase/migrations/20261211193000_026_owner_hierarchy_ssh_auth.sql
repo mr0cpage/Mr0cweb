@@ -1,0 +1,32 @@
+-- Separate Server Owner SSH identity from subordinate Owner accounts.
+create table if not exists public.manager_owner_accounts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique check (username ~ '^[a-z0-9._-]{3,32}$'),
+  display_name text not null,
+  ssh_public_key text not null,
+  ssh_fingerprint text not null unique,
+  permissions jsonb not null default '["chat.use","modders.manage"]'::jsonb,
+  active boolean not null default true,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.manager_ssh_challenges (
+  id uuid primary key default gen_random_uuid(),
+  role text not null check (role in ('server','owner')),
+  user_id uuid references auth.users(id) on delete cascade,
+  challenge text not null unique,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.manager_subaccounts
+  add column if not exists owner_id uuid references public.manager_owner_accounts(user_id) on delete set null;
+create index if not exists manager_subaccounts_owner_id_idx on public.manager_subaccounts(owner_id);
+create index if not exists manager_ssh_challenges_expiry_idx on public.manager_ssh_challenges(expires_at);
+alter table public.manager_owner_accounts enable row level security;
+alter table public.manager_ssh_challenges enable row level security;
+revoke all on public.manager_owner_accounts from anon, authenticated;
+revoke all on public.manager_ssh_challenges from anon, authenticated;
+grant all on public.manager_owner_accounts to service_role;
+grant all on public.manager_ssh_challenges to service_role;
