@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Users, ReceiptText, AlertTriangle, ToggleLeft, FlaskConical, FileText, Plus, Trash2 } from "lucide-react";
+import { RefreshCw, Users, ReceiptText, AlertTriangle, FlaskConical, FileText, Plus, Trash2, Code2, ScanSearch } from "lucide-react";
 
 type Row = Record<string, any>;
-type Section = "customers"|"billing"|"incidents"|"flags"|"experiments"|"pages";
+type Section = "customers"|"billing"|"incidents"|"experiments"|"pages"|"playground"|"quality";
 const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:15,display:"grid",gap:10,minWidth:0};
 const field:React.CSSProperties={width:"100%",padding:"10px 12px",borderRadius:9,border:"1px solid var(--line2)",background:"var(--bg2)",color:"var(--text)",minWidth:0};
 const button:React.CSSProperties={padding:"9px 12px",borderRadius:9,border:"1px solid var(--line2)",background:"var(--panel2)",color:"var(--text)",fontWeight:700,cursor:"pointer"};
@@ -18,7 +18,7 @@ const fmt=(v:string|null|undefined)=>v?new Date(v).toLocaleString("vi-VN"):"—"
 
 export default function ManagerExpansion(){
  const [section,setSection]=useState<Section>("customers");
- const [data,setData]=useState<Record<Section,Row[]>>({customers:[],billing:[],incidents:[],flags:[],experiments:[],pages:[]});
+ const [data,setData]=useState<Record<Section,Row[]>>({customers:[],billing:[],incidents:[],experiments:[],pages:[],playground:[],quality:[]});
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState("");
  const [customer,setCustomer]=useState({display_name:"",email:"",external_ref:"",notes:""});
  const [bill,setBill]=useState({reference:"",amount:"",currency:"VND",description:"",customer_id:""});
@@ -29,7 +29,7 @@ export default function ManagerExpansion(){
  const load=useCallback(async()=>{
   setBusy(true);setError("");
   try{const r=await fetch("/api/expansion",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Không tải được dữ liệu.");
-   setData({customers:d.customers||[],billing:d.billing||[],incidents:d.incidents||[],flags:d.flags||[],experiments:d.experiments||[],pages:d.pages||[]});
+   setData({customers:d.customers||[],billing:d.billing||[],incidents:d.incidents||[],experiments:d.experiments||[],pages:d.pages||[],playground:[],quality:[]});
   }catch(e){setError(e instanceof Error?e.message:"Không tải được Expansion Center.");}finally{setBusy(false);}
  },[]);
  useEffect(()=>{void load();},[load]);
@@ -49,7 +49,7 @@ export default function ManagerExpansion(){
   catch(e){setError(e instanceof Error?e.message:"Xóa thất bại.");}finally{setBusy(false);}
  }
  const visible=useMemo(()=>data[section].filter(x=>JSON.stringify(x).toLowerCase().includes(query.toLowerCase())),[data,section,query]);
- const stats=[["Khách hàng",data.customers.length],["Bản ghi thanh toán",data.billing.length],["Sự cố chưa đóng",data.incidents.filter(x=>x.status!=="resolved").length],["Feature flags bật",data.flags.filter(x=>x.enabled).length]];
+ const stats=[["Khách hàng",data.customers.length],["Bản ghi thanh toán",data.billing.length],["Sự cố chưa đóng",data.incidents.filter(x=>x.status!=="resolved").length]];
  const fieldInput=(value:string,onChange:(v:string)=>void,placeholder:string,type="text")=><input style={field} type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>;
  return <section style={{display:"grid",gap:14}}>
   <div style={{...panel,background:"radial-gradient(ellipse at 90% 0%,rgba(109,140,255,.17),transparent 45%),var(--panel)"}}>
@@ -81,12 +81,6 @@ export default function ManagerExpansion(){
    <textarea style={field} rows={3} value={incident.description} onChange={e=>setIncident(x=>({...x,description:e.target.value}))} placeholder="Mô tả và ảnh hưởng"/>
    <button style={primary} disabled={busy||!incident.title.trim()}><Plus size={14} style={{verticalAlign:"middle"}}/> Tạo sự cố</button>
   </form>}
-  {section==="flags"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("flag",flag);setFlag({flag_key:"",description:"",rollout_percentage:"100"});}}>
-   <b>Tạo Feature Flag</b>{fieldInput(flag.flag_key,v=>setFlag(x=>({...x,flag_key:v})),"ví dụ: new-dashboard")}
-   {fieldInput(flag.description,v=>setFlag(x=>({...x,description:v})),"Mô tả")}
-   {fieldInput(flag.rollout_percentage,v=>setFlag(x=>({...x,rollout_percentage:v})),"Tỷ lệ rollout 0–100","number")}
-   <button style={primary} disabled={busy||!flag.flag_key.trim()}><Plus size={14} style={{verticalAlign:"middle"}}/> Tạo Flag</button>
-  </form>}
   {section==="experiments"&&<form style={panel} onSubmit={e=>{e.preventDefault();void send("experiment",experiment);setExperiment({name:"",hypothesis:""});}}>
    <b>Tạo thử nghiệm A/B</b>{fieldInput(experiment.name,v=>setExperiment(x=>({...x,name:v})),"Tên thử nghiệm")}
    <textarea style={field} rows={2} value={experiment.hypothesis} onChange={e=>setExperiment(x=>({...x,hypothesis:e.target.value}))} placeholder="Giả thuyết cần kiểm chứng"/>
@@ -103,7 +97,7 @@ export default function ManagerExpansion(){
    {!visible.length&&<p style={{color:"var(--muted)",margin:0}}>Chưa có dữ liệu phù hợp.</p>}
    {visible.map(row=><article key={row.id} style={{borderTop:"1px solid var(--line)",paddingTop:11,display:"grid",gap:7}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start",flexWrap:"wrap"}}><div style={{minWidth:0,flex:1}}>
-     <b>{row.display_name||row.reference||row.title||row.flag_key||row.name||row.slug}</b>
+     <b>{row.display_name||row.reference||row.title||row.name||row.slug}</b>
      <div style={{fontSize:12,color:"var(--muted)",marginTop:3}}>{row.email||row.description||row.hypothesis||row.external_ref||row.status||row.severity||""}</div>
      {row.amount!==undefined&&<div style={{fontWeight:800,marginTop:4}}>{Number(row.amount).toLocaleString("vi-VN")} {row.currency} · {row.status}</div>}
      {row.notes&&<p style={{margin:"5px 0",whiteSpace:"pre-wrap"}}>{row.notes}</p>}
@@ -113,7 +107,6 @@ export default function ManagerExpansion(){
     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
      {section==="billing"&&<>{["pending","paid","refunded","void"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
      {section==="incidents"&&<>{["investigating","monitoring","resolved"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
-     {section==="flags"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{enabled:!row.enabled,rollout_percentage:row.rollout_percentage})}>{row.enabled?"Tắt flag":"Bật flag"} · {row.enabled?"ON":"OFF"} ({row.rollout_percentage}%)</button>}
      {section==="experiments"&&<>{["running","paused","completed"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
      {section==="pages"&&<>{["published","archived"].map(status=><button key={status} style={button} disabled={busy||row.status===status} onClick={()=>void patch(section,row.id,{status})}>{status}</button>)}</>}
      {section==="customers"&&<button style={button} disabled={busy} onClick={()=>void patch(section,row.id,{status:row.status==="active"?"inactive":"active"})}>{row.status==="active"?"Ngừng hoạt động":"Kích hoạt lại"}</button>}
