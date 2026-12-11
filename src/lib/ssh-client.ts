@@ -17,6 +17,11 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   for (const part of parts) { output.set(part, offset); offset += part.length; }
   return output;
 }
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -55,7 +60,7 @@ export async function signOpenSshEd25519(challenge: string, privateKeyText: stri
   if (publicPart.value.length !== 32 || privatePart.value.length !== 64) throw new Error("Dữ liệu Ed25519 không hợp lệ.");
   const seed = privatePart.value.slice(0, 32);
   const pkcs8Prefix = Uint8Array.from([0x30,0x2e,0x02,0x01,0x00,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x04,0x22,0x04,0x20]);
-  const signingKey = await crypto.subtle.importKey("pkcs8", concatBytes(pkcs8Prefix, seed), { name: "Ed25519" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, new TextEncoder().encode(challenge));
+  const signingKey = await crypto.subtle.importKey("pkcs8", toArrayBuffer(concatBytes(pkcs8Prefix, seed)), { name: "Ed25519" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, toArrayBuffer(new TextEncoder().encode(challenge)));
   return toBase64(new Uint8Array(signature));
 }
