@@ -39,7 +39,7 @@ create table if not exists public.manager_faq_entries (
 create table if not exists public.manager_data_export_profiles (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 1 and 160),
-  source_table text not null check (source_table in ('products','manager_customers','manager_billing_records','manager_incidents','manager_experiments','manager_content_pages','manager_pricing_plans','manager_product_dependencies','manager_api_schemas','manager_integrations','manager_faq_entries','manager_api_consumers')),
+  source_table text not null check (source_table in ('products','manager_customers','manager_billing_records','manager_incidents','manager_experiments','manager_content_pages','manager_pricing_plans','manager_product_dependencies','manager_api_schemas','manager_integrations','manager_faq_entries','manager_api_consumers','manager_media_assets')),
   format text not null default 'json' check (format in ('json','csv')),
   columns text[] not null default '{}',
   filters jsonb not null default '{}'::jsonb,
