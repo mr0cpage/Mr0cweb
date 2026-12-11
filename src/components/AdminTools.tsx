@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import type { Product } from "@/lib/types";
 
-type Props = { products: Product[] };
+type Props = { products: Product[]; activeTab?: string; onTabChange?: (tab: string) => void; hideNavigation?: boolean };
 type Row = { id: string; title?: string; message?: string; kind?: string; read_at?: string | null; created_at: string; summary?: string; action?: string; entity_type?: string; label?: string; restored_at?: string | null };
 const panel: CSSProperties = { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 14, padding: 18, display: "grid", gap: 12 };
 const field: CSSProperties = { display: "grid", gap: 6, color: "var(--text2)", fontSize: 12 };
@@ -12,7 +12,7 @@ const input: CSSProperties = { background: "var(--bg2)", border: "1px solid var(
 const button: CSSProperties = { border: 0, borderRadius: 8, padding: "10px 14px", color: "white", background: "var(--blue2)", fontWeight: 700, cursor: "pointer" };
 const toLocalInput = (value: string | null | undefined) => { if (!value) return ""; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
-export default function AdminTools({ products }: Props) {
+export default function AdminTools({ products, activeTab, onTabChange, hideNavigation = false }: Props) {
   const [maintenance, setMaintenance] = useState<any>({ enabled: false, manual_enabled: false, message: "Đang Bảo Trì , Đợi Admin...", scope: "all", product_ids: [], starts_at: "", ends_at: "" });
   const [events, setEvents] = useState<Row[]>([]);
   const [activity, setActivity] = useState<Row[]>([]);
@@ -33,7 +33,9 @@ export default function AdminTools({ products }: Props) {
   const [widgets, setWidgets] = useState<string[]>(["stats", "recent_activity", "notifications", "analytics"]);
   const [limits, setLimits] = useState<Record<string, string>>({});
   const [productFields, setProductFields] = useState<Record<string, { name: string; description: string; version: string }>>({});
-  const [tab, setTab] = useState("maintenance");
+  const [localTab, setLocalTab] = useState("maintenance");
+  const tab = activeTab ?? localTab;
+  const changeTab = onTabChange ?? setLocalTab;
 
   const request = useCallback(async (url: string, init?: RequestInit) => {
     const res = await fetch(url, init);
@@ -172,10 +174,10 @@ export default function AdminTools({ products }: Props) {
 
   const tabs = [["dashboard","Bảng điều khiển"],["maintenance","Bảo trì"],["expiring","Cảnh báo hết hạn"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Thống kê"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
   return <section style={{ display: "grid", gap: 16 }}>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
+    {!hideNavigation && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => changeTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
       <button type="button" onClick={() => void load()} style={{ ...button, marginLeft: "auto", background: "var(--panel2)", border: "1px solid var(--line2)" }}>Làm mới</button>
-    </div>
+    </div>}
     {notice && <div role="status" style={{ ...panel, color: "var(--text2)" }}>{notice}</div>}
 
     {tab === "maintenance" && <>
