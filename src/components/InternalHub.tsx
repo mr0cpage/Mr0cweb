@@ -23,7 +23,7 @@ const btn:React.CSSProperties={display:"inline-flex",alignItems:"center",justify
 const secondary:React.CSSProperties={...btn,background:"var(--panel2)",border:"1px solid var(--line2)",color:"var(--text)"};
 const labelStyle:React.CSSProperties={display:"grid",gap:6,fontSize:12,color:"var(--text2)"};
 
-export default function InternalHub({mode}:{mode:Mode}){
+export default function InternalHub({mode,initialProfileOpen=false}:{mode:Mode;initialProfileOpen?:boolean}){
  const [messages,setMessages]=useState<Message[]>([]);
  const [members,setMembers]=useState<Member[]>([]);
  const [self,setSelf]=useState<Member|null>(null);
@@ -43,7 +43,7 @@ export default function InternalHub({mode}:{mode:Mode}){
  const [newAccount,setNewAccount]=useState({username:"",admin_tag:"",display_name:"",password:"",avatar_url:"",permissions:["chat.use","keys.view","devices.view","products.view"] as string[],assigned_product_ids:[] as string[],owner_id:""});
  const [editing,setEditing]=useState<Record<string,Partial<Account>&{password?:string}>>({});
  const [profile,setProfile]=useState({admin_tag:"",display_name:"",avatar_url:""});
- const [showProfile,setShowProfile]=useState(false);
+ const [showProfile,setShowProfile]=useState(initialProfileOpen);
  const canModerate=isOwner||myPermissions.includes("chat.moderate");
 
  const request=useCallback(async(url:string,init?:RequestInit)=>{const res=await fetch(url,init);const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||"Yêu cầu thất bại.");return data;},[]);
