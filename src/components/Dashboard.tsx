@@ -124,7 +124,7 @@ export default function Dashboard() {
   const isOwner = access?.isOwner === true;
   const isOwnerAccount = access?.role === "manager_owner";
   const canManageModders = isOwner || isOwnerAccount;
-  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"keys.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
+  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"products.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
   const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || (!!impliedPermissions[permission] && !!access?.permissions.includes(impliedPermissions[permission]));
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
