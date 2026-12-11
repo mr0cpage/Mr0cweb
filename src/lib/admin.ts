@@ -20,7 +20,7 @@ export async function requireAdmin(permission?: string) {
     }
     const { data: profile, error: profileError } = await db
       .from("manager_owner_accounts")
-      .select("user_id,username,display_name,ssh_fingerprint,permissions,active")
+      .select("user_id,username,display_name,ssh_fingerprint,permissions,delegated_permissions,active")
       .eq("user_id", user.id).eq("active", true).maybeSingle();
     if (profileError || !profile) {
       return { response: NextResponse.json({ error: "Tài khoản Owner đã bị khóa hoặc không còn quyền truy cập." }, { status: 403 }), admin: null as null };
