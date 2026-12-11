@@ -4,7 +4,7 @@ export const dynamic="force-dynamic";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const str=(v:unknown,n=6000)=>typeof v==="string"?v.trim().slice(0,n):"";
 export async function GET(req:NextRequest){
- const g=await requireAdmin("support.manage");if(g.response)return g.response;const db=g.admin!.db,id=str(req.nextUrl.searchParams.get("ticket_id"),80);
+ const g=await requireAdmin("support.manage");if(g.response)return g.response;const db=g.admin!.db,id=str(req.nextUrl.searchParams.get("ticket_id"),80);if(req.nextUrl.searchParams.get("members")==="1"){const {data,error}=await db.from("manager_subaccounts").select("user_id,display_name,admin_tag").eq("active",true).order("display_name");if(error)return fail(error.message,500);return NextResponse.json({members:data||[]});}
  if(id){const {data:messages,error}=await db.from("support_ticket_messages").select("id,sender_type,sender_name,body,created_at").eq("ticket_id",id).order("created_at");if(error)return fail(error.message,500);return NextResponse.json({messages:messages||[]});}
  const {data,error}=await db.from("support_tickets").select("id,requester_name,requester_email,product_name,category,subject,status,assigned_to,created_at,updated_at,closed_at").order("updated_at",{ascending:false}).limit(300);if(error)return fail(error.message,500);return NextResponse.json({tickets:data||[]});
 }
