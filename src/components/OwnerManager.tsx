@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Owner = {
   user_id: string; username: string; display_name: string; ssh_fingerprint: string;
@@ -22,6 +22,48 @@ export default function OwnerManager() {
   const [notice,setNotice]=useState("");
   const [editId,setEditId]=useState("");
   const [replacementKey,setReplacementKey]=useState("");
+  const keyFileInput = useRef<HTMLInputElement>(null);
+  const [importedKeyFiles,setImportedKeyFiles]=useState("");
+  async function importKeyFiles(fileList: FileList | null) {
+    const files=Array.from(fileList||[]);
+    if(!files.length)return;
+    setNotice("");
+    try {
+      if(files.length>2)throw new Error("Chỉ chọn một cặp file .txt và .pub cho mỗi lần nhập.");
+      if(files.some(file=>!/\\.(txt|pub)$/i.test(file.name)))throw new Error("Chỉ nhận file .txt và .pub do SSH Key Manager xuất.");
+      const entries=await Promise.all(files.map(async file=>({file,text:await file.text()})));
+      if(entries.some(entry=>/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i.test(entry.text))) {
+        throw new Error("File chứa private key. Vì an toàn, chỉ nhập file public key .pub hoặc file thông tin .txt.");
+      }
+      const txt=entries.find(entry=>/\\.txt$/i.test(entry.file.name));
+      const pub=entries.find(entry=>/\\.pub$/i.test(entry.file.name));
+      if(txt&&pub) {
+        const txtBase=txt.file.name.replace(/\\.txt$/i,"").toLowerCase();
+        const pubBase=pub.file.name.replace(/\\.pub$/i,"").toLowerCase();
+        if(txtBase!==pubBase)throw new Error("Tên file .txt và .pub không trùng nhau. Hãy chọn đúng một cặp file cùng tên.");
+      }
+      const extractPublicKey=(source:string)=>{
+        for(const line of source.split(/\\r?\\n/)) {
+          const match=line.match(/(?:^|:\\s*)(ssh-ed25519\\s+[A-Za-z0-9+/]+={0,3}(?:\\s+[^\\r\\n]*)?)/);
+          if(match?.[1])return match[1].trim();
+        }
+        return "";
+      };
+      const fromPub=pub?extractPublicKey(pub.text):"";
+      const fromTxt=txt?extractPublicKey(txt.text):"";
+      if(fromPub&&fromTxt&&fromPub.split(/\\s+/).slice(0,2).join(" ")!==fromTxt.split(/\\s+/).slice(0,2).join(" ")) {
+        throw new Error("Public key trong hai file không khớp nhau. Hãy kiểm tra lại cặp file đã chọn.");
+      }
+      const key=fromPub||fromTxt;
+      if(!key)throw new Error("Không tìm thấy dòng ssh-ed25519 trong file đã chọn.");
+      setPublicKey(key);
+      setImportedKeyFiles(files.map(file=>file.name).join(" + "));
+      setNotice("Đã đọc public key từ file. Chỉ public key được điền vào biểu mẫu; file không được tải lên.");
+    } catch(error) {
+      setNotice(error instanceof Error?error.message:"Không đọc được file SSH.");
+    }
+  }
+
 
   const request=useCallback(async(url:string,init?:RequestInit)=>{
     const response=await fetch(url,init);
@@ -64,6 +106,12 @@ export default function OwnerManager() {
       <p style={{margin:0,color:"var(--text2)"}}>Mỗi Owner có một SSH key phụ độc lập. Private key thuộc về Owner và không nhập vào trang quản lý; chỉ đăng ký public key tại đây.</p>
       <label>Username Owner<input style={field} value={username} onChange={e=>setUsername(e.target.value)} placeholder="owner_01" autoComplete="off"/></label>
       <label>Tên hiển thị<input style={field} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Tên Owner"/></label>
+      <div style={{display:"grid",gap:7}}>
+        <label style={{fontWeight:600}}>Nhập SSH key từ file</label>
+        <input ref={keyFileInput} type="file" accept=".txt,.pub,text/plain" multiple style={{display:"none"}} onChange={e=>{void importKeyFiles(e.currentTarget.files);e.currentTarget.value="";}}/>
+        <button type="button" style={{...button,justifySelf:"start"}} onClick={()=>keyFileInput.current?.click()}>Chọn file .txt / .pub</button>
+        <small style={{color:"var(--text2)"}}>{importedKeyFiles||"Chọn file .pub hoặc cặp .txt + .pub cùng tên trong Download/SSHKEY-MROCMANAGER/PUBLIC-INFO."}</small>
+      </div>
       <label>SSH Public Key (ssh-ed25519)<textarea style={field} rows={3} value={publicKey} onChange={e=>setPublicKey(e.target.value)} placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... owner"/></label>
       <div><b>Quyền Owner được phép giao cho Modder</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8,marginTop:8}}>
         {permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={grants.includes(id)} onChange={e=>setGrants(current=>e.target.checked?[...current,id]:current.filter(x=>x!==id))}/>{label}</label>)}
