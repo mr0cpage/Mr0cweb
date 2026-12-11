@@ -52,7 +52,7 @@ export async function POST(request:NextRequest) {
     result=await db.from(TABLES.faq).insert({question,answer,category:str(body.category,100)||"general",locale:allowed(str(body.locale,20),["vi-VN","en-US"],"vi-VN"),created_by:userId}).select("*").single();
   } else if(action==="export") {
     const name=str(body.name,160),source_table=str(body.source_table,80);
-    const safe=["products","manager_customers","manager_billing_records","manager_incidents","manager_experiments","manager_content_pages","manager_pricing_plans","manager_product_dependencies","manager_api_schemas","manager_integrations","manager_faq_entries","manager_api_consumers"];
+    const safe=["products","manager_customers","manager_billing_records","manager_incidents","manager_experiments","manager_content_pages","manager_pricing_plans","manager_product_dependencies","manager_api_schemas","manager_integrations","manager_faq_entries","manager_api_consumers","manager_media_assets"];
     if(!name||!safe.includes(source_table))return fail("Tên và bảng nguồn không hợp lệ.");
     result=await db.from(TABLES.export).insert({name,source_table,format:allowed(str(body.format,10),["json","csv"],"json"),columns:Array.isArray(body.columns)?body.columns.filter((x:unknown)=>typeof x==="string").slice(0,50):[],filters:{},created_by:userId}).select("*").single();
   } else if(action==="media") {
