@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     const admin_tag = safeText(body.admin_tag,24);
     const password = typeof body.password === "string" ? body.password : "";
     const avatar_url = safeText(body.avatar_url,500) || null;
-    const allowed = new Set(allowedForActor(gate));
+    const allowed = new Set<string>(allowedForActor(gate));
     const requested = Array.isArray(body.permissions) ? body.permissions.filter((p: unknown): p is string => typeof p === "string" && allowed.has(p)) : ["keys.view","devices.view","products.view"];
     const permissions = Array.from(new Set(["chat.use", ...requested]));
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({error:"Tên đăng nhập phải có 3–32 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang."},{status:400});
