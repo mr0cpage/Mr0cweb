@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
     if (created.error || !created.data.user) return NextResponse.json({error:created.error?.message || "Không tạo được tài khoản."},{status:400});
     const {error} = await gate.admin!.db.from("manager_subaccounts").insert({
       user_id:created.data.user.id, username, admin_tag, display_name, avatar_url, permissions,
+      assigned_product_ids:Array.isArray(body.assigned_product_ids)?body.assigned_product_ids.filter((x:unknown):x is string=>typeof x==="string").slice(0,100):[],
       created_by:gate.admin!.user.id
     });
     if (error) {
@@ -89,7 +90,12 @@ export async function PATCH(request: NextRequest) {
     if (!Array.isArray(body.permissions)) return NextResponse.json({error:"Danh sách quyền không hợp lệ."},{status:400});
     updates.permissions = Array.from(new Set(["chat.use", ...body.permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_PERMISSIONS as readonly string[]).includes(p))]));
   }
-  if (body.assigned_product_ids !== undefined) {\n    if (!Array.isArray(body.assigned_product_ids) || body.assigned_product_ids.length > 100 || body.assigned_product_ids.some((x:unknown)=>typeof x!=="string")) return NextResponse.json({error:"Danh sách sản phẩm không hợp lệ."},{status:400});\n    const ids=Array.from(new Set(body.assigned_product_ids as string[]));\n    if(ids.length){const {data:products,error:productError}=await db.from("products").select("product_id").in("product_id",ids);if(productError||products?.length!==ids.length)return NextResponse.json({error:"Có sản phẩm không tồn tại."},{status:400});}\n    updates.assigned_product_ids=ids;\n  }\n  if (body.active !== undefined) updates.active = body.active === true;
+  if (body.assigned_product_ids !== undefined) {
+    if (!Array.isArray(body.assigned_product_ids) || body.assigned_product_ids.length > 100 || body.assigned_product_ids.some((x:unknown)=>typeof x!=="string")) return NextResponse.json({error:"Danh sách sản phẩm không hợp lệ."},{status:400});
+    const ids=Array.from(new Set(body.assigned_product_ids as string[]));
+    if(ids.length){const {data:products,error:productError}=await db.from("products").select("product_id").in("product_id",ids);if(productError||products?.length!==ids.length)return NextResponse.json({error:"Có sản phẩm không tồn tại."},{status:400});}
+    updates.assigned_product_ids=ids;
+  }\n  if (body.active !== undefined) updates.active = body.active === true;
   if (typeof body.password === "string" && body.password.length) {
     if (body.password.length < 10) return NextResponse.json({error:"Mật khẩu mới phải có ít nhất 10 ký tự."},{status:400});
     const authUpdate = await db.auth.admin.updateUserById(user_id,{password:body.password});
