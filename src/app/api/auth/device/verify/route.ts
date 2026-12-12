@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { parseEd25519PublicKey } from "@/lib/ssh";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -17,7 +18,7 @@ export async function POST(request:NextRequest){
  if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||!/^MR0C-[A-F0-9]{36}$/i.test(deviceId))
   return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc mã thiết bị không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
- let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
+ let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,username,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
   .eq("device_id_hash",dHash).eq("email",email).eq("role",role).is("used_at",null).gt("expires_at",new Date().toISOString());
  if(requestId)lookup=lookup.eq("id",requestId);
  const {data:rows,error}=await lookup.order("created_at",{ascending:false}).limit(1);
@@ -41,6 +42,25 @@ export async function POST(request:NextRequest){
  }else if(userData.user.app_metadata?.role!=="admin"||userData.user.email?.toLowerCase()!==(process.env.MR0C_ROOT_AUTH_EMAIL||"").toLowerCase()){
   return NextResponse.json({error:"Tài khoản Server Owner không hợp lệ."},{status:403});
  }
+ const parsedSshKey=parseEd25519PublicKey(sshPublicKey);
+ if(!parsedSshKey)return NextResponse.json({error:"Hãy dán Public Key Ed25519 lấy từ mục Public Key Viewer trong Termux."},{status:400});
+ const sshUsername=row.role==="server"?"server":(row.username||"");
+ if(row.role==="owner"&&!sshUsername)return NextResponse.json({error:"Không xác định được username Owner để đăng ký SSH Key."},{status:400});
+ const {data:oldSshKey}=await db.from("manager_ssh_keys").select("id,revoked_at")
+  .eq("user_id",row.user_id).eq("role",row.role).eq("fingerprint",parsedSshKey.fingerprint).maybeSingle();
+ if(oldSshKey?.revoked_at)return NextResponse.json({error:"Bạn đang log lậu. SSH Key cũ đã bị thu hồi và không thể đăng ký lại."},{status:403});
+ if(!oldSshKey){
+  const {error:sshKeyError}=await db.from("manager_ssh_keys").insert({
+   user_id:row.user_id,role:row.role,username:sshUsername,public_key:parsedSshKey.normalized,
+   fingerprint:parsedSshKey.fingerprint,active:true
+  });
+  if(sshKeyError)return NextResponse.json({error:"Không thể đăng ký Public Key SSH."},{status:500});
+ }
+ if(row.role==="owner"){
+  await db.from("manager_owner_accounts").update({
+   ssh_public_key:parsedSshKey.normalized,ssh_fingerprint:parsedSshKey.fingerprint
+  }).eq("user_id",row.user_id).is("ssh_fingerprint",null);
+ }
  const {data:device,error:deviceError}=await db.from("manager_auth_devices").upsert({
   user_id:row.user_id,role:row.role,device_id_hash:dHash,device_label:row.device_label,last_seen_at:new Date().toISOString(),revoked_at:null
  },{onConflict:"device_id_hash"}).select("id").single();
@@ -50,9 +70,10 @@ export async function POST(request:NextRequest){
  const tokenHash=link?.properties?.hashed_token;
  if(linkError||!tokenHash)return NextResponse.json({error:"Không tạo được phiên đăng nhập Supabase."},{status:500});
  const grantToken=randomBytes(32).toString("base64url"),grantHash=hash(grantToken),fingerprint="DEVICE:"+dHash;
+ const monitorToken=randomBytes(32).toString("base64url"),monitorTokenHash=hash(monitorToken);
  const {error:grantError}=await db.from("manager_ssh_login_grants").insert({
-  token_hash:grantHash,user_id:row.user_id,role:row.role,key_fingerprint:fingerprint,expires_at:new Date(Date.now()+120_000).toISOString()
+  token_hash:grantHash,monitor_token_hash:monitorTokenHash,user_id:row.user_id,role:row.role,key_fingerprint:fingerprint,expires_at:new Date(Date.now()+120_000).toISOString()
  });
  if(grantError)return NextResponse.json({error:"Không tạo được phiên đăng nhập."},{status:500});
- return NextResponse.json({ok:true,token_hash:tokenHash,type:"magiclink",grant_token:grantToken,device_id:device.id});
+ return NextResponse.json({ok:true,token_hash:tokenHash,type:"magiclink",grant_token:grantToken,monitor_token:monitorToken,device_id:device.id});
 }
