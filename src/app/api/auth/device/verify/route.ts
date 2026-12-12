@@ -11,13 +11,20 @@ export async function POST(request:NextRequest){
  const body=await request.json().catch(()=>({}));
  const requestId=typeof body.request_id==="string"?body.request_id:"";
  const code=typeof body.code==="string"?body.code.trim():"";
- const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\s+/g," "):"";
- if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9]{6}$/.test(code)||deviceId.split(" ").length!==12)
-  return NextResponse.json({error:"Request ID, mã 6 số hoặc Device ID không hợp lệ."},{status:400});
+ const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
+ const role=body.role==="server"?"server":body.role==="owner"?"owner":"";
+ const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\\s+/g," "):"";
+ if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\\s@]+)@([^\\s@]+)\\.([^\\s@]+)$/.test(email)||!role||deviceId.split(" ").length!==12)
+  return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc Device ID không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
- const {data:row,error}=await db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at").eq("id",requestId).maybeSingle();
- if(error||!row||row.used_at||row.device_id_hash!==dHash||new Date(row.expires_at).getTime()<Date.now())
-  return NextResponse.json({error:"Yêu cầu đã hết hạn, đã dùng hoặc không thuộc thiết bị này."},{status:410});
+ let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
+  .eq("device_id_hash",dHash).eq("email",email).eq("role",role).is("used_at",null).gt("expires_at",new Date().toISOString())
+  .order("created_at",{ascending:false}).limit(1);
+ if(requestId)lookup=lookup.eq("id",requestId);
+ const {data:rows,error}=await lookup;
+ const row=rows?.[0];
+ if(error||!row||row.device_id_hash!==dHash)
+  return NextResponse.json({error:"Không tìm thấy yêu cầu xác minh còn hiệu lực cho Gmail và thiết bị này."},{status:410});
  if(row.attempts>=5)return NextResponse.json({error:"Đã nhập sai quá số lần cho phép. Hãy gửi mã mới."},{status:429});
  const expected=Buffer.from(row.code_hash,"hex"),actual=Buffer.from(hash(dHash+"|"+code),"hex");
  if(expected.length!==actual.length||!timingSafeEqual(expected,actual)){
