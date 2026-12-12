@@ -20,7 +20,14 @@ export async function POST(request: NextRequest) {
     .select("session_id,revoked_at,expires_at")
     .eq("monitor_token_hash", tokenHash).maybeSingle();
 
-  if (error || !row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) {
+  if (!row) {
+    const { data: pending } = await db.from("manager_ssh_login_grants").select("id")
+      .eq("monitor_token_hash", tokenHash).is("used_at", null)
+      .gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (pending) return NextResponse.json({ pending: true, message: "Đang chờ xác nhận đăng nhập trên website." }, { status: 202 });
+    return NextResponse.json({ error: "Bạn đang log lậu. SSH Key hoặc phiên đã bị thu hồi." }, { status: 403 });
+  }
+  if (error || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) {
     return NextResponse.json({ error: "Bạn đang log lậu. SSH Key hoặc phiên đã bị thu hồi." }, { status: 403 });
   }
 
