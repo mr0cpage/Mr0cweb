@@ -59,14 +59,20 @@ export async function POST(request: NextRequest) {
     .eq("code_hash",hash(deviceId.toUpperCase())).maybeSingle();
   if(!enrollment || new Date(enrollment.expires_at).getTime()<=Date.now())
     return NextResponse.json({error:"Mã thiết bị không tồn tại hoặc đã hết hạn."},{status:404});
-  if(enrollment.status!=="approved" && !(enrollment.status==="claimed" && enrollment.claimed_user_id===userId && enrollment.claimed_role===role && enrollment.claimed_email===email))
-    return NextResponse.json({error:"Mã thiết bị đang chờ Server Owner duyệt hoặc đã bị từ chối/thu hồi."},{status:403});
-  if(enrollment.status==="approved"){
+  const alreadyClaimed=enrollment.status==="claimed" && enrollment.claimed_user_id===userId && enrollment.claimed_role===role && enrollment.claimed_email===email;
+  // Server Owner bootstrap: the configured root account can claim its own website-issued
+  // pending code. Requiring dashboard approval here would deadlock first-time login.
+  // Owner accounts still require explicit approval by Server Owner.
+  const canClaimPendingServer=role==="server" && enrollment.status==="pending";
+  const canClaimApproved=enrollment.status==="approved";
+  if(!alreadyClaimed && !canClaimPendingServer && !canClaimApproved)
+    return NextResponse.json({error:role==="server" ? "Mã thiết bị đã bị từ chối/thu hồi hoặc không còn khả dụng." : "Mã thiết bị đang chờ Server Owner duyệt hoặc đã bị từ chối/thu hồi."},{status:403});
+  if(canClaimPendingServer || canClaimApproved){
     const {data:claimed}=await db.from("manager_device_enrollment_codes").update({
       status:"claimed",claimed_at:new Date().toISOString(),claimed_user_id:userId,
       claimed_role:role,claimed_email:email,claimed_username:role==="owner"?username:null,
       device_label:deviceLabel||null
-    }).eq("id",enrollment.id).eq("status","approved").select("id").maybeSingle();
+    }).eq("id",enrollment.id).eq("status",enrollment.status).select("id").maybeSingle();
     if(!claimed)return NextResponse.json({error:"Mã vừa được sử dụng hoặc thay đổi trạng thái. Thử lại."},{status:409});
   }
   const {data:existing}=await db.from("manager_auth_devices").select("id,user_id,role,revoked_at").eq("device_id_hash",dHash).maybeSingle();
