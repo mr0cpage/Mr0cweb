@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   const { error } = await db.from("manager_owner_accounts").insert({
     user_id: created.data.user.id, username, display_name: displayName, admin_tag: "OWN_" + username.toUpperCase().slice(0, 18),
-    ssh_public_key: publicKey, ssh_fingerprint: fingerprint, permissions: ["chat.use","modders.manage","products.view"], delegated_permissions: delegatedPermissions,
+    ssh_public_key: publicKey, ssh_fingerprint: fingerprint, permissions: Array.from(new Set(["chat.use","modders.manage", ...ALLOWED_OWNER_PERMISSIONS])), delegated_permissions: delegatedPermissions,
     created_by: gate.admin!.user.id
   });
   if (error) {
