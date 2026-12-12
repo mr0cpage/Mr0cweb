@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -56,10 +56,13 @@ export async function POST(request: NextRequest) {
     .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
   if (consumeError || !consumed) return NextResponse.json({ error: "Mã hoàn tất SSH đã được sử dụng." }, { status: 409 });
 
+  const monitorToken = randomBytes(32).toString("base64url");
+  const monitorTokenHash = createHash("sha256").update(monitorToken).digest("hex");
   const { error: sessionInsertError } = await db.from("manager_ssh_sessions").insert({
     session_id: sessionId, user_id: user.id, role: grant.role, key_fingerprint: grant.key_fingerprint,
+    monitor_token_hash: monitorTokenHash, last_heartbeat_at: null,
     expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
   });
   if (sessionInsertError) return NextResponse.json({ error: "Không thể kích hoạt phiên SSH." }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, monitor_token: monitorToken });
 }
