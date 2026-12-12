@@ -14,8 +14,8 @@ export async function POST(request:NextRequest){
  const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
  const role=body.role==="server"?"server":body.role==="owner"?"owner":"";
  const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\s+/g," "):"";
- if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||deviceId.split(" ").length!==12)
-  return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc Device ID không hợp lệ."},{status:400});
+ if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||!/^MR0C-[A-F0-9]{36}$/.test(deviceId))
+  return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc mã thiết bị không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
  let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
   .eq("device_id_hash",dHash).eq("email",email).eq("role",role).is("used_at",null).gt("expires_at",new Date().toISOString());
