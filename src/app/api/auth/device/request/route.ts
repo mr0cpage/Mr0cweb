@@ -27,6 +27,10 @@ export async function POST(request: NextRequest) {
   const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
   const ipHash=hash((process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc")+"|"+ip);
   const since=new Date(Date.now()-10*60_000).toISOString();
+  const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+  const ipHash=hash((process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc")+"|"+ip);
+  const {count:ipCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("ip_hash",ipHash).gte("created_at",since);
+  if((ipCount||0)>=15)return NextResponse.json({error:"Quá nhiều yêu cầu từ mạng này. Thử lại sau 10 phút."},{status:429});
   const {count}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("device_id_hash",deviceHash(deviceId)).gte("created_at",since);
   if((count||0)>=5)return NextResponse.json({error:"Thiết bị đã yêu cầu quá nhiều mã. Thử lại sau 10 phút."},{status:429});
 
@@ -61,7 +65,7 @@ export async function POST(request: NextRequest) {
   const code=String(randomInt(100000,1000000));
   const expiresAt=new Date(Date.now()+5*60_000).toISOString();
   const {data:row,error:insertError}=await db.from("manager_device_auth_requests").insert({
-    role,user_id:userId,username:role==="owner"?username:null,email,device_id_hash:dHash,device_label:deviceLabel||null,
+    role,user_id:userId,username:role==="owner"?username:null,email,device_id_hash:dHash,device_label:deviceLabel||null,ip_hash:ipHash,
     code_hash:hash(rowCode(code,dHash)),expires_at:expiresAt
   }).select("id").single();
   if(insertError||!row)return NextResponse.json({error:"Không tạo được yêu cầu xác thực."},{status:500});
