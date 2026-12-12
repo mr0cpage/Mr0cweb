@@ -22,7 +22,7 @@ export async function GET() {
 
   const db = createServiceClient();
   const { data: row } = await db.from("manager_ssh_sessions")
-    .select("session_id,revoked_at,expires_at,monitor_token_hash,last_heartbeat_at,created_at,key_fingerprint")
+    .select("session_id,revoked_at,expires_at,monitor_token_hash,last_heartbeat_at,created_at,key_fingerprint,role")
     .eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
 
   if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) {
@@ -43,6 +43,10 @@ export async function GET() {
       if (row.key_fingerprint?.startsWith("DEVICE:")) {
         await db.from("manager_auth_devices").update({ revoked_at: revokedAt })
           .eq("device_id_hash", row.key_fingerprint.slice(7)).is("revoked_at", null);
+      } else {
+        await db.from("manager_ssh_keys").update({ active: false, revoked_at: revokedAt })
+          .eq("user_id", user.id).eq("role", row.role || "server").eq("fingerprint", row.key_fingerprint)
+          .is("revoked_at", null);
       }
       return NextResponse.json({ error: "Bạn đang log lậu. Không nhận được tín hiệu từ SSH Key." }, { status: 403 });
     }
