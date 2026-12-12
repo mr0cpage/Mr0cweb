@@ -13,8 +13,8 @@ export async function POST(request:NextRequest){
  const code=typeof body.code==="string"?body.code.trim():"";
  const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
  const role=body.role==="server"?"server":body.role==="owner"?"owner":"";
- const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\\s+/g," "):"";
- if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\\s@]+)@([^\\s@]+)\\.([^\\s@]+)$/.test(email)||!role||deviceId.split(" ").length!==12)
+ const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\s+/g," "):"";
+ if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||deviceId.split(" ").length!==12)
   return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc Device ID không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
  let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
@@ -34,10 +34,6 @@ export async function POST(request:NextRequest){
  const {data:consumed}=await db.from("manager_device_auth_requests").update({used_at:new Date().toISOString()}).eq("id",row.id).is("used_at",null).lt("expires_at",new Date(Date.now()+1).toISOString()).select("id").maybeSingle();
  if(!consumed)return NextResponse.json({error:"Mã đã được sử dụng."},{status:409});
 
- const {data:device,error:deviceError}=await db.from("manager_auth_devices").upsert({
-  user_id:row.user_id,role:row.role,device_id_hash:dHash,device_label:row.device_label,last_seen_at:new Date().toISOString(),revoked_at:null
- },{onConflict:"device_id_hash"}).select("id").single();
- if(deviceError||!device)return NextResponse.json({error:"Không thể đăng ký thiết bị."},{status:500});
  const {data:userData,error:userError}=await db.auth.admin.getUserById(row.user_id);
  if(userError||!userData.user)return NextResponse.json({error:"Tài khoản không còn tồn tại."},{status:404});
  if(row.role==="owner"){
@@ -46,6 +42,10 @@ export async function POST(request:NextRequest){
  }else if(userData.user.app_metadata?.role!=="admin"||userData.user.email?.toLowerCase()!==(process.env.MR0C_ROOT_AUTH_EMAIL||"").toLowerCase()){
   return NextResponse.json({error:"Tài khoản Server Owner không hợp lệ."},{status:403});
  }
+ const {data:device,error:deviceError}=await db.from("manager_auth_devices").upsert({
+  user_id:row.user_id,role:row.role,device_id_hash:dHash,device_label:row.device_label,last_seen_at:new Date().toISOString(),revoked_at:null
+ },{onConflict:"device_id_hash"}).select("id").single();
+ if(deviceError||!device)return NextResponse.json({error:"Không thể đăng ký thiết bị."},{status:500});
  const authEmail=row.role==="server"?process.env.MR0C_ROOT_AUTH_EMAIL!:row.user_id?userData.user.email||"": "";
  const {data:link,error:linkError}=await db.auth.admin.generateLink({type:"magiclink",email:authEmail});
  const tokenHash=link?.properties?.hashed_token;
