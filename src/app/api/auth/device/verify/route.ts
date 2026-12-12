@@ -46,9 +46,9 @@ export async function POST(request:NextRequest){
  if(!parsedSshKey)return NextResponse.json({error:"Hãy dán Public Key Ed25519 lấy từ mục Public Key Viewer trong Termux."},{status:400});
  const sshUsername=row.role==="server"?"server":(row.username||"");
  if(row.role==="owner"&&!sshUsername)return NextResponse.json({error:"Không xác định được username Owner để đăng ký SSH Key."},{status:400});
- const {data:oldSshKey}=await db.from("manager_ssh_keys").select("id,revoked_at")
+ const {data:oldSshKey}=await db.from("manager_ssh_keys").select("id,revoked_at,active")
   .eq("user_id",row.user_id).eq("role",row.role).eq("fingerprint",parsedSshKey.fingerprint).maybeSingle();
- if(oldSshKey?.revoked_at)return NextResponse.json({error:"Bạn đang log lậu. SSH Key cũ đã bị thu hồi và không thể đăng ký lại."},{status:403});
+ if(oldSshKey&&(oldSshKey.revoked_at||!oldSshKey.active))return NextResponse.json({error:"Bạn đang log lậu. SSH Key cũ đã bị thu hồi và không thể đăng ký lại."},{status:403});
  if(!oldSshKey){
   const {error:sshKeyError}=await db.from("manager_ssh_keys").insert({
    user_id:row.user_id,role:row.role,username:sshUsername,public_key:parsedSshKey.normalized,
