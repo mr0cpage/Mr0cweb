@@ -15,6 +15,7 @@ export async function POST(request:NextRequest){
  const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
  const role=body.role==="server"?"server":body.role==="owner"?"owner":"";
  const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\s+/g," "):"";
+ const sshPublicKey=typeof body.ssh_public_key==="string"?body.ssh_public_key.trim().slice(0,2000):"";
  if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[0-9]{6}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||!/^MR0C-[A-F0-9]{36}$/i.test(deviceId))
   return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc mã thiết bị không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
