@@ -20,6 +20,7 @@ import NewsBoard from "@/components/NewsBoard";
 import OwnerManager from "@/components/OwnerManager";
 import ManagerExpansion from "@/components/ManagerExpansion";
 import ManagerPlatformStudio from "@/components/ManagerPlatformStudio";
+import FeatureSuite from "@/components/FeatureSuite";
 import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
@@ -54,7 +55,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform" | "featureSuite";
 
 type DeviceRow = {
   id: string;
@@ -1250,6 +1251,15 @@ export default function Dashboard() {
           onClick={() => navTo("expansion")}
         >
           <Sparkles size={17} /> Expansion Center
+        </button>
+        )}
+        {access && (
+        <button
+          type="button"
+          className={"nav" + (tab === "featureSuite" ? " active" : "")}
+          onClick={() => navTo("featureSuite")}
+        >
+          <Sparkles size={17} /> Feature Suite
         </button>
         )}
         {isOwner && (
@@ -2594,6 +2604,7 @@ export default function Dashboard() {
           )}
 
           {tab === "expansion" && isOwner && <ManagerExpansion />}
+          {tab === "featureSuite" && access && <FeatureSuite role={access.role} />}
           {tab === "platform" && isOwner && <ManagerPlatformStudio />}
           {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
           {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
