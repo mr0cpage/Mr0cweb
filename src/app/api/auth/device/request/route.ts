@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const deviceId = clean(body.device_id,400).toLowerCase().replace(/\s+/g," ");
   const deviceLabel = clean(body.device_label,80);
   if (!role || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validDeviceId(deviceId)) {
-    return NextResponse.json({error:"Vai trò, Gmail hoặc Device ID 12 từ không hợp lệ."},{status:400});
+    return NextResponse.json({error:"Vai trò, Gmail hoặc mã thiết bị MR0C không hợp lệ."},{status:400});
   }
   if (!process.env.SMTP_USER || !process.env.SMTP_APP_PASSWORD) {
     return NextResponse.json({error:"Chưa cấu hình SMTP_USER và SMTP_APP_PASSWORD trên Vercel để gửi mã OTP."},{status:503});
