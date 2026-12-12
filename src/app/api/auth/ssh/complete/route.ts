@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const grantToken = typeof body.grant_token === "string" ? body.grant_token : "";
-  if (grantToken.length < 32 || grantToken.length > 256) {
+  if (!/^\\d{8}$/.test(grantToken) && (grantToken.length < 32 || grantToken.length > 256)) {
     return NextResponse.json({ error: "Mã hoàn tất SSH không hợp lệ." }, { status: 400 });
   }
 
