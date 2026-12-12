@@ -23,6 +23,10 @@ export async function POST(request: NextRequest) {
   if (!challenge || challenge.used_at || new Date(challenge.expires_at).getTime() <= Date.now()) {
     return NextResponse.json({ error: "Bạn đang log lậu. SSH challenge đã hết hạn hoặc được sử dụng." }, { status: 403 });
   }
+  const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
+    .eq("user_id", challenge.user_id).eq("role", challenge.role)
+    .eq("fingerprint", challenge.fingerprint).eq("active", true).is("revoked_at", null).maybeSingle();
+  if (!activeKey) return NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị thu hồi." }, { status: 403 });
   if (!verifyOpenSshSignature(signature, challenge.challenge, challenge.public_key)) {
     return NextResponse.json({ error: "Bạn đang log lậu. Chữ ký không khớp SSH Key đã đăng ký." }, { status: 403 });
   }
