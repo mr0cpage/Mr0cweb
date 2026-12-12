@@ -123,6 +123,7 @@ export default function Dashboard() {
   const [deviceUsername, setDeviceUsername] = useState("");
   const [deviceEmail, setDeviceEmail] = useState("");
   const [deviceId, setDeviceId] = useState("");
+  const [issuedDeviceCode, setIssuedDeviceCode] = useState("");
   const [deviceCode, setDeviceCode] = useState("");
   const [deviceRequestId, setDeviceRequestId] = useState("");
   const [query, setQuery] = useState("");
@@ -1121,6 +1122,10 @@ export default function Dashboard() {
             <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID · Gmail OTP</button>
             <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
           </div>
+          <div className="stack" style={{marginBottom:14}}>
+            <button type="button" className="plain" disabled={busy} onClick={async()=>{setBusy(true);setError("");setNotice("");try{const res=await fetch("/api/auth/device/enrollment",{method:"POST"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Không tạo được mã.");setIssuedDeviceCode(data.device_code);setDeviceId(data.device_code);setDeviceRequestId("");setDeviceCode("");setNotice("Đã tạo mã thiết bị. Sao chép và tự gửi cho Server Owner qua Zalo.");}catch(err){setError(err instanceof Error?err.message:"Không tạo được mã thiết bị.");}finally{setBusy(false);}}}>Lấy thiết bị</button>
+            {issuedDeviceCode&&<div className="stack"><code style={{overflowWrap:"anywhere",padding:10,border:"1px solid var(--line)",borderRadius:8}}>{issuedDeviceCode}</code><button type="button" className="plain" onClick={()=>{void navigator.clipboard.writeText(issuedDeviceCode);setNotice("Đã sao chép mã thiết bị.");}}>Sao chép mã thiết bị</button></div>}
+          </div>
           <form onSubmit={login} className="stack">
             {loginMode === "device" ? <>
               <label>Loại tài khoản
@@ -1135,10 +1140,11 @@ export default function Dashboard() {
               <label>Gmail đã đăng ký nhận mã
                 <input type="email" value={deviceEmail} onChange={e=>setDeviceEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="email" required/>
               </label>
-              <label>Device ID (đúng 12 từ trong Termux)
-                <textarea rows={2} value={deviceId} onChange={e=>setDeviceId(e.target.value)} placeholder="word1 word2 word3 ... word12" required/>
+              <label>Mã thiết bị được cấp
+                <input value={deviceId} onChange={e=>setDeviceId(e.target.value.trim().toUpperCase())} placeholder="MR0C-..." autoComplete="off" required/>
               </label>
-              {!deviceRequestId && <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã đã được gửi từ Termux.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
+              <p className="tiny muted">Mã thiết bị được tạo trên website. Hãy gửi mã cho Server Owner qua Zalo để được duyệt, sau đó nhập mã này vào Termux.</p>
+              {!deviceRequestId && <button type="button" className="plain" disabled={busy||!deviceId.trim()} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã OTP đã được gửi đến Gmail.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
               {deviceRequestId && <>
                 <label>Mã xác minh 6 số
                   <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
