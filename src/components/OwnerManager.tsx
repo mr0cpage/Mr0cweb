@@ -1,4 +1,5 @@
 "use client";
+import DeviceEnrollmentManager from "@/components/DeviceEnrollmentManager";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -59,6 +60,7 @@ export default function OwnerManager() {
     finally{setBusy(false);}
   }
   return <section style={{display:"grid",gap:14}}>
+    <DeviceEnrollmentManager />
     <div style={panel}>
       <h2 style={{margin:0}}>Quản lý Owner</h2>
       <p style={{margin:0,color:"var(--text2)"}}>Mỗi Owner được gắn với một Gmail đã xác minh. Termux chỉ gửi mã đến đúng Gmail đã đăng ký.</p>
