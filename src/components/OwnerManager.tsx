@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Owner = {
-  user_id: string; username: string; display_name: string; ssh_fingerprint: string;
+  user_id: string; username: string; display_name: string; auth_email: string | null;
   delegated_permissions: string[]; active: boolean; created_at: string;
 };
 const permissions = [["keys.view","Xem License Key"],["keys.manage","Tạo / sửa License Key"],["products.view","Xem sản phẩm"],["products.manage","Quản lý sản phẩm"],["devices.view","Xem thiết bị"],["devices.manage","Quản lý thiết bị"],["getkey.view","Xem link GetKey"],["getkey.manage","Quản lý GetKey"],["shortlinks.view","Xem Shortlink"],["shortlinks.manage","Quản lý Shortlink"],["support.manage","Đội ngũ Support"],["news.manage","Bảng tin MR0C"],["customers.view","Xem khách hàng"],["reports.view","Xem báo cáo"]];
@@ -16,12 +16,12 @@ export default function OwnerManager() {
   const [ownerGrants,setOwnerGrants]=useState<Record<string,string[]>>({});
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
-  const [publicKey,setPublicKey]=useState("");
+  const [authEmail,setAuthEmail]=useState("");
   const [grants,setGrants]=useState<string[]>(["chat.use","products.view"]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [editId,setEditId]=useState("");
-  const [replacementKey,setReplacementKey]=useState("");
+  const [replacementEmail,setReplacementEmail]=useState("");
 
   const request=useCallback(async(url:string,init?:RequestInit)=>{
     const response=await fetch(url,init);
@@ -38,9 +38,9 @@ export default function OwnerManager() {
   async function createOwner(){
     setBusy(true);setNotice("");
     try{
-      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,ssh_public_key:publicKey,delegated_permissions:grants})});
-      setUsername("");setDisplayName("");setPublicKey("");setGrants(["chat.use","products.view"]);
-      setNotice("Đã tạo Owner. Hãy gửi username và hướng dẫn tạo SSH key phụ cho người được cấp.");
+      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,auth_email:authEmail,delegated_permissions:grants})});
+      setUsername("");setDisplayName("");setAuthEmail("");setGrants(["chat.use","products.view"]);
+      setNotice("Đã tạo Owner. Gmail đã được gắn với tài khoản để nhận mã xác minh thiết bị.");
       await load();
     }catch(error){setNotice(error instanceof Error?error.message:"Không tạo được Owner.");}
     finally{setBusy(false);}
@@ -61,21 +61,21 @@ export default function OwnerManager() {
   return <section style={{display:"grid",gap:14}}>
     <div style={panel}>
       <h2 style={{margin:0}}>Quản lý Owner</h2>
-      <p style={{margin:0,color:"var(--text2)"}}>Mỗi Owner có một SSH key phụ độc lập. Private key thuộc về Owner và không nhập vào trang quản lý; chỉ đăng ký public key tại đây.</p>
+      <p style={{margin:0,color:"var(--text2)"}}>Mỗi Owner được gắn với một Gmail đã xác minh. Termux chỉ gửi mã đến đúng Gmail đã đăng ký.</p>
       <label>Username Owner<input style={field} value={username} onChange={e=>setUsername(e.target.value)} placeholder="owner_01" autoComplete="off"/></label>
       <label>Tên hiển thị<input style={field} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Tên Owner"/></label>
-      <label>SSH Public Key (ssh-ed25519)<textarea style={field} rows={3} value={publicKey} onChange={e=>setPublicKey(e.target.value)} placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... owner"/></label>
+      <label>Gmail nhận mã xác minh<input type="email" style={field} value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="owner@gmail.com" autoComplete="email"/></label>
       <div><b>Quyền Owner được phép giao cho Modder</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8,marginTop:8}}>
         {permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={grants.includes(id)} onChange={e=>setGrants(current=>e.target.checked?[...current,id]:current.filter(x=>x!==id))}/>{label}</label>)}
       </div></div>
-      <button style={button} disabled={busy||!username.trim()||!displayName.trim()||!publicKey.trim()} onClick={()=>void createOwner()}>{busy?"Đang xử lý...":"Tạo tài khoản Owner"}</button>
+      <button style={button} disabled={busy||!username.trim()||!displayName.trim()||!authEmail.trim()} onClick={()=>void createOwner()}>{busy?"Đang xử lý...":"Tạo tài khoản Owner"}</button>
       {notice&&<p role="status" style={{margin:0}}>{notice}</p>}
     </div>
     <div style={panel}>
       <h3 style={{margin:0}}>Danh sách Owner ({owners.length})</h3>
       {owners.map(owner=><article key={owner.user_id} style={{borderTop:"1px solid var(--line)",paddingTop:12,display:"grid",gap:8}}>
         <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
-          <div><b>{owner.display_name}</b><div style={{color:"var(--text2)",fontSize:13}}>@{owner.username} · {owner.active?"Đang hoạt động":"Đã khóa"}</div><code style={{fontSize:12,overflowWrap:"anywhere"}}>{owner.ssh_fingerprint}</code></div>
+          <div><b>{owner.display_name}</b><div style={{color:"var(--text2)",fontSize:13}}>@{owner.username} · {owner.active?"Đang hoạt động":"Đã khóa"}</div><div style={{color:"var(--text2)",fontSize:12}}>{owner.auth_email||"Chưa cài Gmail"}</div></div>
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"start"}}>
             <button style={button} disabled={busy} onClick={()=>void patch(owner,{active:!owner.active})}>{owner.active?"Khóa":"Mở khóa"}</button>
             <button style={{...button,background:"#a33"}} disabled={busy} onClick={()=>void remove(owner)}>Xóa</button>
@@ -84,9 +84,9 @@ export default function OwnerManager() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.delegated_permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.delegated_permissions||[]),id]:(current[owner.user_id]||owner.delegated_permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
         <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{delegated_permissions:ownerGrants[owner.user_id]||owner.delegated_permissions})}>Lưu quyền Owner</button>
         {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
-          <textarea style={field} rows={3} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)} placeholder="SSH public key mới"/>
-          <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementKey.trim()} onClick={()=>void patch(owner,{ssh_public_key:replacementKey}).then(()=>{setEditId("");setReplacementKey("");})}>Lưu SSH key mới</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
-        </div>:<button style={{...button,justifySelf:"start",background:"var(--panel2)",color:"var(--text)"}} onClick={()=>{setEditId(owner.user_id);setReplacementKey("");}}>Thay SSH public key</button>}
+          <input type="email" style={field} value={replacementEmail} onChange={e=>setReplacementEmail(e.target.value)} placeholder="Gmail mới"/>
+          <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementEmail.trim()} onClick={()=>void patch(owner,{auth_email:replacementEmail}).then(()=>{setEditId("");setReplacementEmail("");})}>Lưu Gmail</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
+        </div>:<button style={{...button,justifySelf:"start",background:"var(--panel2)",color:"var(--text)"}} onClick={()=>{setEditId(owner.user_id);setReplacementEmail(owner.auth_email||"");}}>Đổi Gmail xác minh</button>}
       </article>)}
       {!owners.length&&<p style={{color:"var(--text2)"}}>Chưa có Owner nào.</p>}
     </div>
