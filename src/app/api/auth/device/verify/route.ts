@@ -70,10 +70,10 @@ export async function POST(request:NextRequest){
  const {data:link,error:linkError}=await db.auth.admin.generateLink({type:"magiclink",email:authEmail});
  const tokenHash=link?.properties?.hashed_token;
  if(linkError||!tokenHash)return NextResponse.json({error:"Không tạo được phiên đăng nhập Supabase."},{status:500});
- const grantToken=randomBytes(32).toString("base64url"),grantHash=hash(grantToken),fingerprint="DEVICE:"+dHash;
+ const grantToken=randomBytes(32).toString("base64url"),grantHash=hash(grantToken),fingerprint=parsedSshKey.fingerprint;
  const monitorToken=randomBytes(32).toString("base64url"),monitorTokenHash=hash(monitorToken);
  const {error:grantError}=await db.from("manager_ssh_login_grants").insert({
-  token_hash:grantHash,monitor_token_hash:monitorTokenHash,user_id:row.user_id,role:row.role,key_fingerprint:fingerprint,expires_at:new Date(Date.now()+120_000).toISOString()
+  token_hash:grantHash,monitor_token_hash:monitorTokenHash,device_id_hash:dHash,user_id:row.user_id,role:row.role,key_fingerprint:fingerprint,expires_at:new Date(Date.now()+120_000).toISOString()
  });
  if(grantError)return NextResponse.json({error:"Không tạo được phiên đăng nhập."},{status:500});
  return NextResponse.json({ok:true,token_hash:tokenHash,type:"magiclink",grant_token:grantToken,monitor_token:monitorToken,device_id:device.id});
