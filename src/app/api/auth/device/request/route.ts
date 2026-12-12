@@ -24,8 +24,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({error:"Chưa cấu hình RESEND_API_KEY và MR0C_AUTH_FROM_EMAIL trên Vercel để gửi mã Gmail."},{status:503});
   }
   const db=createServiceClient();
-  const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
-  const ipHash=hash((process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc")+"|"+ip);
   const since=new Date(Date.now()-10*60_000).toISOString();
   const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
   const ipHash=hash((process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc")+"|"+ip);
