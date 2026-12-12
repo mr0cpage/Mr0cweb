@@ -544,7 +544,7 @@ export default function Dashboard() {
       } else {
         const response=await fetch("/api/auth/device/verify",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({request_id:deviceRequestId,code:deviceCode,device_id:deviceId})
+          body:JSON.stringify({request_id:deviceRequestId==="external"?undefined:deviceRequestId,code:deviceCode,device_id:deviceId,email:deviceEmail,role:deviceRole,username:deviceUsername})
         });
         const data=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(data.error||"Xác minh thiết bị thất bại.");
@@ -1138,11 +1138,12 @@ export default function Dashboard() {
               <label>Device ID (đúng 12 từ trong Termux)
                 <textarea rows={2} value={deviceId} onChange={e=>setDeviceId(e.target.value)} placeholder="word1 word2 word3 ... word12" required/>
               </label>
+              {!deviceRequestId && <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã đã được gửi từ Termux.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
               {deviceRequestId && <>
                 <label>Mã xác minh 6 số
                   <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
                 </label>
-                <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi lại mã</button>
+                <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
               </>}
               <p className="tiny muted">Mã chỉ gửi đến Gmail đã đăng ký với Server Owner hoặc Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
             </> : <>
