@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   const db = createServiceClient();
   const tokenHash = createHash("sha256").update(grantToken).digest("hex");
   const { data: grant, error: grantError } = await db.from("manager_ssh_login_grants")
-    .select("id,user_id,role,expires_at,used_at").eq("token_hash", tokenHash).maybeSingle();
+    .select("id,user_id,role,key_fingerprint,expires_at,used_at").eq("token_hash", tokenHash).maybeSingle();
   if (grantError || !grant || grant.used_at || grant.user_id !== user.id || new Date(grant.expires_at).getTime() < Date.now()) {
     return NextResponse.json({ error: "Mã hoàn tất SSH đã hết hạn hoặc không khớp tài khoản." }, { status: 403 });
   }
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   if (consumeError || !consumed) return NextResponse.json({ error: "Mã hoàn tất SSH đã được sử dụng." }, { status: 409 });
 
   const { error: sessionInsertError } = await db.from("manager_ssh_sessions").insert({
-    session_id: sessionId, user_id: user.id, role: grant.role,
+    session_id: sessionId, user_id: user.id, role: grant.role, key_fingerprint: grant.key_fingerprint,
     expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
   });
   if (sessionInsertError) return NextResponse.json({ error: "Không thể kích hoạt phiên SSH." }, { status: 500 });
