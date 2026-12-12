@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const deviceHash = (v: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY || "mroc-device-auth").update(v.toLowerCase()).digest("hex");
-const validDeviceId = (v: string) => v.toLowerCase().split(/\s+/).filter(Boolean).length === 12 && v.length <= 400;
+const validDeviceId = (v: string) => /^MR0C-[A-F0-9]{36}$/.test(v.toUpperCase());
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
@@ -54,6 +54,21 @@ export async function POST(request: NextRequest) {
   }
 
   const dHash=deviceHash(deviceId);
+  const {data:enrollment}=await db.from("manager_device_enrollment_codes")
+    .select("id,status,claimed_user_id,claimed_role,claimed_email,expires_at")
+    .eq("code_hash",hash(deviceId.toUpperCase())).maybeSingle();
+  if(!enrollment || new Date(enrollment.expires_at).getTime()<=Date.now())
+    return NextResponse.json({error:"Mã thiết bị không tồn tại hoặc đã hết hạn."},{status:404});
+  if(enrollment.status!=="approved" && !(enrollment.status==="claimed" && enrollment.claimed_user_id===userId && enrollment.claimed_role===role && enrollment.claimed_email===email))
+    return NextResponse.json({error:"Mã thiết bị đang chờ Server Owner duyệt hoặc đã bị từ chối/thu hồi."},{status:403});
+  if(enrollment.status==="approved"){
+    const {data:claimed}=await db.from("manager_device_enrollment_codes").update({
+      status:"claimed",claimed_at:new Date().toISOString(),claimed_user_id:userId,
+      claimed_role:role,claimed_email:email,claimed_username:role==="owner"?username:null,
+      device_label:deviceLabel||null
+    }).eq("id",enrollment.id).eq("status","approved").select("id").maybeSingle();
+    if(!claimed)return NextResponse.json({error:"Mã vừa được sử dụng hoặc thay đổi trạng thái. Thử lại."},{status:409});
+  }
   const {data:existing}=await db.from("manager_auth_devices").select("id,user_id,role,revoked_at").eq("device_id_hash",dHash).maybeSingle();
   if(existing&&(existing.user_id!==userId||existing.role!==role||existing.revoked_at))return NextResponse.json({error:"Device ID đã được gắn với tài khoản khác hoặc đã bị thu hồi."},{status:403});
 
