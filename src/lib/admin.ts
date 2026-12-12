@@ -26,13 +26,13 @@ export async function requireAdmin(permission?: string) {
   };
   if (user.app_metadata?.role === "admin") {
     if (!(await hasSshSession("server"))) {
-      return { response: NextResponse.json({ error: "Chủ server phải đăng nhập bằng SSH key chính." }, { status: 403 }), admin: null as null };
+      return { response: NextResponse.json({ error: "Server Owner cần xác minh Gmail và Device ID." }, { status: 403 }), admin: null as null };
     }
     return { response: null, admin: { user, db, role: "owner" as const, permissions: ["*"] as string[], profile: null } };
   }
 
   if (user.app_metadata?.role === "admin_owner") {
-    if (!(await hasSshSession("owner"))) return { response: NextResponse.json({ error: "Owner phải đăng nhập bằng SSH key phụ." }, { status: 403 }), admin: null as null };
+    if (!(await hasSshSession("owner"))) return { response: NextResponse.json({ error: "Owner cần xác minh Gmail và Device ID." }, { status: 403 }), admin: null as null };
     if (!permission) {
       return { response: NextResponse.json({ error: "Chỉ Chủ server mới có quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
     }
