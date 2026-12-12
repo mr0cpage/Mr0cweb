@@ -19,7 +19,7 @@ export async function requireAdmin(permission?: string) {
   } catch {}
   const hasDeviceSession = async (role: "server" | "owner") => {
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
-    const { data } = await db.from("manager_ssh_sessions").select("session_id,last_heartbeat_at,monitor_token_hash,created_at")
+    const { data } = await db.from("manager_ssh_sessions").select("session_id,last_heartbeat_at,monitor_token_hash,created_at,key_fingerprint")
       .eq("session_id", sessionId).eq("user_id", user.id).eq("role", role)
       .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (!data) return false;
