@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   } else {
     const { data: owner } = await db.from("manager_owner_accounts")
       .select("user_id,username,active,auth_email").eq("user_id", grant.user_id)
-      .eq("username", username).eq("active", true).maybeSingle();
+      .ilike("username", username).eq("active", true).maybeSingle();
     if (!owner || userData.user.app_metadata?.role !== "admin_owner") {
       return NextResponse.json({ error: "Bạn đang log lậu. Owner không khớp với SSH Key." }, { status: 403 });
     }
