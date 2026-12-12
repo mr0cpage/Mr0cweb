@@ -22,6 +22,10 @@ export async function POST(request: NextRequest) {
     .eq("token_hash", hash(code)).eq("role", role).is("used_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!grant) return NextResponse.json({ error: "Bạn đang log lậu. Mã SSH đã hết hạn hoặc đã được sử dụng." }, { status: 403 });
+  const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
+    .eq("user_id", grant.user_id).eq("role", grant.role).eq("fingerprint", grant.key_fingerprint)
+    .eq("active", true).is("revoked_at", null).maybeSingle();
+  if (!activeKey) return NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị thu hồi." }, { status: 403 });
 
   const { data: userData, error: userError } = await db.auth.admin.getUserById(grant.user_id);
   if (userError || !userData.user) return NextResponse.json({ error: "Tài khoản không còn tồn tại." }, { status: 404 });
