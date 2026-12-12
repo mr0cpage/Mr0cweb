@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     userId = root.id;
   } else {
     const { data: owner } = await db.from("manager_owner_accounts")
-      .select("user_id,username,active").eq("username", username).eq("active", true).maybeSingle();
+      .select("user_id,username,active").ilike("username", username).eq("active", true).maybeSingle();
     if (!owner) return NextResponse.json({ error: "Bạn đang log lậu. Owner không tồn tại hoặc đã bị khóa." }, { status: 403 });
     userId = owner.user_id;
   }
