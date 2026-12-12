@@ -237,6 +237,35 @@ export default function Dashboard() {
   }, [supabase]);
 
   useEffect(() => {
+    const authRole = (session as any)?.user?.app_metadata?.role;
+    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending) return;
+    let active = true;
+    let loggingOut = false;
+    const checkSshSession = async () => {
+      try {
+        const response = await fetch("/api/auth/ssh/status", { cache: "no-store" });
+        if (!response.ok && active && !loggingOut) {
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 401 || response.status === 403) {
+            loggingOut = true;
+            setError(data.error || "Bạn đang log lậu. Phiên SSH đã bị thu hồi.");
+            await supabase.auth.signOut();
+            if (active) {
+              setSession(null);
+              setAccess(null);
+              setKeys([]);
+              setProducts([]);
+            }
+          }
+        }
+      } catch {}
+    };
+    void checkSshSession();
+    const timer = window.setInterval(() => { void checkSshSession(); }, 2000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session, supabase, sshLoginPending]);
+
+  useEffect(() => {
     if (!session) { setAccess(null); return; }
     if (sshLoginPending) return;
     let active = true;
@@ -559,6 +588,15 @@ export default function Dashboard() {
         const completeData=await completeResponse.json().catch(()=>({}));
         if(!completeResponse.ok){await supabase.auth.signOut();setSshLoginPending(false);throw new Error(completeData.error||"Không kích hoạt được phiên thiết bị.");}
         setSshLoginPending(false);
+        if (typeof completeData.monitor_token === "string") {
+          try {
+            await navigator.clipboard.writeText(completeData.monitor_token);
+            setNotice("Đăng nhập thành công. Mã giám sát đã được sao chép. Trong Termux, vào Server Owner Key hoặc Owner Key → Kết nối giám sát phiên và dán mã.");
+          } catch {
+            window.prompt("Sao chép mã giám sát này vào Termux:", completeData.monitor_token);
+            setNotice("Đăng nhập thành công. Hãy lưu mã giám sát vào Termux để phiên tự đăng xuất khi SSH Key bị xóa.");
+          }
+        }
         setDeviceCode("");
         setDeviceRequestId("");
       }
