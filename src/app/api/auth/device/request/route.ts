@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomInt } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import nodemailer from "nodemailer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,8 +21,8 @@ export async function POST(request: NextRequest) {
   if (!role || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validDeviceId(deviceId)) {
     return NextResponse.json({error:"Vai trò, Gmail hoặc Device ID 12 từ không hợp lệ."},{status:400});
   }
-  if (!process.env.RESEND_API_KEY || !process.env.MR0C_AUTH_FROM_EMAIL) {
-    return NextResponse.json({error:"Chưa cấu hình RESEND_API_KEY và MR0C_AUTH_FROM_EMAIL trên Vercel để gửi mã Gmail."},{status:503});
+  if (!process.env.SMTP_USER || !process.env.SMTP_APP_PASSWORD) {
+    return NextResponse.json({error:"Chưa cấu hình SMTP_USER và SMTP_APP_PASSWORD trên Vercel để gửi mã OTP."},{status:503});
   }
   const db=createServiceClient();
   const since=new Date(Date.now()-10*60_000).toISOString();
@@ -68,12 +69,24 @@ export async function POST(request: NextRequest) {
   }).select("id").single();
   if(insertError||!row)return NextResponse.json({error:"Không tạo được yêu cầu xác thực."},{status:500});
 
-  const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({
-    from:process.env.MR0C_AUTH_FROM_EMAIL,to:[email],subject:"MR0C Manager — mã xác minh thiết bị",
-    text:"Mã xác minh MR0C Manager của bạn là: "+code+"\n\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
-    html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã xác minh thiết bị của bạn:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút.</p><p style='color:#666'>Thiết bị: "+"Android/Termux"+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
-  })});
-  if(!mail.ok){await db.from("manager_device_auth_requests").delete().eq("id",row.id);return NextResponse.json({error:"Gửi Gmail thất bại. Kiểm tra API key Resend và địa chỉ gửi đã xác minh."},{status:502});}
+  const transporter=nodemailer.createTransport({
+    host:"smtp.gmail.com",port:465,secure:true,
+    auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_APP_PASSWORD}
+  });
+  const safeDevice=(deviceLabel||"Android/Termux").replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]||c));
+  try {
+    await transporter.sendMail({
+      from:`MR0C Manager <${process.env.SMTP_USER}>`,
+      to:email,
+      subject:"MR0C Manager — mã xác minh thiết bị",
+      text:"Mã xác minh MR0C Manager của bạn là: "+code+"\\n\\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+      html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã xác minh thiết bị của bạn:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút.</p><p style='color:#666'>Thiết bị: "+safeDevice+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
+    });
+  } catch (error) {
+    await db.from("manager_device_auth_requests").delete().eq("id",row.id);
+    console.error("MR0C Gmail SMTP delivery failed:",error);
+    return NextResponse.json({error:"Gửi OTP qua Gmail thất bại. Kiểm tra SMTP_USER và App Password."},{status:502});
+  } finally { transporter.close(); }
   return NextResponse.json({ok:true,request_id:row.id,expires_at:expiresAt,message:"Đã gửi mã xác minh đến Gmail."});
 }
 
