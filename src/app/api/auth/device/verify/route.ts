@@ -43,9 +43,11 @@ export async function POST(request:NextRequest){
  }else if(userData.user.app_metadata?.role!=="admin"||userData.user.email?.toLowerCase()!==(process.env.MR0C_ROOT_AUTH_EMAIL||"").toLowerCase()){
   return NextResponse.json({error:"Tài khoản Server Owner không hợp lệ."},{status:403});
  }
- const parsedSshKey=parseEd25519PublicKey(sshPublicKey);
+ let parsedSshKey;
+ try { parsedSshKey=parseEd25519PublicKey(sshPublicKey); }
+ catch { return NextResponse.json({error:"Public Key Ed25519 không hợp lệ. Hãy sao chép lại từ Termux."},{status:400}); }
  if(!parsedSshKey)return NextResponse.json({error:"Hãy dán Public Key Ed25519 lấy từ mục Public Key Viewer trong Termux."},{status:400});
- const sshUsername=row.role==="server"?"server":(row.username||"");
+ const sshUsername=row.role==="server"?"server":(row.username||"").toLowerCase();
  if(row.role==="owner"&&!sshUsername)return NextResponse.json({error:"Không xác định được username Owner để đăng ký SSH Key."},{status:400});
  const {data:oldSshKey}=await db.from("manager_ssh_keys").select("id,revoked_at,active")
   .eq("user_id",row.user_id).eq("role",row.role).eq("fingerprint",parsedSshKey.fingerprint).maybeSingle();
