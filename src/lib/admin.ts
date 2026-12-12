@@ -17,7 +17,7 @@ export async function requireAdmin(permission?: string) {
     const claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString("utf8"));
     sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
   } catch {}
-  const hasSshSession = async (role: "server" | "owner") => {
+  const hasDeviceSession = async (role: "server" | "owner") => {
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
     const { data } = await db.from("manager_ssh_sessions").select("session_id")
       .eq("session_id", sessionId).eq("user_id", user.id).eq("role", role)
