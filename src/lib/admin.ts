@@ -19,20 +19,37 @@ export async function requireAdmin(permission?: string) {
   } catch {}
   const hasDeviceSession = async (role: "server" | "owner") => {
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
-    const { data } = await db.from("manager_ssh_sessions").select("session_id")
+    const { data } = await db.from("manager_ssh_sessions").select("session_id,last_heartbeat_at,monitor_token_hash,created_at")
       .eq("session_id", sessionId).eq("user_id", user.id).eq("role", role)
       .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
-    return !!data;
+    if (!data) return false;
+    if (data.monitor_token_hash) {
+      const now = Date.now();
+      const heartbeatAt = data.last_heartbeat_at ? new Date(data.last_heartbeat_at).getTime() : 0;
+      const createdAt = new Date(data.created_at).getTime();
+      const expiredHeartbeat = heartbeatAt > 0 && now - heartbeatAt > 12_000;
+      const monitorNeverStarted = heartbeatAt === 0 && now - createdAt > 10 * 60_000;
+      if (expiredHeartbeat || monitorNeverStarted) {
+        await db.from("manager_ssh_sessions").update({ revoked_at: new Date().toISOString() })
+          .eq("session_id", sessionId).is("revoked_at", null);
+        if (data.key_fingerprint?.startsWith("DEVICE:")) {
+          await db.from("manager_auth_devices").update({ revoked_at: new Date().toISOString() })
+            .eq("device_id_hash", data.key_fingerprint.slice(7)).is("revoked_at", null);
+        }
+        return false;
+      }
+    }
+    return true;
   };
   if (user.app_metadata?.role === "admin") {
     if (!(await hasDeviceSession("server"))) {
-      return { response: NextResponse.json({ error: "Server Owner cần xác minh Gmail và Device ID." }, { status: 403 }), admin: null as null };
+      return { response: NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị xóa hoặc phiên đã bị thu hồi." }, { status: 403 }), admin: null as null };
     }
     return { response: null, admin: { user, db, role: "owner" as const, permissions: ["*"] as string[], profile: null } };
   }
 
   if (user.app_metadata?.role === "admin_owner") {
-    if (!(await hasDeviceSession("owner"))) return { response: NextResponse.json({ error: "Owner cần xác minh Gmail và Device ID." }, { status: 403 }), admin: null as null };
+    if (!(await hasDeviceSession("owner"))) return { response: NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị xóa hoặc phiên đã bị thu hồi." }, { status: 403 }), admin: null as null };
     if (!permission) {
       return { response: NextResponse.json({ error: "Chỉ Chủ server mới có quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
     }
