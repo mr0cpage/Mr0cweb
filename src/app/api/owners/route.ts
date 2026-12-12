@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   const authEmail = text(body.auth_email, 254).toLowerCase();
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({ error: "Username Owner phải dài 3–32 ký tự, gồm chữ thường, số, dấu chấm, _ hoặc -." }, { status: 400 });
   if (!displayName) return NextResponse.json({ error: "Nhập tên hiển thị Owner." }, { status: 400 });
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(authEmail)) return NextResponse.json({ error: "Nhập Gmail hợp lệ cho Owner." }, { status: 400 });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmail)) return NextResponse.json({ error: "Nhập Gmail hợp lệ cho Owner." }, { status: 400 });
 
   const delegatedPermissions = Array.from(new Set(Array.isArray(body.delegated_permissions) ? body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","products.view"]));
   const db = gate.admin!.db;
@@ -70,7 +70,7 @@ export async function PATCH(request: NextRequest) {
   }
   if (body.auth_email !== undefined) {
     const value = text(body.auth_email, 254).toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return NextResponse.json({ error: "Gmail không hợp lệ." }, { status: 400 });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return NextResponse.json({ error: "Gmail không hợp lệ." }, { status: 400 });
     updates.auth_email = value;
   }
   if (body.delegated_permissions !== undefined) {
@@ -84,6 +84,7 @@ export async function PATCH(request: NextRequest) {
     const revokedAt = new Date().toISOString();
     await db.from("manager_ssh_sessions").update({ revoked_at: revokedAt })
       .eq("user_id", userId).eq("role", "owner").is("revoked_at", null);
+    await db.from("manager_auth_devices").update({ revoked_at: revokedAt }).eq("user_id", userId).is("revoked_at", null);
     await db.from("manager_ssh_login_grants").update({ used_at: revokedAt })
       .eq("user_id", userId).eq("role", "owner").is("used_at", null);
   }
