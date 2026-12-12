@@ -21,7 +21,6 @@ import OwnerManager from "@/components/OwnerManager";
 import ManagerExpansion from "@/components/ManagerExpansion";
 import ManagerPlatformStudio from "@/components/ManagerPlatformStudio";
 import FeatureSuite from "@/components/FeatureSuite";
-import { signOpenSshEd25519 } from "@/lib/ssh-client";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -118,12 +117,14 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loginMode, setLoginMode] = useState<"ssh"|"password">("ssh");
+  const [loginMode, setLoginMode] = useState<"device"|"password">("device");
   const [sshLoginPending, setSshLoginPending] = useState(false);
-  const [sshRole, setSshRole] = useState<"server"|"owner">("server");
-  const [sshUsername, setSshUsername] = useState("");
-  const [sshPrivateKey, setSshPrivateKey] = useState("");
-  const [sshKeyName, setSshKeyName] = useState("");
+  const [deviceRole, setDeviceRole] = useState<"server"|"owner">("server");
+  const [deviceUsername, setDeviceUsername] = useState("");
+  const [deviceEmail, setDeviceEmail] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [deviceCode, setDeviceCode] = useState("");
+  const [deviceRequestId, setDeviceRequestId] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
@@ -528,46 +529,42 @@ export default function Dashboard() {
         if (err) throw err;
         if (passwordSession.user?.app_metadata?.role !== "admin_sub") {
           await supabase.auth.signOut();
-          throw new Error("Chỉ tài khoản Modder được đăng nhập bằng mật khẩu. Chủ server và Owner phải dùng SSH Key.");
+          throw new Error("Chỉ tài khoản Modder được đăng nhập bằng mật khẩu.");
         }
+      } else if (!deviceRequestId) {
+        const response = await fetch("/api/auth/device/request", {
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({role:deviceRole,username:deviceUsername.trim(),email:deviceEmail.trim(),device_id:deviceId,device_label:"MR0C Web"})
+        });
+        const data = await response.json().catch(()=>({}));
+        if(!response.ok) throw new Error(data.error||"Không gửi được mã xác minh.");
+        setDeviceRequestId(data.request_id);
+        setNotice("Đã gửi mã 6 số đến Gmail. Mã có hiệu lực trong 5 phút.");
+        return;
       } else {
-        if (!sshPrivateKey.trim()) throw new Error("Chọn tệp SSH private key Ed25519 trước khi đăng nhập.");
-        if (sshRole === "owner" && !sshUsername.trim()) throw new Error("Nhập username Owner.");
-        const challengeResponse = await fetch("/api/auth/ssh/challenge", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ role: sshRole, username: sshUsername.trim() })
+        const response=await fetch("/api/auth/device/verify",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({request_id:deviceRequestId,code:deviceCode,device_id:deviceId})
         });
-        const challengeData = await challengeResponse.json().catch(() => ({}));
-        if (!challengeResponse.ok) throw new Error(challengeData.error || "Không tạo được SSH challenge.");
-        const signature = await signOpenSshEd25519(challengeData.challenge, sshPrivateKey);
-        const verifyResponse = await fetch("/api/auth/ssh/verify", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ challenge_id: challengeData.challenge_id, signature })
-        });
-        const verifyData = await verifyResponse.json().catch(() => ({}));
-        if (!verifyResponse.ok) throw new Error(verifyData.error || "Xác thực SSH thất bại.");
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||"Xác minh thiết bị thất bại.");
         setSshLoginPending(true);
-        const { error: authError } = await supabase.auth.verifyOtp({ token_hash: verifyData.token_hash, type: "magiclink" });
-        if (authError) { setSshLoginPending(false); throw authError; }
-        const completeResponse = await fetch("/api/auth/ssh/complete", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ grant_token: verifyData.grant_token })
+        const {error:authError}=await supabase.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
+        if(authError){setSshLoginPending(false);throw authError;}
+        const completeResponse=await fetch("/api/auth/ssh/complete",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({grant_token:data.grant_token})
         });
-        const completeData = await completeResponse.json().catch(() => ({}));
-        if (!completeResponse.ok) {
-          await supabase.auth.signOut();
-          setSshLoginPending(false);
-          throw new Error(completeData.error || "Không kích hoạt được phiên SSH.");
-        }
+        const completeData=await completeResponse.json().catch(()=>({}));
+        if(!completeResponse.ok){await supabase.auth.signOut();setSshLoginPending(false);throw new Error(completeData.error||"Không kích hoạt được phiên thiết bị.");}
         setSshLoginPending(false);
-        setSshPrivateKey("");
-        setSshKeyName("");
+        setDeviceCode("");
+        setDeviceRequestId("");
       }
     } catch (err) {
       setSshLoginPending(false);
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
-      if (loginMode === "ssh") { setSshPrivateKey(""); setSshKeyName(""); }
       setBusy(false);
     }
   }
@@ -1121,25 +1118,33 @@ export default function Dashboard() {
             Đăng nhập tài khoản quản trị để tiếp tục.
           </p>
           <div style={{display:"flex",gap:8,marginBottom:12}}>
-            <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key</button>
-            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setSshPrivateKey("");setSshKeyName("");setError("");}}>Modder · Mật khẩu</button>
+            <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID · Gmail OTP</button>
+            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
           </div>
           <form onSubmit={login} className="stack">
-            {loginMode === "ssh" ? <>
-              <label>Loại tài khoản SSH
-                <select value={sshRole} onChange={e=>setSshRole(e.target.value as "server"|"owner")}>
-                  <option value="server">Chủ server · SSH key chính</option>
-                  <option value="owner">Owner · SSH key phụ</option>
+            {loginMode === "device" ? <>
+              <label>Loại tài khoản
+                <select value={deviceRole} onChange={e=>{setDeviceRole(e.target.value as "server"|"owner");setDeviceRequestId("");setDeviceCode("");}}>
+                  <option value="server">Server Owner</option>
+                  <option value="owner">Owner</option>
                 </select>
               </label>
-              {sshRole === "owner" && <label>Username Owner
-                <input type="text" value={sshUsername} onChange={e=>setSshUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
+              {deviceRole === "owner" && <label>Username Owner
+                <input type="text" value={deviceUsername} onChange={e=>setDeviceUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
               </label>}
-              <label>Private key OpenSSH Ed25519
-                <input type="file" accept=".key,.pem,.openssh,*" onChange={async e=>{const file=e.target.files?.[0];e.currentTarget.value="";if(!file)return;try{setSshPrivateKey(await file.text());setSshKeyName(file.name);setError("");}catch{setError("Không đọc được tệp private key.");}}}/>
+              <label>Gmail đã đăng ký nhận mã
+                <input type="email" value={deviceEmail} onChange={e=>setDeviceEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="email" required/>
               </label>
-              {sshKeyName && <p className="tiny muted">Đã chọn: {sshKeyName}. Private key được dùng cục bộ trong trình duyệt để ký challenge.</p>}
-              <p className="tiny muted">Chỉ chọn private key Ed25519 không mã hóa bằng passphrase. Không gửi private key cho bất kỳ ai.</p>
+              <label>Device ID (đúng 12 từ trong Termux)
+                <textarea rows={2} value={deviceId} onChange={e=>setDeviceId(e.target.value)} placeholder="word1 word2 word3 ... word12" required/>
+              </label>
+              {deviceRequestId && <>
+                <label>Mã xác minh 6 số
+                  <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
+                </label>
+                <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi lại mã</button>
+              </>}
+              <p className="tiny muted">Mã chỉ gửi đến Gmail đã đăng ký với Server Owner hoặc Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
             </> : <>
               <label>Tên đăng nhập Modder
                 <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
@@ -1150,7 +1155,7 @@ export default function Dashboard() {
             </>}
             {error && <p className="error">{error}</p>}
             <button className="primary full" disabled={busy}>
-              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : "Đăng nhập Modder"}
+              {busy ? "Đang xác thực..." : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail") : "Đăng nhập Modder"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
