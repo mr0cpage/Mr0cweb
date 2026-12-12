@@ -18,10 +18,9 @@ export async function POST(request:NextRequest){
   return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 6 số hoặc Device ID không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
  let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
-  .eq("device_id_hash",dHash).eq("email",email).eq("role",role).is("used_at",null).gt("expires_at",new Date().toISOString())
-  .order("created_at",{ascending:false}).limit(1);
+  .eq("device_id_hash",dHash).eq("email",email).eq("role",role).is("used_at",null).gt("expires_at",new Date().toISOString());
  if(requestId)lookup=lookup.eq("id",requestId);
- const {data:rows,error}=await lookup;
+ const {data:rows,error}=await lookup.order("created_at",{ascending:false}).limit(1);
  const row=rows?.[0];
  if(error||!row||row.device_id_hash!==dHash)
   return NextResponse.json({error:"Không tìm thấy yêu cầu xác minh còn hiệu lực cho Gmail và thiết bị này."},{status:410});
