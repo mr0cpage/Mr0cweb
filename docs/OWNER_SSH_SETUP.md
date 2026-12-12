@@ -1,39 +1,27 @@
-# MR0C Manager — SSH Owner Login
+# MR0C Manager — Device ID và Gmail OTP
 
-## Roles
+SSH key không còn được dùng để đăng nhập website.
 
-- **Server Owner** signs in with the dedicated main Ed25519 SSH key configured as `MR0C_ROOT_SSH_PUBLIC_KEY`.
-- **Owner** signs in with the separate secondary Ed25519 public key registered on their Owner account.
-- **Modder** continues to sign in with their username and password.
+## Server Owner
+- Gmail phải trùng với `MR0C_ROOT_AUTH_EMAIL` trên Vercel.
+- Device ID gồm đúng 12 từ do Termux tạo và lưu trên thiết bị.
+- Gửi yêu cầu xác minh; mã 6 số được gửi đến Gmail đã đăng ký.
 
-The browser signs a short-lived, one-use challenge locally. The private key is not uploaded to the server. Only the public key is stored by MR0C Manager.
+## Owner
+- Tài khoản Owner cần được tạo bởi Server Owner.
+- Server Owner gắn Gmail nhận mã trong mục Quản lý Owner.
+- Owner chỉ nhận mã ở đúng Gmail đã đăng ký; thay Gmail sẽ thu hồi các phiên và thiết bị cũ.
 
-## Configure the Server Owner main key
+## Cấu hình gửi email
+Thiết lập hai biến môi trường server-side trên Vercel:
+- `RESEND_API_KEY`: API key của Resend.
+- `MR0C_AUTH_FROM_EMAIL`: địa chỉ gửi thuộc domain đã xác minh tại Resend (ví dụ `MR0C Manager <security@your-verified-domain>`).
 
-On the Server Owner's trusted device (Termux is supported), generate a dedicated key pair:
+Không đưa API key vào trình duyệt hoặc script Termux. Không lưu mật khẩu Gmail. Email OTP có hiệu lực 5 phút và tối đa 5 lần nhập sai.
 
-```sh
-ssh-keygen -t ed25519 -C "mroc-server-main" -f ~/.ssh/mroc_server_main -N ""
-cat ~/.ssh/mroc_server_main.pub
-```
-
-Copy the entire output of the `.pub` file into the Vercel environment variable `MR0C_ROOT_SSH_PUBLIC_KEY`. Set `MR0C_ROOT_AUTH_EMAIL` to the email address of the existing Supabase Auth user whose `app_metadata.role` is `admin`. Keep the private file `~/.ssh/mroc_server_main` on the Server Owner's device. Do not put it in GitHub, Vercel environment variables, or the Owner form.
-
-Redeploy the Vercel project after adding or changing environment variables.
-
-## Create a secondary key for each Owner
-
-Each Owner should generate a separate key pair on their own trusted device:
-
-```sh
-ssh-keygen -t ed25519 -C "mroc-owner-USERNAME" -f ~/.ssh/mroc_owner_USERNAME -N ""
-cat ~/.ssh/mroc_owner_USERNAME.pub
-```
-
-The Server Owner creates the Owner account and registers the full `.pub` line in **Quản lý Owner**. Give the Owner their username and let them keep the matching private key. Never ask them to send the private key.
-
-## Browser compatibility and key format
-
-The current web signer supports an unencrypted OpenSSH Ed25519 private-key file. It does not support RSA, ECDSA, PEM PKCS#8 files, or OpenSSH keys protected by a passphrase. Use a dedicated key only for MR0C Manager, keep the device protected, and replace/revoke the public key immediately if the private key may have been exposed.
-
-SSH challenge lifetime is 90 seconds and each challenge can be used only once. Owner account deactivation blocks new SSH logins. Existing Supabase sessions should be signed out when an Owner is deactivated or removed.
+## Bảo mật
+- Server kiểm tra vai trò và Gmail đã đăng ký; không tin vai trò do client tự gửi.
+- Device ID được lưu dưới dạng HMAC, không lưu chuỗi 12 từ gốc.
+- Mã OTP chỉ lưu dạng hash, có thời hạn và giới hạn thử.
+- Thu hồi thiết bị sẽ thu hồi các phiên đăng nhập gắn với thiết bị đó.
+- Modder vẫn dùng username và mật khẩu; phân quyền backend hiện có được giữ nguyên.
