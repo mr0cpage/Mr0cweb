@@ -19,7 +19,7 @@ export async function requireAdmin(permission?: string) {
   } catch {}
   const hasDeviceSession = async (role: "server" | "owner") => {
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return false;
-    const { data } = await db.from("manager_ssh_sessions").select("session_id,last_heartbeat_at,monitor_token_hash,created_at,key_fingerprint,role")
+    const { data } = await db.from("manager_ssh_sessions").select("session_id,last_heartbeat_at,monitor_token_hash,created_at,key_fingerprint,role,device_id_hash")
       .eq("session_id", sessionId).eq("user_id", user.id).eq("role", role)
       .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (!data) return false;
@@ -32,11 +32,14 @@ export async function requireAdmin(permission?: string) {
       if (expiredHeartbeat || monitorNeverStarted) {
         await db.from("manager_ssh_sessions").update({ revoked_at: new Date().toISOString() })
           .eq("session_id", sessionId).is("revoked_at", null);
-        if (data.key_fingerprint?.startsWith("DEVICE:")) {
-          await db.from("manager_auth_devices").update({ revoked_at: new Date().toISOString() })
-            .eq("device_id_hash", data.key_fingerprint.slice(7)).is("revoked_at", null);
-        } else {
-          await db.from("manager_ssh_keys").update({ active: false, revoked_at: new Date().toISOString() })
+        const revokedAt = new Date().toISOString();
+        const deviceHash = data.device_id_hash || (data.key_fingerprint?.startsWith("DEVICE:") ? data.key_fingerprint.slice(7) : "");
+        if (deviceHash) {
+          await db.from("manager_auth_devices").update({ revoked_at: revokedAt })
+            .eq("device_id_hash", deviceHash).is("revoked_at", null);
+        }
+        if (data.key_fingerprint && !data.key_fingerprint.startsWith("DEVICE:")) {
+          await db.from("manager_ssh_keys").update({ active: false, revoked_at: revokedAt })
             .eq("user_id", user.id).eq("role", data.role).eq("fingerprint", data.key_fingerprint)
             .is("revoked_at", null);
         }
