@@ -1,0 +1,78 @@
+import { createHash, createHmac, randomInt } from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createServiceClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+const deviceHash = (v: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY || "mroc-device-auth").update(v.toLowerCase()).digest("hex");
+const validDeviceId = (v: string) => v.toLowerCase().split(/\s+/).filter(Boolean).length === 12 && v.length <= 400;
+
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => ({}));
+  const role = body.role === "server" ? "server" : body.role === "owner" ? "owner" : "";
+  const email = clean(body.email,254).toLowerCase();
+  const username = clean(body.username,32).toLowerCase();
+  const deviceId = clean(body.device_id,400).toLowerCase().replace(/\s+/g," ");
+  const deviceLabel = clean(body.device_label,80);
+  if (!role || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validDeviceId(deviceId)) {
+    return NextResponse.json({error:"Vai trò, Gmail hoặc Device ID 12 từ không hợp lệ."},{status:400});
+  }
+  if (!process.env.RESEND_API_KEY || !process.env.MR0C_AUTH_FROM_EMAIL) {
+    return NextResponse.json({error:"Chưa cấu hình RESEND_API_KEY và MR0C_AUTH_FROM_EMAIL trên Vercel để gửi mã Gmail."},{status:503});
+  }
+  const db=createServiceClient();
+  const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
+  const ipHash=hash((process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc")+"|"+ip);
+  const since=new Date(Date.now()-10*60_000).toISOString();
+  const {count}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("device_id_hash",deviceHash(deviceId)).gte("created_at",since);
+  if((count||0)>=5)return NextResponse.json({error:"Thiết bị đã yêu cầu quá nhiều mã. Thử lại sau 10 phút."},{status:429});
+
+  let userId="";
+  let accountEmail="";
+  if(role==="server"){
+    accountEmail=(process.env.MR0C_ROOT_AUTH_EMAIL||"").trim().toLowerCase();
+    if(!accountEmail||email!==accountEmail)return NextResponse.json({error:"Gmail phải trùng email Server Owner đã cấu hình."},{status:403});
+    const {data,error}=await db.auth.admin.listUsers({page:1,perPage:1000});
+    if(error)return NextResponse.json({error:"Không kiểm tra được tài khoản Server Owner."},{status:500});
+    const root=data.users.find(u=>u.email?.toLowerCase()===accountEmail&&u.app_metadata?.role==="admin");
+    if(!root)return NextResponse.json({error:"Không tìm thấy tài khoản Server Owner hợp lệ."},{status:403});
+    userId=root.id;
+  }else{
+    if(!/^[a-z0-9._-]{3,32}$/.test(username))return NextResponse.json({error:"Nhập username Owner hợp lệ."},{status:400});
+    const {data:owner}=await db.from("manager_owner_accounts").select("user_id,auth_email,active").eq("username",username).eq("active",true).maybeSingle();
+    if(!owner)return NextResponse.json({error:"Không tìm thấy Owner hoặc tài khoản đã khóa."},{status:404});
+    accountEmail=(owner.auth_email||"").trim().toLowerCase();
+    if(!accountEmail)return NextResponse.json({error:"Owner chưa được gắn Gmail. Server Owner cần cập nhật Gmail trong Quản lý Owner."},{status:409});
+    if(email!==accountEmail)return NextResponse.json({error:"Gmail không khớp email đã đăng ký cho Owner."},{status:403});
+    userId=owner.user_id;
+  }
+
+  const dHash=deviceHash(deviceId);
+  const {data:existing}=await db.from("manager_auth_devices").select("id,user_id,role,revoked_at").eq("device_id_hash",dHash).maybeSingle();
+  if(existing&&(existing.user_id!==userId||existing.role!==role||existing.revoked_at))return NextResponse.json({error:"Device ID đã được gắn với tài khoản khác hoặc đã bị thu hồi."},{status:403});
+
+  const recent=new Date(Date.now()-60_000).toISOString();
+  const {count:emailCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("email",email).gte("created_at",recent);
+  if((emailCount||0)>=3)return NextResponse.json({error:"Gmail nhận quá nhiều mã trong thời gian ngắn."},{status:429});
+
+  const code=String(randomInt(100000,1000000));
+  const expiresAt=new Date(Date.now()+5*60_000).toISOString();
+  const {data:row,error:insertError}=await db.from("manager_device_auth_requests").insert({
+    role,user_id:userId,username:role==="owner"?username:null,email,device_id_hash:dHash,device_label:deviceLabel||null,
+    code_hash:hash(rowCode(code,dHash)),expires_at:expiresAt
+  }).select("id").single();
+  if(insertError||!row)return NextResponse.json({error:"Không tạo được yêu cầu xác thực."},{status:500});
+
+  const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({
+    from:process.env.MR0C_AUTH_FROM_EMAIL,to:[email],subject:"MR0C Manager — mã xác minh thiết bị",
+    text:"Mã xác minh MR0C Manager của bạn là: "+code+"\n\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+    html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã xác minh thiết bị của bạn:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút.</p><p style='color:#666'>Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
+  })});
+  if(!mail.ok){await db.from("manager_device_auth_requests").delete().eq("id",row.id);return NextResponse.json({error:"Gửi Gmail thất bại. Kiểm tra API key Resend và địa chỉ gửi đã xác minh."},{status:502});}
+  return NextResponse.json({ok:true,request_id:row.id,expires_at:expiresAt,message:"Đã gửi mã xác minh đến Gmail."});
+}
+
+function rowCode(code:string, device:string){return device+"|"+code;}
