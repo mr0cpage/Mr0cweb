@@ -1165,3 +1165,91 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     width: 100%;
   }
 }
+
+
+/* MR0C Manager usability layer — shared by every management page */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+button:disabled, input:disabled, select:disabled, textarea:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+button { -webkit-tap-highlight-color: transparent; }
+::selection { background: rgba(109,140,255,.28); color: var(--text); }
+
+.content { width: 100%; max-width: 1680px; margin-inline: auto; }
+.content > * { min-width: 0; }
+.toolbar { align-items: center; }
+.toolbar > :first-child { min-width: min(100%, 260px); }
+.toolbar h2 { letter-spacing: -.02em; }
+.toolbar p, .toolbar .muted { line-height: 1.55; }
+.card-panel, .create-panel, .panel, .stat {
+  min-width: 0;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.card-panel:hover, .create-panel:hover { border-color: color-mix(in srgb, var(--line2) 72%, var(--blue)); }
+.panel-head { gap: 12px; flex-wrap: wrap; }
+.panel-head > * { min-width: 0; }
+.form-grid { align-items: start; }
+.form-grid label, .field label, .stack label {
+  line-height: 1.45;
+  min-width: 0;
+}
+.form-grid label small, .field label small, .stack label small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+input::placeholder, textarea::placeholder { color: #75839a; opacity: .82; }
+textarea { line-height: 1.55; resize: vertical; }
+select { cursor: pointer; }
+.filters { align-items: center; }
+.filters > input, .filters > select { flex: 1 1 170px; min-width: 150px; }
+.search-box { flex: 1 1 240px; }
+.table-wrap { max-width: 100%; overscroll-behavior-x: contain; }
+table { border-spacing: 0; }
+th { position: sticky; top: 0; z-index: 2; }
+tbody tr:nth-child(even) td { background: rgba(255,255,255,.012); }
+tbody tr:hover td { background: rgba(109,140,255,.065); }
+td { line-height: 1.5; overflow-wrap: anywhere; }
+td .actions { min-width: max-content; }
+.badge { line-height: 1.35; }
+.alert { line-height: 1.55; overflow-wrap: anywhere; }
+.empty { border: 1px dashed var(--line2); border-radius: 14px; background: rgba(255,255,255,.012); line-height: 1.6; }
+.icon-btn { flex: 0 0 auto; }
+.nav { min-height: 42px; }
+.sidebar { scrollbar-gutter: stable; }
+.sidebar::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.sidebar::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb {
+  background: #34445d; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box;
+}
+.sidebar::-webkit-scrollbar-track, .table-wrap::-webkit-scrollbar-track { background: transparent; }
+.modal { overscroll-behavior: contain; }
+.modal-backdrop { overflow-y: auto; }
+.stat strong { overflow-wrap: anywhere; }
+code { overflow-wrap: anywhere; }
+
+@media (min-width: 1500px) {
+  .content { padding-inline: 34px; }
+}
+@media (max-width: 860px) {
+  .content { gap: 14px; padding-bottom: 28px; }
+  .toolbar { align-items: stretch; }
+  .toolbar > * { width: 100%; }
+  .filters > input, .filters > select { flex: 1 1 100%; }
+  .table-wrap { border-radius: 12px; }
+  .create-panel, .card-panel { padding: 14px; }
+  .modal-backdrop { place-items: start center; padding: 12px; }
+  .modal { max-height: calc(100dvh - 24px); width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
