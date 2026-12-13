@@ -228,44 +228,865 @@ export default function Dashboard() {
   }, [supabase]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session) { setAccess(null); return; }
+    let active = true;
+    fetch("/api/internal/access").then(async res => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
+      if (active) {
+        setAccess({ isOwner: data.isOwner === true, role: data.role || (data.isOwner ? "owner" : "subadmin"), permissions: data.permissions || [] });
+        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab((data.permissions || []).includes("modders.manage") ? "modders" : "internal");
+      }
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
+    return () => { active = false; };
+  }, [session]);
+
+  const loadKeys = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (productFilter !== "all") params.set("product_id", productFilter);
+    if (query.trim()) params.set("q", query.trim());
+    const res = await fetch("/api/keys?" + params.toString());
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Không tải được license keys.");
+      return;
+    }
+    const nextKeys: LicenseKey[] = data.keys || [];
+    setKeys(nextKeys);
+    setError("");
+    // Drop any selected id that no longer exists in the current list.
+    const validIds = new Set(nextKeys.map((k) => k.id));
+    setSelectedKeyIds((prev) => {
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next;
+    });
+  }, [statusFilter, productFilter, query]);
+
+  const loadGiveawayKeys = useCallback(async () => {
+    const res = await fetch("/api/keys?type=giveaway");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { flash(data.error || "Không tải được Keygive.", true); return; }
+    setGiveawayKeys(data.keys || []);
+  }, []);
+
+  useEffect(() => {
+    if (session && tab === "admin" && managementTab === "keygive") {
+      void loadGiveawayKeys();
+    }
+  }, [session, tab, managementTab, loadGiveawayKeys]);
+
+  const loadProducts = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (productQuery.trim()) params.set("q", productQuery.trim());
+    if (productStatusFilter !== "all") params.set("status", productStatusFilter);
+    const res = await fetch("/api/products?" + params.toString());
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Không tải được sản phẩm.");
+      return;
+    }
+    setProducts(data.products || []);
+  }, [productQuery, productStatusFilter]);
+
+  const loadDevices = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (deviceQuery.trim()) params.set("q", deviceQuery.trim());
+    if (deviceProductFilter !== "all") params.set("product_id", deviceProductFilter);
+    const res = await fetch("/api/devices?" + params.toString());
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Không tải được thiết bị.");
+      return;
+    }
+    setDevices(data.devices || []);
+  }, [deviceQuery, deviceProductFilter]);
+
+  useEffect(() => {
+    if (session && access) {
+      if (hasPermission("keys.view")) loadKeys();
+      if (hasPermission("products.view")) loadProducts();
+    }
+  }, [session, access, loadKeys, loadProducts]);
+
+  const loadShortlinks = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (shortlinkQuery.trim()) params.set("q", shortlinkQuery.trim());
+    if (shortlinkFilter !== "all") params.set("status", shortlinkFilter);
+    const res = await fetch("/api/shortlinks?" + params.toString());
+    const data = await res.json();
+    if (!res.ok) { setError(data.error || "Không tải được Shortlink."); return; }
+    setShortlinkRows(data.rows || []);
+    setShortlinkStats(data.stats || { total: 0, linked: 0, unlinked: 0 });
+  }, [shortlinkQuery, shortlinkFilter]);
+
+  const loadGetkeyLinks = useCallback(async () => {
+    const res = await fetch("/api/getkey-links");
+    const data = await res.json();
+    if (!res.ok) { flash(data.error || "Không tải được kho GetKey.", true); return; }
+    const rows = data.rows || [];
+    setGetkeyRows(rows);
+    const validIds = new Set(rows.map((row: any) => row.id));
+    setSelectedGetkeyIds((prev) => new Set([...prev].filter((id) => validIds.has(id))));
+  }, []);
+
+  function toggleGetkeySelection(id: string) {
+    setSelectedGetkeyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllGetkeyLinks() {
+    setSelectedGetkeyIds((prev) =>
+      getkeyRows.length > 0 && getkeyRows.every((row) => prev.has(row.id))
+        ? new Set()
+        : new Set(getkeyRows.map((row) => row.id))
+    );
+  }
+
+  async function deleteGetkeyLinks(all = false, selectedIds?: string[]) {
+    const ids = selectedIds ?? Array.from(selectedGetkeyIds);
+    if (!all && !ids.length) {
+      flash("Hãy chọn ít nhất một link để xóa.", true);
+      return;
+    }
+    const description = all ? "toàn bộ link trong kho GetKey" : ids.length + " link đã chọn";
+    if (!confirm("Xóa " + description + "? Hành động này không thể hoàn tác.")) return;
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/getkey-links", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(all ? { all: true } : { ids }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash(data.error || "Xóa link GetKey thất bại.", true);
+        return;
+      }
+      setSelectedGetkeyIds(new Set());
+      flash("Đã xóa " + (data.deleted || 0) + " link khỏi kho GetKey.");
+      await loadGetkeyLinks();
+    } catch {
+      flash("Lỗi mạng khi xóa link GetKey.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addGetkeyLinks() {
+    const links = getkeyLinks.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (!getkeyProduct) { flash("Vui lòng chọn sản phẩm.", true); return; }
+    if (!links.length) { flash("Vui lòng nhập ít nhất một link Link4m.", true); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/getkey-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: getkeyProduct, links }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Không thể thêm link vào kho.", true); return; }
+      setGetkeyLinks("");
+      flash(`Đã thêm ${data.inserted || 0} link; bỏ qua ${data.skipped || 0} link trùng.`);
+      await loadGetkeyLinks();
+    } catch {
+      flash("Lỗi mạng khi thêm link GetKey.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (session && tab === "getkey") loadGetkeyLinks();
+  }, [session, tab, loadGetkeyLinks]);
+
+  useEffect(() => {
+    if (session && tab === "shortlinks") loadShortlinks();
+  }, [session, tab, loadShortlinks]);
+
+  async function generateShortlinks() {
+    const quantity = Number(genQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      flash("Số lượng phải là số nguyên dương.", true);
+      return;
+    }
+
+    setGenRunning(true);
+    setGenResults([]);
+    setGenWarning("");
+    setGenProgress({ done: 0, total: 0, success: 0, fail: 0 });
+
+    const pendingRes = await fetch(`/api/shortlinks/pending?limit=${quantity}`);
+    const pendingData = await pendingRes.json();
+    if (!pendingRes.ok) {
+      flash(pendingData.error || "Không lấy được danh sách Key.", true);
+      setGenRunning(false);
+      return;
+    }
+
+    const items: GenerateItem[] = pendingData.items || [];
+    const totalUnlinked: number = pendingData.total_unlinked ?? items.length;
+
+    if (!items.length) {
+      flash("Không còn Key nào chưa có Shortlink.", true);
+      setGenRunning(false);
+      return;
+    }
+
+    if (totalUnlinked < quantity) {
+      setGenWarning(
+        `Chỉ còn ${totalUnlinked} Key chưa có Shortlink (yêu cầu ${quantity}). Hệ thống sẽ chỉ tạo ${items.length} link.`
+      );
+    }
+
+    setGenProgress({ done: 0, total: items.length, success: 0, fail: 0 });
+
+    const results: GenerateResult[] = [];
+    let success = 0;
+    let fail = 0;
+
+    for (const item of items) {
+      try {
+        const res = await fetch("/api/shortlinks/generate-one", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ license_id: item.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          fail++;
+          results.push({ key: item.key, error: data.error || "Lỗi không xác định." });
+        } else {
+          success++;
+          results.push({
+            key: item.key,
+            short_url: data.short_url,
+            key_page_url: data.key_page_url,
+          });
+        }
+      } catch {
+        fail++;
+        results.push({ key: item.key, error: "Lỗi mạng khi gọi API." });
+      }
+      setGenProgress({ done: results.length, total: items.length, success, fail });
+      setGenResults([...results]);
+    }
+
+    setGenRunning(false);
+    flash(
+      `Hoàn tất tạo Shortlink: ${success} thành công, ${fail} thất bại.`,
+      success === 0 && fail > 0
+    );
+    loadShortlinks();
+  }
+
+  useEffect(() => {
+    if (session && tab === "devices") {
+      loadDevices();
+    }
+  }, [session, tab, loadDevices]);
+
+  function flash(msg: string, isError = false) {
+    if (isError) {
+      setError(msg);
+      setNotice("");
+    } else {
+      setNotice(msg);
+      setError("");
+    }
+    setTimeout(() => {
+      setNotice("");
+      setError("");
+    }, 5000);
+  }
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const loginEmail = email.trim().toLowerCase();
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password,
+      });
+      if (signInError) throw signInError;
+
+      const role = data.user?.app_metadata?.role;
+      if (!["admin", "admin_owner", "admin_sub"].includes(role)) {
+        await supabase.auth.signOut();
+        throw new Error("Tài khoản chưa được cấp vai trò truy cập MR0C Manager.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestPasswordReset() {
+    setError(""); setNotice("");
+    const target = email.trim().toLowerCase();
+    if (!target.includes("@") || target.endsWith("@accounts.mroc.internal")) { setError("Nhập email thật của tài khoản Owner để nhận liên kết khôi phục."); return; }
+    setBusy(true);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(target, { redirectTo: window.location.origin + "/reset-password" });
+    setBusy(false);
+    if (resetError) setError(resetError.message);
+    else setNotice("Đã gửi yêu cầu. Hãy kiểm tra email Owner và thư mục Spam.");
+  }
+
+  async function logout() {
+    await fetch("/api/auth/signout", { method: "POST" });
+    await supabase.auth.signOut();
+    setKeys([]);
+    setProducts([]);
+  }
+
+  async function createKey(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_ids: selectedProducts,
+        key_label: newKeyLabel,
+        device_limit: Number(deviceLimit),
+        permanent,
+        days: permanent ? 0 : Number(days),
+        hours: permanent ? 0 : Number(hours),
+        minutes: permanent ? 0 : Number(minutes),
+        seconds: permanent ? 0 : Number(seconds),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      flash(data.error || "Tạo Key thất bại.", true);
+    } else {
+      flash("Đã tạo Key: " + data.key.key);
+      setShowCreate(false);
+      setSelectedProducts([]);
+      setDays("30");
+      setHours("0");
+      setMinutes("0");
+      setSeconds("0");
+      setPermanent(false);
+      setDeviceLimit("1");
+      setNewKeyLabel("NORMAL");
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  async function createGiveaway(e: React.FormEvent) {
+    e.preventDefault();
+    if (!giveawayProduct) { flash("Hãy chọn sản phẩm áp dụng.", true); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key_type: "giveaway",
+          product_ids: [giveawayProduct],
+          quantity: Number(giveawayQuantity),
+          device_limit: Number(giveawayDeviceLimit),
+          permanent: giveawayPermanent,
+          days: giveawayPermanent ? 0 : Number(giveawayDays),
+          hours: giveawayPermanent ? 0 : Number(giveawayHours),
+          minutes: giveawayPermanent ? 0 : Number(giveawayMinutes),
+          seconds: giveawayPermanent ? 0 : Number(giveawaySeconds),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Tạo Keygive thất bại.", true); return; }
+      const count = (data.keys || []).length;
+      flash("Đã tạo " + count + " Keygive.");
+      setGiveawayQuantity("1");
+      await loadGiveawayKeys();
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi tạo Keygive.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setKeyLabel(item: LicenseKey, keyLabel: string) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-label", id: item.id, key_label: keyLabel }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Không đổi được nhãn Key.", true); return; }
+      flash("Đã cập nhật nhãn Key.");
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi cập nhật nhãn.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transferKey(item: LicenseKey) {
+    const target = transferTargets[item.id];
+    if (!target) { flash("Hãy chọn sản phẩm đích.", true); return; }
+    if (!confirm("Chuyển Key " + item.key + " sang sản phẩm đã chọn?")) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ license_id: item.id, target_product_id: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Chuyển sản phẩm thất bại.", true); return; }
+      flash(data.message || "Đã chuyển sản phẩm.");
+      setTransferTargets((v) => ({ ...v, [item.id]: "" }));
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi chuyển sản phẩm.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleKey(item: LicenseKey) {
+    setBusy(true);
+    const res = await fetch("/api/keys", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: item.id,
+        status: item.status === "active" ? "revoked" : "active",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash(item.status === "active" ? "Đã khóa Key." : "Đã mở khóa Key.");
+      await loadKeys();
+      if (item.key_type === "giveaway") await loadGiveawayKeys();
+    }
+    setBusy(false);
+  }
+
+  async function removeKey(item: LicenseKey) {
+    if (!confirm("Xóa vĩnh viễn Key " + item.key + "?")) return;
+    setBusy(true);
+    const res = await fetch("/api/keys?id=" + encodeURIComponent(item.id), {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã xóa Key.");
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  function toggleSelectKey(id: string) {
+    setSelectedKeyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAllKeys() {
+    setSelectedKeyIds((prev) => {
+      if (keys.length > 0 && keys.every((k) => prev.has(k.id))) {
+        return new Set();
+      }
+      return new Set(keys.map((k) => k.id));
+    });
+  }
+
+  async function removeSelectedKeys() {
+    if (!selectedKeyIds.size) return;
+    if (
+      !confirm(
+        `Xóa vĩnh viễn ${selectedKeyIds.size} Key đã chọn? Hành động này không thể hoàn tác.`
+      )
+    )
+      return;
+    setBusy(true);
+    const ids = Array.from(selectedKeyIds);
+    const res = await fetch("/api/keys/bulk", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      flash(data.error || "Xóa hàng loạt thất bại.", true);
+    } else {
+      flash(
+        `Đã xóa ${data.success_count} Key` +
+          (data.failed_count ? `, ${data.failed_count} key không tìm thấy.` : ".")
+      );
+      setSelectedKeyIds(new Set());
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  async function copyKey(key: string) {
+    try {
+      await navigator.clipboard.writeText(key);
+      flash("Đã sao chép Key.");
+    } catch {
+      flash("Không sao chép được.", true);
+    }
+  }
+
+  async function submitRenew(e: React.FormEvent) {
+    e.preventDefault();
+    if (!renewKey) return;
+    setBusy(true);
+    const res = await fetch("/api/keys/" + renewKey.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "renew",
+        permanent: rPermanent,
+        days: rPermanent ? 0 : Number(rDays),
+        hours: rPermanent ? 0 : Number(rHours),
+        minutes: rPermanent ? 0 : Number(rMinutes),
+        seconds: rPermanent ? 0 : Number(rSeconds),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã gia hạn Key.");
+      setRenewKey(null);
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  async function submitLimit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editLimitKey) return;
+    setBusy(true);
+    const res = await fetch("/api/keys/" + editLimitKey.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_limit: Number(newLimit) }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã cập nhật giới hạn thiết bị.");
+      setEditLimitKey(null);
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  async function openDetail(item: LicenseKey) {
+    setBusy(true);
+    const res = await fetch("/api/keys/" + item.id);
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else setDetailKey(data.key);
+    setBusy(false);
+  }
+
+  async function createProduct(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const res = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: prodName,
+        product_id: prodId || undefined,
+        description: prodDescription || undefined,
+        current_version: prodVersion || undefined,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã thêm sản phẩm: " + data.product.name);
+      setShowProductForm(false);
+      setProdName("");
+      setProdId("");
+      setProdDescription("");
+      setProdVersion("");
+      await loadProducts();
+    }
+    setBusy(false);
+  }
+
+  async function revokeDevice(d: DeviceRow) {
+    const action = d.banned ? "bỏ cấm" : "cấm";
+    if (!confirm(`${action === "cấm" ? "Cấm" : "Bỏ cấm"} thiết bị ${d.device_id} trên TOÀN BỘ sản phẩm và License?`)) return;
+    setBusy(true);
+    const res = await fetch("/api/devices/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: d.id }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash(data.banned ? "Đã cấm thiết bị trên toàn hệ thống." : "Đã bỏ cấm thiết bị trên toàn hệ thống.");
+      await loadDevices();
+    }
+    setBusy(false);
+  }
+
+  function toggleBulkProduct(pid: string) {
+    setBulkProducts((prev) =>
+      prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
+    );
+  }
+
+  async function submitBulk(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setBulkResult(null);
+    const res = await fetch("/api/licenses/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quantity: Number(bulkQuantity),
+        product_ids: bulkProducts,
+        device_limit: Number(bulkDeviceLimit),
+        notes: bulkNotes || undefined,
+        status: bulkStatus,
+        permanent: bulkPermanent,
+        days: bulkPermanent ? 0 : Number(bulkDays),
+        hours: bulkPermanent ? 0 : Number(bulkHours),
+        minutes: bulkPermanent ? 0 : Number(bulkMinutes),
+        seconds: bulkPermanent ? 0 : Number(bulkSeconds),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      flash(data.error || "Tạo License hàng loạt thất bại.", true);
+    } else {
+      setBulkResult(data);
+      flash(`Đã tạo ${data.success_count} License (thất bại: ${data.failed_count}).`);
+      await loadKeys();
+    }
+    setBusy(false);
+  }
+
+  function exportBulkCSV() {
+    if (!bulkResult || !bulkResult.keys.length) return;
+    const header = "key,device_limit,duration,status\n";
+    const durationText = bulkResult.is_permanent
+      ? "forever"
+      : String(bulkResult.duration_seconds ?? "");
+    const rows = bulkResult.keys
+      .map((k) => `${k},${bulkResult.device_limit},${durationText},${bulkResult.status}`)
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "MR0C-BULK-LICENSES.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function copyAllBulkKeys() {
+    if (!bulkResult || !bulkResult.keys.length) return;
+    try {
+      await navigator.clipboard.writeText(bulkResult.keys.join("\n"));
+      flash("Đã sao chép toàn bộ Key.");
+    } catch {
+      flash("Không sao chép được.", true);
+    }
+  }
+
+  async function toggleProduct(p: Product) {
+    setBusy(true);
+    const res = await fetch("/api/products/" + p.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !p.is_active }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash(p.is_active ? "Đã vô hiệu hóa sản phẩm." : "Đã kích hoạt sản phẩm.");
+      await loadProducts();
+    }
+    setBusy(false);
+  }
+
+  async function renameProduct(p: Product) {
+    const name = prompt("Tên hiển thị mới:", p.name);
+    if (name === null || !name.trim()) return;
+    setBusy(true);
+    const res = await fetch("/api/products/" + p.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã đổi tên sản phẩm.");
+      await loadProducts();
+    }
+    setBusy(false);
+  }
+
+  async function deleteProduct(p: Product) {
+    if (!confirm(`Xóa sản phẩm "${p.name}" (${p.product_id})?`)) return;
+    setBusy(true);
+    const res = await fetch("/api/products/" + p.id, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) flash(data.error, true);
+    else {
+      flash("Đã xóa sản phẩm.");
+      await loadProducts();
+    }
+    setBusy(false);
+  }
+
+  async function downloadGuide() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/guide");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        flash(data.error || "Tải hướng dẫn thất bại.", true);
+        setBusy(false);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "AI_LICENSE_INTEGRATION.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      flash("Đã tải AI_LICENSE_INTEGRATION.txt");
+    } catch {
+      flash("Tải hướng dẫn thất bại.", true);
+    }
+    setBusy(false);
+  }
+
+  async function downloadKeyMenuPrompt() {
+    try {
+      const res = await fetch("/AI_KEY_MENU_INTEGRATION.txt");
+      if (!res.ok) throw new Error("Prompt file not found");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "AI_KEY_MENU_INTEGRATION.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      flash("Đã tải AI_KEY_MENU_INTEGRATION.txt");
+    } catch {
+      flash("Tải Prompt nhập Key thất bại.", true);
+    }
+  }
+
+  function downloadProductIntegrationPrompt() {
+    try {
+      const blob = new Blob([PRODUCT_INTEGRATION_PROMPT], {
+        type: "text/plain;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = PRODUCT_INTEGRATION_PROMPT_FILENAME;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      flash("Đã tải " + PRODUCT_INTEGRATION_PROMPT_FILENAME);
+    } catch {
+      flash("Tải Integration Prompt thất bại.", true);
+    }
+  }
+
+  function toggleSelectProduct(pid: string) {
+    setSelectedProducts((prev) =>
+      prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
+    );
+  }
+
+  function navTo(t: Tab) {
+    if (t === "admin" || t === "workspace" || t === "owners" || t === "plugins" || t === "database") { if (!isOwner) return; }
+    if (t === "ecosystem" && !access) return;
+    if ((t === "modders" || t === "subadmins") && !canManageModders) return;
+    if (t === "internal" && !hasPermission("chat.use")) return;
+    if (t === "support" && !hasPermission("support.manage")) return;
+    if (t === "news" && !isOwner && !hasPermission("news.manage")) return;
+    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
+    if (needed[t] && !hasPermission(needed[t]!)) return;
+    if (t === "workspace") {
+      setManagementTab("workspace");
+      setTab("admin");
+    } else {
+      setTab(t);
+    }
+    setSidebarOpen(false);
+  }
+
+  const activeKeys = keys.filter((k) => k.status === "active").length;
+  const pendingKeys = keys.filter((k) => !k.activated_at).length;
+  const totalDevices = keys.reduce((a, k) => a + (k.devices_used ?? 0), 0);
+
+  if (loading) {
+    return (
+      <main className="center">
+        <div className="loader" />
+        Đang tải...
+      </main>
+    );
+  }
+
+  if (!session) {
     return (
       <main className="login-shell">
         <section className="login-card">
-          <div className="brand-icon">
-            <KeyRound />
-          </div>
+          <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
           <p className="muted">Đăng nhập bằng email và mật khẩu tài khoản đã được cấp trong Supabase.</p>
           <form onSubmit={login} className="stack">
             <label>Email
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                autoComplete="username"
-                required
-              />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="username" required />
             </label>
             <label>Mật khẩu
-              <input
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                required
-              />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
             </label>
             {error && <p className="error">{error}</p>}
-            <button className="primary full" disabled={busy}>
-              {busy ? "Đang đăng nhập..." : "Đăng nhập"}
-            </button>
-            <button type="button" className="plain full" disabled={busy || !email.trim()} onClick={requestPasswordReset}>
-              Quên mật khẩu?
-            </button>
+            <button className="primary full" disabled={busy}>{busy ? "Đang đăng nhập..." : "Đăng nhập"}</button>
+            <button type="button" className="plain full" disabled={busy || !email.trim()} onClick={requestPasswordReset}>Quên mật khẩu?</button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
           {notice && <p className="success">{notice}</p>}
