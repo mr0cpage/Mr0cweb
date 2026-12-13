@@ -1,4 +1,3 @@
-import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 
@@ -32,7 +31,7 @@ export async function POST(request: NextRequest) {
   const db = gate.admin!.db;
   const created = await db.auth.admin.createUser({
     email: emailFor(username),
-    password: randomBytes(48).toString("base64url"),
+    password,
     email_confirm: true,
     app_metadata: { role: "admin_owner" },
     user_metadata: { display_name: displayName }
@@ -62,6 +61,11 @@ export async function PATCH(request: NextRequest) {
   const { data: current } = await db.from("manager_owner_accounts").select("user_id,username").eq("user_id", userId).maybeSingle();
   if (!current) return NextResponse.json({ error: "Không tìm thấy Owner." }, { status: 404 });
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (body.password !== undefined) {
+    if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 128) return NextResponse.json({ error: "Mật khẩu Owner phải dài từ 8 đến 128 ký tự." }, { status: 400 });
+    const { error: passwordError } = await db.auth.admin.updateUserById(userId, { password: body.password });
+    if (passwordError) return NextResponse.json({ error: passwordError.message || "Không cập nhật được mật khẩu Owner." }, { status: 400 });
+  }
   if (body.display_name !== undefined) {
     const value = text(body.display_name, 60);
     if (!value) return NextResponse.json({ error: "Tên hiển thị không được trống." }, { status: 400 });
