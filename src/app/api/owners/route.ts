@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
-const ALLOWED_OWNER_PERMISSIONS = ["chat.use","chat.moderate","support.manage","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
+const ALLOWED_OWNER_PERMISSIONS = ["chat.use","chat.moderate","support.manage","support.chat","support.delete","news.manage","keys.view","keys.manage","products.view","products.manage","devices.view","devices.manage","getkey.view","getkey.manage","shortlinks.view","shortlinks.manage","customers.view","reports.view"] as const;
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const emailFor = (username: string) => username + "@accounts.mroc.internal";
 
