@@ -26,6 +26,8 @@ export async function POST(request: NextRequest) {
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({ error: "Username Owner phải dài 3–32 ký tự, gồm chữ thường, số, dấu chấm, _ hoặc -." }, { status: 400 });
   if (!displayName) return NextResponse.json({ error: "Nhập tên hiển thị Owner." }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmail)) return NextResponse.json({ error: "Nhập Gmail hợp lệ cho Owner." }, { status: 400 });
+  const password = typeof body.password === "string" ? body.password : "";
+  if (password.length < 8 || password.length > 128) return NextResponse.json({ error: "Mật khẩu Owner phải dài từ 8 đến 128 ký tự." }, { status: 400 });
 
   const delegatedPermissions = Array.from(new Set(Array.isArray(body.delegated_permissions) ? body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","products.view"]));
   const db = gate.admin!.db;
