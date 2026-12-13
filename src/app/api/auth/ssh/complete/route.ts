@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type User } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   }
 
   const accessToken = typeof body.access_token === "string" ? body.access_token : "";
-  let user = null as Awaited<ReturnType<ReturnType<typeof createSupabaseClient>["auth"]["getUser"]>>["data"]["user"];
+  let user: User | null = null;
   let accessTokenForClaims = accessToken;
 
   if (accessToken) {
