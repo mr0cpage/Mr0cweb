@@ -1241,10 +1241,10 @@ export default function Dashboard() {
               </>}
               <p className="tiny muted">Mã chỉ gửi đến Gmail đã đăng ký với Server Owner hoặc Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
             </> : <>
-              <label>Tên đăng nhập Modder
-                <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
+              <label>Email hoặc Username đăng nhập
+                <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="owner@gmail.com hoặc username" autoComplete="username" required/>
               </label>
-              <label>Mật khẩu Modder
+              <label>Mật khẩu
                 <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required/>
               </label>
             </>}
