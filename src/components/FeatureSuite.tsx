@@ -79,18 +79,19 @@ export default function FeatureSuite({ role = "subadmin" }: { role?: string }) {
   const [duplicateText,setDuplicateText] = useState("");
   const [generatedUuid,setGeneratedUuid] = useState("");
 
-  useEffect(()=>{ try { const raw=localStorage.getItem(STORAGE_KEY); if(raw) setRecords(JSON.parse(raw)); } catch { setNotice("Không đọc được dữ liệu cũ trong trình duyệt."); } },[]);
-  useEffect(()=>{ try { localStorage.setItem(STORAGE_KEY,JSON.stringify(records)); } catch { setNotice("Không thể lưu thêm dữ liệu vào trình duyệt."); } },[records]);
+  useEffect(()=>{ try { const raw=localStorage.getItem(STORAGE_KEY); if(raw) setRecords(JSON.parse(raw)); } catch { setNotice("Không đọc được dữ liệu cũ trong trình duyệt."); } finally { setStorageReady(true); } },[]);
+  useEffect(()=>{ if(!storageReady)return; try { localStorage.setItem(STORAGE_KEY,JSON.stringify(records)); } catch { setNotice("Không thể lưu thêm dữ liệu vào trình duyệt."); } },[records,storageReady]);
 
-  const current = MODULES.find(m=>m.id===active) || null;
+  const [storageReady,setStorageReady] = useState(false);\n  const current = MODULES.find(m=>m.id===active) || null;\n  const currentFields = current ? (current.fields.length ? current.fields : ["Tên mục","Mô tả","Nhãn"]) : [];
   const filtered = MODULES.filter(m=>(m.name+" "+m.description+" "+m.group).toLowerCase().includes(search.toLowerCase()));
   const roleLabel = role === "owner" ? "CHỦ SV" : role === "manager_owner" ? "OWNER" : role === "admin" ? "ADMIN" : "MODDER";
   const roleColor = role === "owner" ? "#d97706" : role === "manager_owner" ? "#7c3aed" : role === "admin" ? "#2563eb" : "#0f766e";
 
   function saveRecord() {
     if(!current) return;
-    const values = Object.fromEntries(current.fields.map(f=>[f,draft[f]||""]));
-    if(current.fields.some(f=>!values[f].trim())) { setNotice("Hãy điền đầy đủ các trường."); return; }
+    const fields = current.fields.length ? current.fields : ["Tên mục","Mô tả","Nhãn"];
+    const values = Object.fromEntries(fields.map(f=>[f,draft[f]||""]));
+    if(fields.some(f=>!values[f].trim())) { setNotice("Hãy điền đầy đủ các trường."); return; }
     const entry:Entry={id:globalThis.crypto?.randomUUID?.() || String(Date.now()),values,createdAt:new Date().toISOString()};
     setRecords(prev=>({...prev,[current.id]:[entry,...(prev[current.id]||[])]}));
     setDraft({}); setNotice("Đã lưu vào trình duyệt này.");
@@ -108,10 +109,10 @@ export default function FeatureSuite({ role = "subadmin" }: { role?: string }) {
 
   return <section style={{display:"grid",gap:16}}>
     <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",padding:16,border:"1px solid var(--line)",borderRadius:16,background:"var(--panel)"}}>
-      <div><p className="eyebrow">MR0C · EXPANSION</p><h2 style={{margin:"4px 0"}}>Feature Suite</h2><p className="muted" style={{margin:0}}>39 module mở rộng · 07 Account Recovery Center đã loại bỏ.</p></div>
+      <div><p className="eyebrow">MR0C · EXPANSION</p><h2 style={{margin:"4px 0"}}>Feature Suite</h2><p className="muted" style={{margin:0}}>39 tiện ích mở rộng · dữ liệu cá nhân lưu trên thiết bị hiện tại.</p></div>
       <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span style={{padding:"7px 12px",borderRadius:999,background:roleColor,color:"white",fontWeight:800,fontSize:12}}><BadgeCheck size={14} style={{display:"inline",verticalAlign:"-2px",marginRight:5}}/>{roleLabel}</span><button className="plain" type="button" onClick={exportData}><Download size={15}/> Xuất dữ liệu</button></div>
     </header>
-    <div style={{padding:12,border:"1px solid var(--line)",borderRadius:12,fontSize:13}}><b>Lưu ý:</b> dữ liệu các module mới hiện được lưu trên trình duyệt đang sử dụng, chưa đồng bộ giữa tài khoản hoặc thiết bị. Không nhập mật khẩu, private key hay thông tin bí mật vào các ghi chú.</div>
+    <div style={{padding:12,border:"1px solid var(--line)",borderRadius:12,fontSize:13,display:"grid",gap:5}}><b>Phạm vi hoạt động</b><span>Dữ liệu được lưu trong trình duyệt của thiết bị này, không tự đồng bộ sang tài khoản hoặc thiết bị khác. Dùng <b>Xuất dữ liệu</b> để sao lưu JSON.</span><span>Các tiện ích ghi chú là sổ theo dõi cá nhân, không tự thao tác lên hệ thống License, đơn hàng hoặc tài khoản thật. Không lưu mật khẩu hay thông tin bí mật tại đây.</span></div>
     {notice && <p role="status" className="muted" style={{margin:0}}>{notice}</p>}
     {current ? <div style={{display:"grid",gap:14}}>
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><button className="plain" type="button" onClick={()=>{setActive(null);setNotice("");}}><ArrowLeft size={15}/> Tất cả module</button><div><h3 style={{margin:0}}>{current.name}</h3><p className="muted" style={{margin:0}}>{current.description}</p></div></div>
@@ -131,9 +132,9 @@ export default function FeatureSuite({ role = "subadmin" }: { role?: string }) {
       {current.id==="commission" ? <div style={{display:"grid",gap:8,maxWidth:420}}><label>Doanh thu<input type="number" value={commissionAmount} onChange={e=>setCommissionAmount(e.target.value)}/></label><label>Tỷ lệ (%)<input type="number" value={commissionRate} onChange={e=>setCommissionRate(e.target.value)}/></label><h3>{(Math.max(0,Number(commissionAmount))*Math.max(0,Number(commissionRate))/100).toLocaleString("vi-VN")} ₫</h3></div> : null}
       {current.id==="duplicates" ? <div style={{display:"grid",gap:8}}><textarea rows={8} value={duplicateText} onChange={e=>setDuplicateText(e.target.value)} placeholder="Mỗi dòng một giá trị..."/><b>{duplicateLines.length} giá trị trùng</b><pre style={{whiteSpace:"pre-wrap"}}>{duplicateLines.join("\n")||"Không có dòng trùng."}</pre></div> : null}
       {current.id==="import" ? <div style={{display:"grid",gap:8}}><label>Cột nguồn (phân cách bằng dấu phẩy)<input value={importHeaders} onChange={e=>setImportHeaders(e.target.value)}/></label><label>Trường đích (theo cùng thứ tự)<input value={importTargets} onChange={e=>setImportTargets(e.target.value)}/></label><pre>{JSON.stringify(Object.fromEntries(importHeaders.split(",").map((h,i)=>[h.trim(),importTargets.split(",")[i]?.trim()||""])),null,2)}</pre></div> : null}
-      {current.fields.length>0 && <div style={{display:"grid",gap:8,maxWidth:760}}><h4 style={{margin:"8px 0 0"}}>Thêm mục mới</h4>{current.fields.map(f=><label key={f}>{f}{f==="Nội dung"||f==="SQL"||f==="Ghi chú"||f==="Mô tả"?<textarea rows={3} value={draft[f]||""} onChange={e=>setDraft(p=>({...p,[f]:e.target.value}))}/>:<input value={draft[f]||""} onChange={e=>setDraft(p=>({...p,[f]:e.target.value}))}/>}</label>)}<button className="primary" onClick={saveRecord}><Plus size={15}/> Lưu mục</button></div>}
+      {currentFields.length>0 && <div style={{display:"grid",gap:8,maxWidth:760}}><h4 style={{margin:"8px 0 0"}}>Thêm mục mới</h4>{currentFields.map(f=><label key={f}>{f}{f==="Nội dung"||f==="SQL"||f==="Ghi chú"||f==="Mô tả"?<textarea rows={3} value={draft[f]||""} onChange={e=>setDraft(p=>({...p,[f]:e.target.value}))}/>:<input value={draft[f]||""} onChange={e=>setDraft(p=>({...p,[f]:e.target.value}))}/>}</label>)}<button className="primary" onClick={saveRecord}><Plus size={15}/> Lưu mục</button></div>}
       {(records[current.id]||[]).length>0 && <div style={{display:"grid",gap:8}}><h4 style={{margin:"8px 0 0"}}>Dữ liệu đã lưu ({records[current.id].length})</h4>{records[current.id].map(row=><article key={row.id} style={{padding:12,border:"1px solid var(--line)",borderRadius:10,display:"flex",justifyContent:"space-between",gap:12}}><div>{Object.entries(row.values).map(([k,v])=><p key={k} style={{margin:"2px 0",overflowWrap:"anywhere"}}><b>{k}:</b> {v}</p>)}</div><button className="plain" aria-label="Xóa" onClick={()=>removeRecord(current.id,row.id)}><Trash2 size={15}/></button></article>)}</div>}
-      {current.fields.length===0 && !["badges","json","regex","cron","color","markdown","diff","uuid","base64","timezone","commission","duplicates","import"].includes(current.id) && <p className="muted">Module này chưa có trường dữ liệu cấu hình.</p>}
+      {current.fields.length===0 && !["badges","json","regex","cron","color","markdown","diff","uuid","base64","timezone","commission","duplicates","import"].includes(current.id) && <p className="muted">Có thể tạo, lưu, xuất và xóa mục ghi chú trong module này. Dữ liệu chỉ nằm trên trình duyệt hiện tại.</p>}
     </div> : <><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><div style={{position:"relative",flex:"1 1 240px"}}><Search size={16} style={{position:"absolute",left:10,top:12}}/><input style={{paddingLeft:34}} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm module..."/></div><span className="muted">{filtered.length} module</span></div>
       {GROUPS.map(group=><div key={group} style={{display:"grid",gap:9}}><h3 style={{margin:"8px 0 0"}}>{group}</h3><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>{filtered.filter(m=>m.group===group).map(m=><button key={m.id} type="button" onClick={()=>{setActive(m.id);setDraft({});setNotice("");}} style={{textAlign:"left",padding:14,border:"1px solid var(--line)",borderRadius:12,background:"var(--panel)",color:"inherit",cursor:"pointer",display:"grid",gap:6}}><b>{m.name}</b><span className="muted" style={{fontSize:12,lineHeight:1.45}}>{m.description}</span><span style={{fontSize:11,opacity:.75}}>{m.fields.length?((records[m.id]||[]).length+" mục đã lưu"):"Mở công cụ"}</span></button>)}</div></div>)}
     </>}
