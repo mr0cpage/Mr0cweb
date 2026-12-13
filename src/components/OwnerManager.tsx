@@ -44,7 +44,7 @@ export default function OwnerManager() {
     try{
       await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,auth_email:authEmail,password:ownerPassword,delegated_permissions:grants})});
       setUsername("");setDisplayName("");setAuthEmail("");setOwnerPassword("");setGrants(["chat.use","products.view"]);
-      setNotice("Đã tạo Owner. Gmail được dùng để xác minh thiết bị; Owner cũng có thể đăng nhập bằng Username và mật khẩu.");
+      setNotice("Đã tạo Owner. Gmail được dùng để xác minh thiết bị; Owner có thể đăng nhập bằng Gmail và mật khẩu đã đặt.");
       await load();
     }catch(error){setNotice(error instanceof Error?error.message:"Không tạo được Owner.");}
     finally{setBusy(false);}
