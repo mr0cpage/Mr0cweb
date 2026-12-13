@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -12,22 +13,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Mã hoàn tất SSH không hợp lệ." }, { status: 400 });
   }
 
-  const auth = await createAuthClient();
-  const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
-    auth.auth.getUser(), auth.auth.getSession()
-  ]);
-  const user = userData.user;
-  const session = sessionData.session;
-  if (userError || sessionError || !user || !session) {
-    return NextResponse.json({ error: "Phiên Supabase chưa được thiết lập. Hãy đăng nhập lại." }, { status: 401 });
+  const accessToken = typeof body.access_token === "string" ? body.access_token : "";
+  let user = null as Awaited<ReturnType<ReturnType<typeof createSupabaseClient>["auth"]["getUser"]>>["data"]["user"];
+  let accessTokenForClaims = accessToken;
+
+  if (accessToken) {
+    // Verify the freshly-issued browser token directly. This avoids depending on
+    // the SSR cookie being visible to this immediately-following route request.
+    const tokenClient = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
+    const { data, error } = await tokenClient.auth.getUser(accessToken);
+    if (error || !data.user) {
+      return NextResponse.json({ error: "Access Token Supabase không hợp lệ. Hãy đăng nhập lại." }, { status: 401 });
+    }
+    user = data.user;
+  } else {
+    // Keep compatibility with existing SSH clients that establish the SSR cookie.
+    const auth = await createAuthClient();
+    const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
+      auth.auth.getUser(), auth.auth.getSession()
+    ]);
+    if (userError || sessionError || !userData.user || !sessionData.session) {
+      return NextResponse.json({ error: "Phiên Supabase chưa được thiết lập. Hãy đăng nhập lại." }, { status: 401 });
+    }
+    user = userData.user;
+    accessTokenForClaims = sessionData.session.access_token;
   }
 
   let claims: Record<string, unknown>;
   try {
-    claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString("utf8"));
+    claims = JSON.parse(Buffer.from(accessTokenForClaims.split(".")[1], "base64url").toString("utf8"));
   } catch {
     return NextResponse.json({ error: "Không đọc được thông tin phiên đăng nhập." }, { status: 401 });
   }
+  if (!user) return NextResponse.json({ error: "Không xác định được tài khoản Supabase." }, { status: 401 });
   const sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) {
     return NextResponse.json({ error: "Phiên đăng nhập không có mã session hợp lệ." }, { status: 401 });
