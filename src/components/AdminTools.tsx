@@ -173,7 +173,21 @@ export default function AdminTools({ products, activeTab, onTabChange, hideNavig
   }
 
   const tabs = [["dashboard","Bảng điều khiển"],["maintenance","Bảo trì"],["expiring","Cảnh báo hết hạn"],["activity","Nhật ký hoạt động"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["analytics","Thống kê"],["notifications","Thông báo"],["backup","Sao lưu / Khôi phục"],["product-settings","Cài đặt sản phẩm"],["settings","Tùy chỉnh"]];
+  const tabInfo: Record<string, { title: string; description: string }> = {
+    dashboard: { title: "Bảng điều khiển", description: "Tóm tắt tình trạng hệ thống và các hoạt động quan trọng." },
+    maintenance: { title: "Bảo trì và giới hạn GetKey", description: "Bật bảo trì thủ công hoặc theo lịch, chọn phạm vi áp dụng và đặt giới hạn cấp link theo từng sản phẩm." },
+    expiring: { title: "Key sắp hết hạn", description: "Danh sách Key đang hoạt động và sẽ hết hạn trong 7 ngày tới." },
+    activity: { title: "Nhật ký hoạt động", description: "Theo dõi các thao tác quản trị gần đây để kiểm tra thay đổi trong hệ thống." },
+    search: { title: "Tìm kiếm toàn hệ thống", description: "Tìm nhanh Key, sản phẩm hoặc thiết bị. Nhập ít nhất 2 ký tự để bắt đầu." },
+    history: { title: "Lịch sử GetKey", description: "Phân biệt link đã cấp và link còn trong kho, kèm thời điểm ghi nhận." },
+    analytics: { title: "Thống kê hệ thống", description: "Các số liệu được lấy trực tiếp từ dữ liệu hiện có; dấu gạch ngang nghĩa là chưa có số liệu." },
+    notifications: { title: "Thông báo quản trị", description: "Tạo thông báo nội bộ và đánh dấu thông báo đã đọc." },
+    backup: { title: "Sao lưu và khôi phục", description: "Tạo bản sao lưu trong hệ thống, xuất JSON hoặc nhập bản sao lưu đã có. Khôi phục sẽ gộp dữ liệu, không xóa dữ liệu hiện tại." },
+    "product-settings": { title: "Cài đặt sản phẩm", description: "Cập nhật tên hiển thị, mô tả và phiên bản hiện tại của từng sản phẩm." },
+    settings: { title: "Tùy chỉnh bảng điều khiển", description: "Chọn giao diện và các thẻ thông tin muốn hiển thị trên Dashboard." }
+  };
   return <section style={{ display: "grid", gap: 16 }}>
+    <div className="manager-module-heading"><div><span>MR0C / ADMIN TOOLS</span><h2>{tabInfo[tab]?.title || "Công cụ quản trị"}</h2><p>{tabInfo[tab]?.description || "Công cụ vận hành hệ thống."}</p></div><button type="button" onClick={() => void load()} disabled={busy}>{busy ? "Đang tải..." : "Làm mới dữ liệu"}</button></div>
     {!hideNavigation && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {tabs.map(([id, name]) => <button key={id} type="button" onClick={() => changeTab(id)} style={{ ...button, background: tab === id ? "var(--blue2)" : "var(--panel2)", border: "1px solid var(--line2)" }}>{name}</button>)}
       <button type="button" onClick={() => void load()} style={{ ...button, marginLeft: "auto", background: "var(--panel2)", border: "1px solid var(--line2)" }}>Làm mới</button>
