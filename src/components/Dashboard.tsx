@@ -249,7 +249,7 @@ export default function Dashboard() {
     const res = await fetch("/api/keys?" + params.toString());
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || "Không tải được license keys.");
+      setError(data.error || "Không tải được Key.");
       return;
     }
     const nextKeys: LicenseKey[] = data.keys || [];
@@ -882,10 +882,10 @@ export default function Dashboard() {
     });
     const data = await res.json();
     if (!res.ok) {
-      flash(data.error || "Tạo License hàng loạt thất bại.", true);
+      flash(data.error || "Tạo Key hàng loạt thất bại.", true);
     } else {
       setBulkResult(data);
-      flash(`Đã tạo ${data.success_count} License (thất bại: ${data.failed_count}).`);
+      flash(`Đã tạo ${data.success_count} Key (thất bại: ${data.failed_count}).`);
       await loadKeys();
     }
     setBusy(false);
@@ -1291,12 +1291,12 @@ export default function Dashboard() {
                 : tab === "products"
                 ? "DANH MỤC / SẢN PHẨM"
                 : tab === "bulk"
-                  ? "GIẤY PHÉP / TẠO HÀNG LOẠT"
+                  ? "KEY / TẠO HÀNG LOẠT"
                   : tab === "devices"
                     ? "THIẾT BỊ / QUẢN LÝ"
                     : tab === "guide"
                       ? "TÀI LIỆU / TÍCH HỢP"
-                      : "TỔNG QUAN / GIẤY PHÉP"}
+                      : "TỔNG QUAN / KEY"}
             </p>
             <h1>
               {tab === "platform"
@@ -1333,7 +1333,7 @@ export default function Dashboard() {
                     ? "Quản lý thiết bị"
                     : tab === "guide"
                       ? "Hướng dẫn tích hợp"
-                      : "Quản lý License Key"}
+                      : "Quản lý Key"}
             </h1>
             <p className="page-description">{({
               overview: "Tổng quan nhanh về tình trạng Key, sản phẩm và hoạt động gần đây.",
@@ -1428,7 +1428,7 @@ export default function Dashboard() {
               {showCreate && (
                 <form className="create-panel" onSubmit={createKey}>
                   <div className="panel-head">
-                    <h3>Tạo License Key</h3>
+                    <h3>Tạo Key</h3>
                     <button
                       type="button"
                       className="plain"
@@ -1574,7 +1574,7 @@ export default function Dashboard() {
                 <div className="search-box">
                   <Search size={16} />
                   <input
-                    placeholder="Tìm kiếm License Key..."
+                    placeholder="Tìm kiếm Key..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && loadKeys()}
@@ -1648,7 +1648,7 @@ export default function Dashboard() {
                           aria-label="Chọn tất cả"
                         />
                       </th>
-                      <th>License Key</th>
+                      <th>Key</th>
                       <th>Sản phẩm</th>
                       <th>Trạng thái</th>
                       <th>Thiết bị</th>
@@ -1663,7 +1663,7 @@ export default function Dashboard() {
                     {keys.length === 0 && (
                       <tr>
                         <td colSpan={10}>
-                          <div className="empty">Chưa có license key nào.</div>
+                          <div className="empty">Chưa có Key nào.</div>
                         </td>
                       </tr>
                     )}
@@ -2028,9 +2028,9 @@ export default function Dashboard() {
             <>
               <div className="toolbar">
                 <div>
-                  <h2>Bulk License Generator</h2>
+                  <h2>Tạo Key hàng loạt</h2>
                   <p className="muted">
-                    Tạo nhiều License Key cùng lúc, Key ngẫu nhiên và không
+                    Tạo nhiều Key cùng lúc, Key ngẫu nhiên và không
                     trùng lặp (tối đa 500 key/lần).
                   </p>
                 </div>
@@ -2210,7 +2210,7 @@ export default function Dashboard() {
                     <table>
                       <thead>
                         <tr>
-                          <th>License Key</th>
+                          <th>Key</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2239,7 +2239,7 @@ export default function Dashboard() {
               <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
                 <h2>Tự động tạo Shortlink qua Link4m</h2>
                 <p className="muted">
-                  Lấy các License Key chưa có Shortlink, tạo trang hiển thị Key riêng
+                  Lấy các Key chưa có Shortlink, tạo trang hiển thị Key riêng
                   (<code>/key/...</code>) rồi rút gọn qua Link4m. Cần cấu hình biến môi
                   trường <code>LINK4M_API_TOKEN</code> trên Vercel trước khi dùng.
                 </p>
@@ -2298,7 +2298,7 @@ export default function Dashboard() {
                     <table>
                       <thead>
                         <tr>
-                          <th>License Key</th>
+                          <th>Key</th>
                           <th>Kết quả</th>
                           <th>Short URL</th>
                         </tr>
@@ -2366,14 +2366,14 @@ export default function Dashboard() {
                 <div><h2>Danh sách License và trạng thái link</h2><p className="muted">Chỉ các key chưa có bản ghi Shortlink mới nằm trong nhóm chưa liên kết.</p></div>
               </div>
               <div className="filters">
-                <div className="search-box"><Search size={16} /><input placeholder="Tìm License Key..." value={shortlinkQuery} onChange={(e) => setShortlinkQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadShortlinks()} /></div>
+                <div className="search-box"><Search size={16} /><input placeholder="Tìm Key..." value={shortlinkQuery} onChange={(e) => setShortlinkQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadShortlinks()} /></div>
                 <select value={shortlinkFilter} onChange={(e) => setShortlinkFilter(e.target.value)} style={{ width: 190 }}>
                   <option value="all">Tất cả trạng thái</option><option value="linked">Đã có link</option><option value="unlinked">Chưa có link</option>
                 </select>
                 <button type="button" className="secondary" onClick={loadShortlinks}><RefreshCw size={15} /> Làm mới</button>
               </div>
               <div className="table-wrap">
-                <table><thead><tr><th>License Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
+                <table><thead><tr><th>Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {shortlinkRows.length === 0 && <tr><td colSpan={7}><div className="empty">Không có dữ liệu phù hợp.</div></td></tr>}
                     {shortlinkRows.map((row) => <tr key={row.id}>
@@ -2466,7 +2466,7 @@ export default function Dashboard() {
                 <div className="search-box">
                   <Search size={16} />
                   <input
-                    placeholder="Tìm Device ID, tên thiết bị hoặc License Key..."
+                    placeholder="Tìm Device ID, tên thiết bị hoặc Key..."
                     value={deviceQuery}
                     onChange={(e) => setDeviceQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && loadDevices()}
@@ -2499,7 +2499,7 @@ export default function Dashboard() {
                     <tr>
                       <th>Device ID</th>
                       <th>Tên thiết bị</th>
-                      <th>License Key</th>
+                      <th>Key</th>
                       <th>Sản phẩm</th>
                       <th>Đăng ký lúc</th>
                       <th>Xác thực cuối</th>
@@ -2729,7 +2729,7 @@ export default function Dashboard() {
               <div style={{ marginTop: 18 }}>
                 <h3>Prompt 2 — Add Key Entry Menu</h3>
                 <p className="muted">
-                  Hướng dẫn AI thêm màn hình nhập License Key trước menu game/sản phẩm.
+                  Hướng dẫn AI thêm màn hình nhập Key trước menu game/sản phẩm.
                   Chỉ hiện menu chính sau khi MR0C xác thực Key thành công.
                 </p>
                 <button
