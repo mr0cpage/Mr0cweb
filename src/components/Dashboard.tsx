@@ -1335,6 +1335,27 @@ export default function Dashboard() {
                       ? "Hướng dẫn tích hợp"
                       : "Quản lý License Key"}
             </h1>
+            <p className="page-description">{({
+              overview: "Tổng quan nhanh về tình trạng Key, sản phẩm và hoạt động gần đây.",
+              keys: "Tìm, lọc, tạo và quản lý trạng thái Key trong một nơi.",
+              products: "Quản lý danh mục sản phẩm, cấu hình và trạng thái hoạt động.",
+              bulk: "Tạo nhiều Key theo cùng cấu hình; kiểm tra dữ liệu trước khi cấp.",
+              shortlinks: "Theo dõi kho liên kết rút gọn và trạng thái gắn với Key.",
+              getkey: "Quản lý nguồn link GetKey, phân loại theo sản phẩm và theo dõi tồn kho.",
+              devices: "Xem thiết bị đã liên kết với Key và quản lý quyền truy cập thiết bị.",
+              expansion: "Công cụ vận hành, khách hàng, gói dịch vụ và dữ liệu kinh doanh.",
+              featureSuite: "Quản lý các nhóm tính năng mở rộng của MR0C.",
+              platform: "Quản lý tài nguyên developer, tích hợp, dữ liệu và nội dung.",
+              admin: "Trung tâm cấu hình, vận hành và kiểm soát hệ thống MR0C.",
+              guide: "Tài liệu hướng dẫn tích hợp và sử dụng các chức năng MR0C.",
+              ecosystem: "Điểm truy cập các module và công cụ trong hệ sinh thái MR0C.",
+              news: "Đăng tải và theo dõi thông báo, cập nhật và sự kiện.",
+              support: "Tiếp nhận, phân công và xử lý yêu cầu hỗ trợ.",
+              internal: "Trao đổi và phối hợp công việc trong nhóm nội bộ.",
+              owners: "Quản lý tài khoản Owner và quyền được ủy quyền.",
+              modders: "Quản lý tài khoản Modder và trạng thái hoạt động.",
+              subadmins: "Quản lý tài khoản quản trị cấp dưới và quyền truy cập."
+            } as Record<string, string>)[tab] || "Khu vực quản lý và cấu hình hệ thống."}</p>
           </div>
           <div className="admin-pill">
             <span className="dot" /> Admin
