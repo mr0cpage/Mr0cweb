@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   const delegatedPermissions = Array.from(new Set(Array.isArray(body.delegated_permissions) ? body.delegated_permissions.filter((p: unknown): p is string => typeof p === "string" && (ALLOWED_OWNER_PERMISSIONS as readonly string[]).includes(p)) : ["chat.use","products.view"]));
   const db = gate.admin!.db;
   const created = await db.auth.admin.createUser({
-    email: emailFor(username),
+    email: authEmail,
     password,
     email_confirm: true,
     app_metadata: { role: "admin_owner" },
