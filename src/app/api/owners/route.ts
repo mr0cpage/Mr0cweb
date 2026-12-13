@@ -60,7 +60,7 @@ export async function PATCH(request: NextRequest) {
   const userId = text(body.user_id, 80);
   if (!userId || userId === gate.admin!.user.id) return NextResponse.json({ error: "Owner không hợp lệ." }, { status: 400 });
   const db = gate.admin!.db;
-  const { data: current } = await db.from("manager_owner_accounts").select("user_id,username").eq("user_id", userId).maybeSingle();
+  const { data: current } = await db.from("manager_owner_accounts").select("user_id,username,auth_email").eq("user_id", userId).maybeSingle();
   if (!current) return NextResponse.json({ error: "Không tìm thấy Owner." }, { status: 404 });
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (body.password !== undefined) {
@@ -78,6 +78,8 @@ export async function PATCH(request: NextRequest) {
     const value = text(body.auth_email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return NextResponse.json({ error: "Gmail không hợp lệ." }, { status: 400 });
     updates.auth_email = value;
+    const { error: authEmailError } = await db.auth.admin.updateUserById(userId, { email: value, email_confirm: true });
+    if (authEmailError) return NextResponse.json({ error: authEmailError.message || "Không cập nhật được Gmail đăng nhập." }, { status: 400 });
   }
   if (body.delegated_permissions !== undefined) {
     if (!Array.isArray(body.delegated_permissions)) return NextResponse.json({ error: "Danh sách quyền giao cho Modder không hợp lệ." }, { status: 400 });
