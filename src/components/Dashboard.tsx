@@ -2605,36 +2605,26 @@ export default function Dashboard() {
           {/* ---------- ONE UNIFIED MANAGEMENT AREA ---------- */}
           {tab === "admin" && isOwner && (
             <section style={{ display: "grid", gap: 14 }}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 10, border: "1px solid var(--line)", borderRadius: 12, background: "var(--panel)" }}>
+              <div className="management-nav">
                 {([
-                  ["dashboard", "Bảng điều khiển"], ["maintenance", "Bảo trì"], ["expiring", "Cảnh báo hết hạn"],
-                  ["activity", "Nhật ký hoạt động"], ["search", "Tìm kiếm nâng cao"], ["history", "Lịch sử GetKey"],
-                  ["analytics", "Thống kê"], ["notifications", "Thông báo"], ["backup", "Sao lưu / Khôi phục"],
-                  ["product-settings", "Cài đặt sản phẩm"], ["settings", "Tùy chỉnh"],
-                  ["security", "Bảo mật"], ["releases", "Phiên bản sản phẩm"], ["api", "Khóa API"],
-                  ["webhooks", "Webhook"], ["deliveries", "Lịch sử gửi webhook"], ["tasks", "Lịch tự động"],
-                  ["groups", "Nhóm giấy phép"], ["categories", "Danh mục sản phẩm"], ["flags", "Bật/tắt tính năng"],
-                  ["changelog", "Lịch sử cập nhật"], ["approvals", "Xác nhận thao tác"], ["system", "Tình trạng hệ thống"],
-                  ["keygive", "Keygive · Key quà"], ["hub", "MR0C Hub"], ["modders", "Quản lý Modder"], ["workspace", "Workspace"],
-                ] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setManagementTab(id)}
-                    style={{
-                      padding: "9px 13px",
-                      borderRadius: 9,
-                      border: "1px solid var(--line2)",
-                      background: managementTab === id ? "var(--blue2)" : "var(--panel2)",
-                      color: "var(--text)",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {label}
-                  </button>
+                  ["Tổng quan", [["dashboard","Bảng điều khiển"],["analytics","Thống kê"],["activity","Nhật ký hoạt động"],["notifications","Thông báo"]]],
+                  ["Vận hành", [["maintenance","Bảo trì"],["expiring","Key sắp hết hạn"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["backup","Sao lưu / Khôi phục"]]],
+                  ["Key & sản phẩm", [["product-settings","Cài đặt sản phẩm"],["releases","Phiên bản sản phẩm"],["groups","Nhóm Key"],["categories","Danh mục sản phẩm"],["flags","Cờ tính năng"],["changelog","Lịch sử cập nhật"],["keygive","Keygive · Key quà"]]],
+                  ["Tích hợp & tự động", [["api","Khóa API"],["webhooks","Webhook"],["deliveries","Lịch sử gửi webhook"],["tasks","Lịch tự động"]]],
+                  ["Quản trị", [["security","Bảo mật"],["approvals","Xác nhận thao tác"],["system","Tình trạng hệ thống"],["modders","Quản lý Modder"],["workspace","Workspace"],["hub","MR0C Hub"]]],
+                  ["Cá nhân hóa", [["settings","Tùy chỉnh"]]]
+                ] as const).map(([group, items]) => (
+                  <div className="management-nav-group" key={group}>
+                    <span>{group}</span>
+                    <div>
+                      {items.map(([id, label]) => (
+                        <button key={id} type="button" className={managementTab === id ? "active" : ""} onClick={() => setManagementTab(id)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
-                <button type="button" onClick={() => window.location.reload()} style={{ padding: "9px 13px", borderRadius: 9, border: "1px solid var(--line2)", background: "var(--panel2)", color: "var(--text)", fontWeight: 700 }}>Làm mới</button>
               </div>
               {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
