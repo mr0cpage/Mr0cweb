@@ -78,11 +78,13 @@ export default function FeatureSuite({ role = "subadmin" }: { role?: string }) {
   const [importTargets,setImportTargets] = useState("Tên,Email,License");
   const [duplicateText,setDuplicateText] = useState("");
   const [generatedUuid,setGeneratedUuid] = useState("");
+  const [storageReady,setStorageReady] = useState(false);
 
   useEffect(()=>{ try { const raw=localStorage.getItem(STORAGE_KEY); if(raw) setRecords(JSON.parse(raw)); } catch { setNotice("Không đọc được dữ liệu cũ trong trình duyệt."); } finally { setStorageReady(true); } },[]);
   useEffect(()=>{ if(!storageReady)return; try { localStorage.setItem(STORAGE_KEY,JSON.stringify(records)); } catch { setNotice("Không thể lưu thêm dữ liệu vào trình duyệt."); } },[records,storageReady]);
 
-  const [storageReady,setStorageReady] = useState(false);\n  const current = MODULES.find(m=>m.id===active) || null;\n  const currentFields = current ? (current.fields.length ? current.fields : ["Tên mục","Mô tả","Nhãn"]) : [];
+  const current = MODULES.find(m=>m.id===active) || null;
+  const currentFields = current ? (current.fields.length ? current.fields : ["Tên mục","Mô tả","Nhãn"]) : [];
   const filtered = MODULES.filter(m=>(m.name+" "+m.description+" "+m.group).toLowerCase().includes(search.toLowerCase()));
   const roleLabel = role === "owner" ? "CHỦ SV" : role === "manager_owner" ? "OWNER" : role === "admin" ? "ADMIN" : "MODDER";
   const roleColor = role === "owner" ? "#d97706" : role === "manager_owner" ? "#7c3aed" : role === "admin" ? "#2563eb" : "#0f766e";
