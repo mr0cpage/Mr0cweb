@@ -117,6 +117,19 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password">("device");
+  const [sshRole, setSshRole] = useState<"server"|"owner">("server");
+  const [sshUsername, setSshUsername] = useState("");
+  const [sshLoginCode, setSshLoginCode] = useState("");
+  const [sshPublicKey, setSshPublicKey] = useState("");
+  const [sshLoginPending, setSshLoginPending] = useState(false);
+  const [deviceRole, setDeviceRole] = useState<"server"|"owner">("server");
+  const [deviceUsername, setDeviceUsername] = useState("");
+  const [deviceEmail, setDeviceEmail] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [issuedDeviceCode, setIssuedDeviceCode] = useState("");
+  const [deviceCode, setDeviceCode] = useState("");
+  const [deviceRequestId, setDeviceRequestId] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
@@ -226,6 +239,35 @@ export default function Dashboard() {
     });
     return () => subscription.unsubscribe();
   }, [supabase]);
+
+  useEffect(() => {
+    const authRole = (session as any)?.user?.app_metadata?.role;
+    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending) return;
+    let active = true;
+    let loggingOut = false;
+    const checkSshSession = async () => {
+      try {
+        const response = await fetch("/api/auth/ssh/status", { cache: "no-store" });
+        if (!response.ok && active && !loggingOut) {
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 401 || response.status === 403) {
+            loggingOut = true;
+            setError(data.error || "Bạn đang log lậu. Phiên SSH đã bị thu hồi.");
+            await supabase.auth.signOut();
+            if (active) {
+              setSession(null);
+              setAccess(null);
+              setKeys([]);
+              setProducts([]);
+            }
+          }
+        }
+      } catch {}
+    };
+    void checkSshSession();
+    const timer = window.setInterval(() => { void checkSshSession(); }, 2000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session, supabase, sshLoginPending]);
 
   useEffect(() => {
     if (!session) { setAccess(null); return; }
@@ -512,21 +554,90 @@ export default function Dashboard() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    setNotice("");
     try {
-      const loginEmail = email.trim().toLowerCase();
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
-        password,
-      });
-      if (signInError) throw signInError;
-
-      const role = data.user?.app_metadata?.role;
-      if (!["admin", "admin_owner", "admin_sub"].includes(role)) {
-        await supabase.auth.signOut();
-        throw new Error("Tài khoản chưa được cấp vai trò truy cập MR0C Manager.");
+      if (loginMode === "password") {
+        const loginValue = email.trim();
+        const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
+        const { data: passwordSession, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
+        if (err) throw err;
+        if (passwordSession.user?.app_metadata?.role !== "admin_sub") {
+          await supabase.auth.signOut();
+          throw new Error("Chỉ tài khoản Modder được đăng nhập bằng mật khẩu.");
+        }
+      } else if (loginMode === "ssh") {
+        const response = await fetch("/api/auth/ssh/exchange", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: sshRole, username: sshRole === "server" ? "server" : sshUsername.trim(), login_code: sshLoginCode.trim() })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "SSH Key không hợp lệ.");
+        setSshLoginPending(true);
+        const { error: authError } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+        if (authError) { setSshLoginPending(false); throw authError; }
+        const { data: { session: verifiedSession }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !verifiedSession?.access_token) {
+          await supabase.auth.signOut(); setSshLoginPending(false);
+          throw new Error("Supabase không lưu được phiên đăng nhập vừa xác minh.");
+        }
+        const completeResponse = await fetch("/api/auth/ssh/complete", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grant_token: data.grant_token, access_token: verifiedSession.access_token })
+        });
+        const completeData = await completeResponse.json().catch(() => ({}));
+        if (!completeResponse.ok) {
+          await supabase.auth.signOut(); setSshLoginPending(false);
+          throw new Error(completeData.error || "Không kích hoạt được phiên SSH.");
+        }
+        setSshLoginPending(false);
+        setSshLoginCode("");
+        setNotice("Đăng nhập SSH Key thành công. Termux đang theo dõi file key của phiên này.");
+      } else if (!deviceRequestId) {
+        const response = await fetch("/api/auth/device/request", {
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({role:deviceRole,username:deviceUsername.trim(),email:deviceEmail.trim(),device_id:deviceId,device_label:"MR0C Web"})
+        });
+        const data = await response.json().catch(()=>({}));
+        if(!response.ok) throw new Error(data.error||"Không gửi được mã xác minh.");
+        setDeviceRequestId(data.request_id);
+        setNotice("Đã gửi mã 6 số đến Gmail. Mã có hiệu lực trong 5 phút.");
+        return;
+      } else {
+        const response=await fetch("/api/auth/device/verify",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({request_id:deviceRequestId==="external"?undefined:deviceRequestId,code:deviceCode,device_id:deviceId,email:deviceEmail,role:deviceRole,username:deviceUsername,ssh_public_key:sshPublicKey})
+        });
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||"Xác minh thiết bị thất bại.");
+        setSshLoginPending(true);
+        const {error:authError}=await supabase.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
+        if(authError){setSshLoginPending(false);throw authError;}
+        const {data:{session:verifiedSession},error:sessionError}=await supabase.auth.getSession();
+        if(sessionError||!verifiedSession?.access_token){
+          await supabase.auth.signOut();setSshLoginPending(false);
+          throw new Error("Supabase không lưu được phiên đăng nhập vừa xác minh.");
+        }
+        const completeResponse=await fetch("/api/auth/ssh/complete",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({grant_token:data.grant_token,access_token:verifiedSession.access_token})
+        });
+        const completeData=await completeResponse.json().catch(()=>({}));
+        if(!completeResponse.ok){await supabase.auth.signOut();setSshLoginPending(false);throw new Error(completeData.error||"Không kích hoạt được phiên thiết bị.");}
+        setSshLoginPending(false);
+        const monitorToken = typeof data.monitor_token === "string" ? data.monitor_token : completeData.monitor_token;
+        if (typeof monitorToken === "string") {
+          try {
+            await navigator.clipboard.writeText(monitorToken);
+            setNotice("Đăng nhập khởi tạo thành công. Mã giám sát đã được sao chép. Trong Termux, vào Server Owner Key hoặc Owner Key → Kết nối giám sát phiên và dán mã.");
+          } catch {
+            window.prompt("Sao chép mã giám sát này vào Termux:", monitorToken);
+            setNotice("Đăng nhập khởi tạo thành công. Hãy lưu mã giám sát vào Termux để phiên tự đăng xuất khi SSH Key bị xóa.");
+          }
+        }
+        setDeviceCode("");
+        setDeviceRequestId("");
       }
     } catch (err) {
+      setSshLoginPending(false);
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
       setBusy(false);
@@ -1077,16 +1188,70 @@ export default function Dashboard() {
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
           <p className="muted">Đăng nhập bằng email và mật khẩu tài khoản đã được cấp trong Supabase.</p>
+          <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+            <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key · Owner</button>
+            <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID + Gmail OTP</button>
+            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
+          </div>
+          <div className="stack" style={{marginBottom:14}}>
+            <button type="button" className="plain" disabled={busy} onClick={async()=>{setBusy(true);setError("");setNotice("");try{const res=await fetch("/api/auth/device/enrollment",{method:"POST"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Không tạo được mã.");setIssuedDeviceCode(data.device_code);setDeviceId(data.device_code);setDeviceRequestId("");setDeviceCode("");setNotice("Đã tạo mã thiết bị. Sao chép và tự gửi cho Server Owner qua Zalo.");}catch(err){setError(err instanceof Error?err.message:"Không tạo được mã thiết bị.");}finally{setBusy(false);}}}>Lấy thiết bị</button>
+            {issuedDeviceCode&&<div className="stack"><code style={{overflowWrap:"anywhere",padding:10,border:"1px solid var(--line)",borderRadius:8}}>{issuedDeviceCode}</code><button type="button" className="plain" onClick={()=>{void navigator.clipboard.writeText(issuedDeviceCode);setNotice("Đã sao chép mã thiết bị.");}}>Sao chép mã thiết bị</button></div>}
+          </div>
           <form onSubmit={login} className="stack">
-            <label>Email
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="username" required />
-            </label>
-            <label>Mật khẩu
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
-            </label>
+            {loginMode === "ssh" ? <>
+              <label>Loại tài khoản SSH
+                <select value={sshRole} onChange={e=>{setSshRole(e.target.value as "server"|"owner");setSshLoginCode("");}}>
+                  <option value="server">Server Owner</option>
+                  <option value="owner">Owner</option>
+                </select>
+              </label>
+              {sshRole === "owner" && <label>Username Owner
+                <input type="text" value={sshUsername} onChange={e=>setSshUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
+              </label>}
+              <label>Mã đăng nhập 8 số từ Termux
+                <input inputMode="numeric" maxLength={8} value={sshLoginCode} onChange={e=>setSshLoginCode(e.target.value.replace(/\\D/g,"").slice(0,8))} placeholder="00000000" autoComplete="one-time-code" required/>
+              </label>
+              <p className="tiny muted">Trong Termux, chọn key tương ứng rồi chạy Đăng nhập MR0C Manager. Nhập mã được tạo trong 2 phút.</p>
+            </> : loginMode === "device" ? <>
+              <label>Loại tài khoản
+                <select value={deviceRole} onChange={e=>{setDeviceRole(e.target.value as "server"|"owner");setDeviceRequestId("");setDeviceCode("");}}>
+                  <option value="server">Server Owner</option>
+                  <option value="owner">Owner</option>
+                </select>
+              </label>
+              {deviceRole === "owner" && <label>Username Owner
+                <input type="text" value={deviceUsername} onChange={e=>setDeviceUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
+              </label>}
+              <label>Gmail đã đăng ký nhận mã
+                <input type="email" value={deviceEmail} onChange={e=>setDeviceEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="email" required/>
+              </label>
+              <label>Device ID được cấp
+                <input value={deviceId} onChange={e=>setDeviceId(e.target.value.trim().toUpperCase())} placeholder="MR0C-..." autoComplete="off" required/>
+              </label>
+              <label>Public Key SSH Ed25519 (lấy từ Termux → Public Key Viewer)
+                <textarea value={sshPublicKey} onChange={e=>setSshPublicKey(e.target.value)} placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..." rows={3} required/>
+              </label>
+              <p className="tiny muted">{deviceRole === "server" ? "Server Owner dùng Device ID do website cấp, Gmail phải trùng MR0C_ROOT_AUTH_EMAIL." : "Owner cần gửi Device ID cho Server Owner duyệt trước khi xác minh Gmail."} Public Key Ed25519 được dùng để đăng ký khóa của thiết bị.</p>
+              {!deviceRequestId && <button type="button" className="plain" disabled={busy||!deviceId.trim()} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã OTP đã được gửi đến Gmail.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
+              {deviceRequestId && <>
+                <label>Mã xác minh 6 số
+                  <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
+                </label>
+                <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
+              </>}
+              <p className="tiny muted">Mã chỉ gửi đến Gmail đã đăng ký với Server Owner hoặc Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
+            </> : <>
+              <label>Tên đăng nhập Modder
+                <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
+              </label>
+              <label>Mật khẩu Modder
+                <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required/>
+              </label>
+            </>}
             {error && <p className="error">{error}</p>}
-            <button className="primary full" disabled={busy}>{busy ? "Đang đăng nhập..." : "Đăng nhập"}</button>
-            <button type="button" className="plain full" disabled={busy || !email.trim()} onClick={requestPasswordReset}>Quên mật khẩu?</button>
+            <button className="primary full" disabled={busy}>
+              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 6 số") : "Đăng nhập Modder"}
+            </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
           {notice && <p className="success">{notice}</p>}
