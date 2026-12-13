@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import { createClient as createSupabaseClient, type User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -14,19 +14,16 @@ export async function POST(request: NextRequest) {
   }
 
   const accessToken = typeof body.access_token === "string" ? body.access_token : "";
+  const db = createServiceClient();
   let user: User | null = null;
   let accessTokenForClaims = accessToken;
 
   if (accessToken) {
-    // Verify the freshly-issued browser token directly. This avoids depending on
-    // the SSR cookie being visible to this immediately-following route request.
-    const tokenClient = createSupabaseClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-    const { data, error } = await tokenClient.auth.getUser(accessToken);
+    // Validate the browser-issued JWT against Supabase Auth using the project's
+    // server-side service credential, not a potentially stale public anon key.
+    const { data, error } = await db.auth.getUser(accessToken);
     if (error || !data.user) {
+      console.error("[ssh/complete] Supabase access-token verification failed:", error?.message ?? "user_not_found");
       return NextResponse.json({ error: "Access Token Supabase không hợp lệ. Hãy đăng nhập lại." }, { status: 401 });
     }
     user = data.user;
@@ -55,7 +52,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Phiên đăng nhập không có mã session hợp lệ." }, { status: 401 });
   }
 
-  const db = createServiceClient();
   const tokenHash = createHash("sha256").update(grantToken).digest("hex");
   const { data: grant, error: grantError } = await db.from("manager_ssh_login_grants")
     .select("id,user_id,role,key_fingerprint,device_id_hash,monitor_token_hash,expires_at,used_at").eq("token_hash", tokenHash).maybeSingle();
