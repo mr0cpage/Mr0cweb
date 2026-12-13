@@ -65,9 +65,24 @@ export default function AdminCenter({ products, activeTab, onTabChange, hideNavi
    try{const res=await fetch("/api/admin-center/groups/"+encodeURIComponent(selectedGroup)+"/keys?license_id="+encodeURIComponent(licenseId),{method:"DELETE"});const d=await res.json();if(!res.ok)throw new Error(d.error||"Không gỡ được License.");setNotice("Đã gỡ License khỏi nhóm.");await selectGroup(selectedGroup);}
    catch(e){setNotice(e instanceof Error?e.message:"Gỡ License thất bại.");}finally{setBusy(false);}
  }
- const input=(key:string,placeholder:string,type="text")=><input style={field} type={type} placeholder={placeholder} value={form[key]||""} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/>;
- const productSelect=<select style={field} value={product} onChange={e=>setProduct(e.target.value)}>{products.map(p=><option key={p.id} value={p.product_id}>{p.name}</option>)}</select>;
+ const input=(key:string,placeholder:string,type="text")=><label style={{display:"grid",gap:6,color:"var(--text2)",fontSize:12,fontWeight:600}}>{placeholder}<input style={field} type={type} aria-label={placeholder} required={!["rate_limit_per_minute","scopes","description","notes"].includes(key)} placeholder={"Nhập "+placeholder.toLocaleLowerCase("vi-VN")} value={form[key]||""} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/></label>;
+ const productSelect=<label style={{display:"grid",gap:6,color:"var(--text2)",fontSize:12,fontWeight:600}}>Sản phẩm áp dụng<select style={field} value={product} onChange={e=>setProduct(e.target.value)}>{products.map(p=><option key={p.id} value={p.product_id}>{p.name}</option>)}</select></label>;
+ const tabInfo:Record<string,{title:string;description:string}>={
+  security:{title:"Nhật ký bảo mật",description:"Các sự kiện bảo mật được hệ thống ghi nhận; thông tin IP nhạy cảm không hiển thị tại đây."},
+  releases:{title:"Phiên bản sản phẩm",description:"Tạo bản phát hành mới và đặt phiên bản hiện hành cho sản phẩm đã chọn."},
+  api:{title:"Khóa API",description:"Tạo khóa truy cập API với giới hạn tốc độ và phạm vi quyền. Mã bí mật chỉ hiển thị một lần."},
+  webhooks:{title:"Webhook",description:"Kết nối máy chủ nhận sự kiện từ MR0C. Chỉ sử dụng địa chỉ HTTPS công khai và kiểm tra bằng nút gửi thử."},
+  deliveries:{title:"Lịch sử gửi Webhook",description:"Kiểm tra phản hồi HTTP, số lần thử và gửi lại các sự kiện thất bại."},
+  tasks:{title:"Lịch tự động",description:"Lên lịch sao lưu, dọn dữ liệu hoặc báo cáo bằng biểu thức cron 5 trường."},
+  groups:{title:"Nhóm Key",description:"Tạo nhóm để phân loại Key và thêm hoặc gỡ thành viên theo danh sách."},
+  categories:{title:"Danh mục sản phẩm",description:"Tạo danh mục để tổ chức các sản phẩm trong hệ thống."},
+  flags:{title:"Cờ tính năng",description:"Bật hoặc tắt cấu hình tính năng theo sản phẩm. Ứng dụng đích cần tích hợp đọc cờ này để áp dụng."},
+  changelog:{title:"Lịch sử cập nhật",description:"Đăng các ghi chú phiên bản để lưu lại thay đổi của hệ thống."},
+  approvals:{title:"Yêu cầu xác nhận",description:"Xem yêu cầu đang chờ duyệt, kiểm tra lý do và ghi chú trước khi chấp thuận hoặc từ chối."},
+  system:{title:"Tình trạng hệ thống",description:"Số lượng bản ghi theo từng nhóm dữ liệu quản trị."}
+ };
  return <section style={{display:"grid",gap:12}}>
+  <div className="manager-module-heading"><div><span>MR0C / CONTROL CENTER</span><h2>{tabInfo[tab]?.title||"Trung tâm quản trị"}</h2><p>{tabInfo[tab]?.description||"Cấu hình và theo dõi các dịch vụ quản trị."}</p></div><button type="button" style={btn} disabled={busy} onClick={()=>void load()}>{busy?"Đang tải...":"Làm mới dữ liệu"}</button></div>
   {!hideNavigation && <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{tabs.map(([id,name])=><button key={id} style={{...btn,background:tab===id?"var(--blue2)":"var(--panel2)",border:"1px solid var(--line2)"}} onClick={()=>changeTab(id)}>{name}</button>)}</div>}
   {notice&&<div role="status" style={box}>{notice}{secret&&<div><b>Hãy lưu mã bí mật ngay, mã này chỉ hiển thị một lần:</b><code style={{display:"block",overflowWrap:"anywhere"}}>{secret}</code><button style={btn} onClick={()=>void navigator.clipboard.writeText(secret)}>Sao chép mã bí mật</button></div>}</div>}
   {tab==="system"&&<div style={box}><h3>Tổng quan hệ thống</h3>{Object.entries(counts).map(([k,v])=><div key={k} style={{display:"flex",justifyContent:"space-between",borderBottom:"1px solid var(--line)",padding:6}}><span>{({security_events:"Sự kiện bảo mật",product_releases:"Phiên bản",api_access_keys:"Khóa API",webhook_endpoints:"Webhook",scheduled_tasks:"Lịch tự động",license_key_groups:"Nhóm giấy phép",product_categories:"Danh mục",product_feature_flags:"Cờ tính năng",mroc_changelog:"Bản cập nhật",admin_approval_requests:"Yêu cầu duyệt"} as Record<string,string>)[k]||k}</span><b>{v}</b></div>)}</div>}
