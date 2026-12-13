@@ -18,6 +18,9 @@ export default function OwnerManager() {
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
   const [authEmail,setAuthEmail]=useState("");
+  const [ownerPassword,setOwnerPassword]=useState("");
+  const [passwordEditId,setPasswordEditId]=useState("");
+  const [replacementPassword,setReplacementPassword]=useState("");
   const [grants,setGrants]=useState<string[]>(["chat.use","products.view"]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
@@ -39,9 +42,9 @@ export default function OwnerManager() {
   async function createOwner(){
     setBusy(true);setNotice("");
     try{
-      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,auth_email:authEmail,delegated_permissions:grants})});
-      setUsername("");setDisplayName("");setAuthEmail("");setGrants(["chat.use","products.view"]);
-      setNotice("Đã tạo Owner. Gmail đã được gắn với tài khoản để nhận mã xác minh thiết bị.");
+      await request("/api/owners",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,display_name:displayName,auth_email:authEmail,password:ownerPassword,delegated_permissions:grants})});
+      setUsername("");setDisplayName("");setAuthEmail("");setOwnerPassword("");setGrants(["chat.use","products.view"]);
+      setNotice("Đã tạo Owner. Gmail được dùng để xác minh thiết bị; Owner cũng có thể đăng nhập bằng Username và mật khẩu.");
       await load();
     }catch(error){setNotice(error instanceof Error?error.message:"Không tạo được Owner.");}
     finally{setBusy(false);}
@@ -67,10 +70,11 @@ export default function OwnerManager() {
       <label>Username Owner<input style={field} value={username} onChange={e=>setUsername(e.target.value)} placeholder="owner_01" autoComplete="off"/></label>
       <label>Tên hiển thị<input style={field} value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Tên Owner"/></label>
       <label>Gmail nhận mã xác minh<input type="email" style={field} value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="owner@gmail.com" autoComplete="email"/></label>
+      <label>Mật khẩu đăng nhập Owner<input type="password" style={field} value={ownerPassword} onChange={e=>setOwnerPassword(e.target.value)} placeholder="Ít nhất 8 ký tự" autoComplete="new-password"/></label>
       <div><b>Quyền Owner được phép giao cho Modder</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8,marginTop:8}}>
         {permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:8,alignItems:"center",fontSize:13}}><input type="checkbox" checked={grants.includes(id)} onChange={e=>setGrants(current=>e.target.checked?[...current,id]:current.filter(x=>x!==id))}/>{label}</label>)}
       </div></div>
-      <button style={button} disabled={busy||!username.trim()||!displayName.trim()||!authEmail.trim()} onClick={()=>void createOwner()}>{busy?"Đang xử lý...":"Tạo tài khoản Owner"}</button>
+      <button style={button} disabled={busy||!username.trim()||!displayName.trim()||!authEmail.trim()||ownerPassword.length<8} onClick={()=>void createOwner()}>{busy?"Đang xử lý...":"Tạo tài khoản Owner"}</button>
       {notice&&<p role="status" style={{margin:0}}>{notice}</p>}
     </div>
     <div style={panel}>
@@ -85,12 +89,14 @@ export default function OwnerManager() {
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:7}}>{permissions.map(([id,label])=><label key={id} style={{display:"flex",gap:7,alignItems:"center",fontSize:12}}><input type="checkbox" checked={(ownerGrants[owner.user_id]||owner.delegated_permissions||[]).includes(id)} onChange={e=>setOwnerGrants(current=>({...current,[owner.user_id]:e.target.checked?[...(current[owner.user_id]||owner.delegated_permissions||[]),id]:(current[owner.user_id]||owner.delegated_permissions||[]).filter(x=>x!==id)}))}/>{label}</label>)}</div>
         <button style={{...button,justifySelf:"start"}} disabled={busy} onClick={()=>void patch(owner,{delegated_permissions:ownerGrants[owner.user_id]||owner.delegated_permissions})}>Lưu quyền Owner</button>
+        <button style={{...button,justifySelf:"start",background:"var(--panel2)",color:"var(--text)"}} disabled={busy} onClick={()=>{setPasswordEditId(owner.user_id);setReplacementPassword("");}}>Đặt lại mật khẩu đăng nhập</button>
         {editId===owner.user_id?<div style={{display:"grid",gap:7}}>
           <input type="email" style={field} value={replacementEmail} onChange={e=>setReplacementEmail(e.target.value)} placeholder="Gmail mới"/>
           <div style={{display:"flex",gap:7}}><button style={button} disabled={busy||!replacementEmail.trim()} onClick={()=>void patch(owner,{auth_email:replacementEmail}).then(()=>{setEditId("");setReplacementEmail("");})}>Lưu Gmail</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>setEditId("")}>Hủy</button></div>
         </div>:<button style={{...button,justifySelf:"start",background:"var(--panel2)",color:"var(--text)"}} onClick={()=>{setEditId(owner.user_id);setReplacementEmail(owner.auth_email||"");}}>Đổi Gmail xác minh</button>}
       </article>)}
       {!owners.length&&<p style={{color:"var(--text2)"}}>Chưa có Owner nào.</p>}
+      {passwordEditId&&<div style={{...panel,marginTop:8}}><b>Đặt mật khẩu mới cho Owner</b><input type="password" style={field} value={replacementPassword} onChange={e=>setReplacementPassword(e.target.value)} placeholder="Mật khẩu mới (ít nhất 8 ký tự)" autoComplete="new-password"/><div style={{display:"flex",gap:7,flexWrap:"wrap"}}><button style={button} disabled={busy||replacementPassword.length<8} onClick={async()=>{const target=owners.find(x=>x.user_id===passwordEditId);if(target){await patch(target,{password:replacementPassword});setPasswordEditId("");setReplacementPassword("");}}}>Lưu mật khẩu mới</button><button style={{...button,background:"var(--panel2)",color:"var(--text)"}} onClick={()=>{setPasswordEditId("");setReplacementPassword("");}}>Hủy</button></div></div>}
     </div>
   </section>;
 }
