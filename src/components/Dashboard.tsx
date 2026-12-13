@@ -1250,7 +1250,7 @@ export default function Dashboard() {
             </>}
             {error && <p className="error">{error}</p>}
             <button className="primary full" disabled={busy}>
-              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 6 số") : "Đăng nhập Modder"}
+              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 6 số") : "Đăng nhập bằng Email / Username + mật khẩu"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
