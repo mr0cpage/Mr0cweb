@@ -242,7 +242,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const authRole = (session as any)?.user?.app_metadata?.role;
-    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending) return;
+    if (!session || authRole !== "admin" || sshLoginPending) return;
     let active = true;
     let loggingOut = false;
     const checkSshSession = async () => {
@@ -560,9 +560,9 @@ export default function Dashboard() {
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
         const { data: passwordSession, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
         if (err) throw err;
-        if (passwordSession.user?.app_metadata?.role !== "admin_sub") {
+        if (!["admin_sub","admin_owner"].includes(String(passwordSession.user?.app_metadata?.role || ""))) {
           await supabase.auth.signOut();
-          throw new Error("Chỉ tài khoản Modder được đăng nhập bằng mật khẩu.");
+          throw new Error("Tài khoản không hỗ trợ đăng nhập bằng mật khẩu.");
         }
       } else if (loginMode === "ssh") {
         const response = await fetch("/api/auth/ssh/exchange", {
@@ -1187,11 +1187,11 @@ export default function Dashboard() {
           <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
-          <p className="muted">Đăng nhập bằng email và mật khẩu tài khoản đã được cấp trong Supabase.</p>
+          <p className="muted">Đăng nhập bằng SSH Key, Device ID + Gmail OTP hoặc Username + mật khẩu.</p>
           <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
             <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key · Owner</button>
             <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID + Gmail OTP</button>
-            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
+            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Owner / Modder · Mật khẩu</button>
           </div>
           <div className="stack" style={{marginBottom:14}}>
             <button type="button" className="plain" disabled={busy} onClick={async()=>{setBusy(true);setError("");setNotice("");try{const res=await fetch("/api/auth/device/enrollment",{method:"POST"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Không tạo được mã.");setIssuedDeviceCode(data.device_code);setDeviceId(data.device_code);setDeviceRequestId("");setDeviceCode("");setNotice("Đã tạo mã thiết bị. Sao chép và tự gửi cho Server Owner qua Zalo.");}catch(err){setError(err instanceof Error?err.message:"Không tạo được mã thiết bị.");}finally{setBusy(false);}}}>Lấy thiết bị</button>
