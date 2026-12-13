@@ -117,7 +117,7 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password">("ssh");
+  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password">("device");
   const [sshRole, setSshRole] = useState<"server"|"owner">("server");
   const [sshUsername, setSshUsername] = useState("");
   const [sshLoginCode, setSshLoginCode] = useState("");
@@ -1185,7 +1185,7 @@ export default function Dashboard() {
           </p>
           <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
             <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key · Owner</button>
-            <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Kích hoạt SSH Key</button>
+            <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID + Gmail OTP</button>
             <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Modder · Mật khẩu</button>
           </div>
           <div className="stack" style={{marginBottom:14}}>
@@ -1220,13 +1220,13 @@ export default function Dashboard() {
               <label>Gmail đã đăng ký nhận mã
                 <input type="email" value={deviceEmail} onChange={e=>setDeviceEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="email" required/>
               </label>
-              <label>Mã thiết bị được cấp
+              <label>Device ID được cấp
                 <input value={deviceId} onChange={e=>setDeviceId(e.target.value.trim().toUpperCase())} placeholder="MR0C-..." autoComplete="off" required/>
               </label>
               <label>Public Key SSH Ed25519 (lấy từ Termux → Public Key Viewer)
                 <textarea value={sshPublicKey} onChange={e=>setSshPublicKey(e.target.value)} placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..." rows={3} required/>
               </label>
-              <p className="tiny muted">Mã thiết bị được tạo trên website. Hãy gửi mã cho Server Owner qua Zalo để được duyệt, sau đó nhập mã này vào Termux.</p>
+              <p className="tiny muted">{deviceRole === "server" ? "Server Owner dùng Device ID do website cấp, Gmail phải trùng MR0C_ROOT_AUTH_EMAIL." : "Owner cần gửi Device ID cho Server Owner duyệt trước khi xác minh Gmail."} Public Key Ed25519 được dùng để đăng ký khóa của thiết bị.</p>
               {!deviceRequestId && <button type="button" className="plain" disabled={busy||!deviceId.trim()} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã OTP đã được gửi đến Gmail.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
               {deviceRequestId && <>
                 <label>Mã xác minh 6 số
@@ -1245,7 +1245,7 @@ export default function Dashboard() {
             </>}
             {error && <p className="error">{error}</p>}
             <button className="primary full" disabled={busy}>
-              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Kích hoạt SSH Key" : "Gửi mã Gmail") : "Đăng nhập Modder"}
+              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 6 số") : "Đăng nhập Modder"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
