@@ -1276,6 +1276,14 @@ export default function Dashboard() {
                 ? "MR0C / CREATIVE ECOSYSTEM"
                 : tab === "news"
                 ? "MR0C COMMUNITY / BẢNG TIN"
+                : tab === "workspace"
+                ? "MR0C / WORKSPACE"
+                : tab === "featureSuite"
+                ? "MR0C / FEATURE SUITE"
+                : tab === "owners"
+                ? "QUẢN TRỊ / OWNER"
+                : tab === "modders"
+                ? "QUẢN TRỊ / MODDER"
                 : tab === "support"
                 ? "HỖ TRỢ / QUẢN LÝ TICKET"
                 : tab === "internal"
@@ -1313,6 +1321,16 @@ export default function Dashboard() {
                 ? "MR0C Creative Ecosystem"
                 : tab === "news"
                 ? "Bảng tin MR0C"
+                : tab === "workspace"
+                ? "Không gian làm việc"
+                : tab === "featureSuite"
+                ? "Bộ tính năng mở rộng"
+                : tab === "owners"
+                ? "Quản lý Owner"
+                : tab === "modders"
+                ? "Quản lý Modder"
+                : tab === "overview"
+                ? "Tổng quan hệ thống"
                 : tab === "support"
                 ? "Ticket Support"
                 : tab === "internal"
@@ -1345,6 +1363,7 @@ export default function Dashboard() {
               devices: "Xem thiết bị đã liên kết với Key và quản lý quyền truy cập thiết bị.",
               expansion: "Công cụ vận hành, khách hàng, gói dịch vụ và dữ liệu kinh doanh.",
               featureSuite: "Quản lý các nhóm tính năng mở rộng của MR0C.",
+              workspace: "Không gian làm việc riêng cho bảng công việc, checklist, thông báo và tài nguyên.",
               platform: "Quản lý tài nguyên developer, tích hợp, dữ liệu và nội dung.",
               admin: "Trung tâm cấu hình, vận hành và kiểm soát hệ thống MR0C.",
               guide: "Tài liệu hướng dẫn tích hợp và sử dụng các chức năng MR0C.",
@@ -1352,8 +1371,10 @@ export default function Dashboard() {
               news: "Đăng tải và theo dõi thông báo, cập nhật và sự kiện.",
               support: "Tiếp nhận, phân công và xử lý yêu cầu hỗ trợ.",
               internal: "Trao đổi và phối hợp công việc trong nhóm nội bộ.",
-              owners: "Quản lý tài khoản Owner và quyền được ủy quyền.",
-              modders: "Quản lý tài khoản Modder và trạng thái hoạt động.",
+              owners: "Quản lý tài khoản Owner, trạng thái và phạm vi quyền được ủy quyền.",
+              plugins: "Duyệt, cài đặt và quản lý các tiện ích mở rộng được hỗ trợ.",
+              database: "Xem cấu trúc bảng và thông tin schema ở chế độ kiểm tra.",
+              modders: "Quản lý tài khoản Modder, trạng thái và quyền truy cập liên quan.",
               subadmins: "Quản lý tài khoản quản trị cấp dưới và quyền truy cập."
             } as Record<string, string>)[tab] || "Khu vực quản lý và cấu hình hệ thống."}</p>
           </div>
@@ -2363,7 +2384,7 @@ export default function Dashboard() {
               </div>
 
               <div className="toolbar">
-                <div><h2>Danh sách License và trạng thái link</h2><p className="muted">Chỉ các key chưa có bản ghi Shortlink mới nằm trong nhóm chưa liên kết.</p></div>
+                <div><h2>Danh sách Key và trạng thái link</h2><p className="muted">Chỉ các key chưa có bản ghi Shortlink mới nằm trong nhóm chưa liên kết.</p></div>
               </div>
               <div className="filters">
                 <div className="search-box"><Search size={16} /><input placeholder="Tìm Key..." value={shortlinkQuery} onChange={(e) => setShortlinkQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadShortlinks()} /></div>
@@ -2373,7 +2394,7 @@ export default function Dashboard() {
                 <button type="button" className="secondary" onClick={loadShortlinks}><RefreshCw size={15} /> Làm mới</button>
               </div>
               <div className="table-wrap">
-                <table><thead><tr><th>Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
+                <table><thead><tr><th>Key</th><th>Trạng thái Key</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {shortlinkRows.length === 0 && <tr><td colSpan={7}><div className="empty">Không có dữ liệu phù hợp.</div></td></tr>}
                     {shortlinkRows.map((row) => <tr key={row.id}>
