@@ -42,9 +42,12 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
       - name: Build Production
-        run: vercel build --prod --scope "$VERCEL_ORG_ID"
+        run: |
+          node -e 'const v=process.env.NEXT_PUBLIC_SUPABASE_URL||""; const u=new URL(v); if(!["http:","https:"].includes(u.protocol)) process.exit(1); console.log("Supabase URL build config: valid ("+u.hostname+")");'
+          vercel build --prod --scope "$VERCEL_ORG_ID"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_SUPABASE_URL: https://gjfveyjqzsyymgiycmpr.supabase.co
 
       - name: Deploy Production
         run: vercel deploy --prebuilt --prod --scope "$VERCEL_ORG_ID"
