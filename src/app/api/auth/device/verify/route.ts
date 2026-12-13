@@ -32,7 +32,7 @@ export async function POST(request:NextRequest){
   await db.from("manager_device_auth_requests").update({attempts:row.attempts+1}).eq("id",row.id).eq("attempts",row.attempts);
   return NextResponse.json({error:"Mã xác minh không đúng."},{status:401});
  }
- const {data:consumed}=await db.from("manager_device_auth_requests").update({used_at:new Date().toISOString()}).eq("id",row.id).is("used_at",null).lt("expires_at",new Date(Date.now()+1).toISOString()).select("id").maybeSingle();
+ const {data:consumed}=await db.from("manager_device_auth_requests").update({used_at:new Date().toISOString()}).eq("id",row.id).is("used_at",null).gt("expires_at",new Date().toISOString()).select("id").maybeSingle();
  if(!consumed)return NextResponse.json({error:"Mã đã được sử dụng."},{status:409});
 
  const {data:userData,error:userError}=await db.auth.admin.getUserById(row.user_id);
