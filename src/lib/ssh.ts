@@ -24,7 +24,7 @@ export function parseEd25519PublicKey(value: string): {
   normalized: string;
   blob: Buffer;
 } {
-  const parts = value.trim().split(/\\s+/);
+  const parts = value.trim().split(/\s+/);
   if (parts.length < 2 || parts[0] !== "ssh-ed25519") throw new Error("Chỉ hỗ trợ SSH public key dạng ssh-ed25519.");
   const blob = Buffer.from(parts[1], "base64");
   const algorithm = readSshString(blob, 0);
@@ -43,9 +43,9 @@ function decodeOpenSshSignature(signatureBase64: string): Buffer {
   const text = outer.toString("utf8");
   if (text.startsWith("-----BEGIN SSH SIGNATURE-----")) {
     const body = text
-      .replace(/^-----BEGIN SSH SIGNATURE-----\\s*/, "")
-      .replace(/\\s*-----END SSH SIGNATURE-----\\s*$/, "")
-      .replace(/\\s+/g, "");
+      .replace(/^-----BEGIN SSH SIGNATURE-----\s*/, "")
+      .replace(/\s*-----END SSH SIGNATURE-----\s*$/, "")
+      .replace(/\s+/g, "");
     return Buffer.from(body, "base64");
   }
   return outer;
