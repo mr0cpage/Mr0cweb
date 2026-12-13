@@ -71,7 +71,7 @@ export async function requireAdmin(permission?: string) {
     const permissions = Array.isArray(profile.permissions) ? profile.permissions.filter((x: unknown): x is string => typeof x === "string") : [];
     const implied: Record<string, string[]> = {
       "keys.view":["keys.manage"], "products.view":["products.manage"], "devices.view":["devices.manage"],
-      "getkey.view":["getkey.manage"], "shortlinks.view":["shortlinks.manage"], "support.chat":["support.manage"], "support.chat":["support.manage"]
+      "getkey.view":["getkey.manage"], "shortlinks.view":["shortlinks.manage"], "support.chat":["support.manage"]
     };
     if (permission === "approvals.review") return { response: NextResponse.json({ error: "Chỉ Server Owner mới được duyệt yêu cầu." }, { status: 403 }), admin: null as null };
     const granted = permission === "approvals.request" || permission === "security.view" || permissions.includes(permission) || permissions.includes("*") || (implied[permission] || []).some(p => permissions.includes(p));
