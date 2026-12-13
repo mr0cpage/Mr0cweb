@@ -56,7 +56,8 @@ export async function requireAdmin(permission?: string) {
   }
 
   if (user.app_metadata?.role === "admin_owner") {
-    if (!(await hasDeviceSession("owner"))) return { response: NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị xóa hoặc phiên đã bị thu hồi." }, { status: 403 }), admin: null as null };
+    const { data: ownerSession } = await db.from("manager_ssh_sessions").select("session_id").eq("session_id", sessionId).eq("user_id", user.id).eq("role", "owner").maybeSingle();
+    if (ownerSession && !(await hasDeviceSession("owner"))) return { response: NextResponse.json({ error: "Phiên SSH của Owner đã hết hạn hoặc bị thu hồi." }, { status: 403 }), admin: null as null };
     if (!permission) {
       return { response: NextResponse.json({ error: "Chỉ Chủ server mới có quyền thực hiện thao tác này." }, { status: 403 }), admin: null as null };
     }
