@@ -575,9 +575,14 @@ export default function Dashboard() {
         setSshLoginPending(true);
         const { error: authError } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
         if (authError) { setSshLoginPending(false); throw authError; }
+        const { data: { session: verifiedSession }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !verifiedSession?.access_token) {
+          await supabase.auth.signOut(); setSshLoginPending(false);
+          throw new Error("Supabase không lưu được phiên đăng nhập vừa xác minh.");
+        }
         const completeResponse = await fetch("/api/auth/ssh/complete", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ grant_token: data.grant_token })
+          body: JSON.stringify({ grant_token: data.grant_token, access_token: verifiedSession.access_token })
         });
         const completeData = await completeResponse.json().catch(() => ({}));
         if (!completeResponse.ok) {
@@ -607,9 +612,14 @@ export default function Dashboard() {
         setSshLoginPending(true);
         const {error:authError}=await supabase.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
         if(authError){setSshLoginPending(false);throw authError;}
+        const {data:{session:verifiedSession},error:sessionError}=await supabase.auth.getSession();
+        if(sessionError||!verifiedSession?.access_token){
+          await supabase.auth.signOut();setSshLoginPending(false);
+          throw new Error("Supabase không lưu được phiên đăng nhập vừa xác minh.");
+        }
         const completeResponse=await fetch("/api/auth/ssh/complete",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({grant_token:data.grant_token})
+          body:JSON.stringify({grant_token:data.grant_token,access_token:verifiedSession.access_token})
         });
         const completeData=await completeResponse.json().catch(()=>({}));
         if(!completeResponse.ok){await supabase.auth.signOut();setSshLoginPending(false);throw new Error(completeData.error||"Không kích hoạt được phiên thiết bị.");}
