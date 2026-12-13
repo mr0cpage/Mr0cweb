@@ -187,10 +187,10 @@ export default function Dashboard() {
   const [genResults, setGenResults] = useState<GenerateResult[]>([]);
   const [genWarning, setGenWarning] = useState("");
 
-  // Bulk delete (Danh sách giấy phép tab)
+  // Bulk delete (Danh sách Key tab)
   const [selectedKeyIds, setSelectedKeyIds] = useState<Set<string>>(new Set());
 
-  // Tạo giấy phép hàng loạt
+  // Tạo Key hàng loạt
   const [bulkQuantity, setBulkQuantity] = useState("10");
   const [bulkProducts, setBulkProducts] = useState<string[]>([]);
   const [bulkDeviceLimit, setBulkDeviceLimit] = useState("1");
@@ -1129,7 +1129,7 @@ export default function Dashboard() {
           className={"nav" + (tab === "overview" || tab === "keys" ? " active" : "")}
           onClick={() => navTo("keys")}
         >
-          <Layers3 size={17} /> Danh sách giấy phép
+          <Layers3 size={17} /> Danh sách Key
         </button>
         )}
         {hasPermission("products.view") && (
@@ -1147,7 +1147,7 @@ export default function Dashboard() {
           className={"nav" + (tab === "bulk" ? " active" : "")}
           onClick={() => navTo("bulk")}
         >
-          <Layers3 size={17} /> Tạo giấy phép hàng loạt
+          <Layers3 size={17} /> Tạo Key hàng loạt
         </button>
         )}
         {hasPermission("devices.view") && (
@@ -1328,7 +1328,7 @@ export default function Dashboard() {
                 : tab === "products"
                 ? "Quản lý sản phẩm"
                 : tab === "bulk"
-                  ? "Tạo giấy phép hàng loạt"
+                  ? "Tạo Key hàng loạt"
                   : tab === "devices"
                     ? "Quản lý thiết bị"
                     : tab === "guide"
@@ -1390,7 +1390,7 @@ export default function Dashboard() {
 
               <div className="toolbar">
                 <div>
-                  <h2>Danh sách giấy phép</h2>
+                  <h2>Danh sách Key</h2>
                   <p className="muted">
                     Tạo và kiểm soát quyền sử dụng theo từng sản phẩm.
                   </p>
