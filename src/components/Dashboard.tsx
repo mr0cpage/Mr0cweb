@@ -2869,6 +2869,12 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Global page scroll controls */}
+      <div aria-label="Điều hướng trang" style={{position:"fixed",right:18,bottom:"max(22px, env(safe-area-inset-bottom))",zIndex:120,display:"grid",gap:8}}>
+        <button type="button" aria-label="Cuộn lên" title="Cuộn lên" onClick={() => window.scrollBy({top:-Math.max(window.innerHeight*0.8,400),behavior:"smooth"})} style={{width:46,height:46,borderRadius:14,border:"1px solid var(--line2)",background:"var(--panel)",color:"var(--text)",boxShadow:"0 6px 24px rgba(0,0,0,.24)",fontSize:23,fontWeight:800,cursor:"pointer"}}>↑</button>
+        <button type="button" aria-label="Cuộn xuống" title="Cuộn xuống" onClick={() => window.scrollBy({top:Math.max(window.innerHeight*0.8,400),behavior:"smooth"})} style={{width:46,height:46,borderRadius:14,border:"1px solid var(--line2)",background:"var(--panel)",color:"var(--text)",boxShadow:"0 6px 24px rgba(0,0,0,.24)",fontSize:23,fontWeight:800,cursor:"pointer"}}>↓</button>
+      </div>
+
       {/* Edit limit modal */}
       {editLimitKey && (
         <div className="modal-backdrop" onClick={() => setEditLimitKey(null)}>
