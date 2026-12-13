@@ -2782,7 +2782,7 @@ export default function Dashboard() {
             }}
           />}
           {tab === "news" && <NewsBoard />}
-          {tab === "support" && <SupportHub />}
+          {tab === "support" && <SupportHub canChat={isOwner || access?.permissions.includes("support.chat") === true || access?.permissions.includes("support.manage") === true} canDelete={isOwner || access?.permissions.includes("support.delete") === true} />}
           {tab === "internal" && <InternalHub mode="chat" initialProfileOpen={openIdentityProfile} />}
           {tab === "owners" && isOwner && <OwnerManager />}
           {tab === "modders" && canManageModders && <InternalHub mode="accounts" />}
