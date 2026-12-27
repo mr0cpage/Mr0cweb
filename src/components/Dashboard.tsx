@@ -1433,17 +1433,17 @@ export default function Dashboard() {
         </button>
         )}
         {isOwner && (
+          <a className="nav" href="/reset-key-settings" style={{ textDecoration: "none" }}>
+            <KeyRound size={17} /> Cấu hình email Reset Key
+          </a>
+        )}
+        {isOwner && (
         <button
           type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
-          {isOwner && (
-          <a className="nav" href="/reset-key-settings" style={{ textDecoration: "none" }}>
-            <KeyRound size={17} /> Cấu hình email Reset Key
-          </a>
-        )}
-        <ShieldCheck size={17} /> Quản lý
+          <ShieldCheck size={17} /> Quản lý
         </button>
         )}
         {hasPermission("keys.view") && (
