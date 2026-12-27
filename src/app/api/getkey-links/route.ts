@@ -6,7 +6,7 @@ function validLink(value: string) {
   try {
     const u = new URL(value);
     return (u.protocol === "https:" || u.protocol === "http:") &&
-      (u.hostname === "link4m.com" || u.hostname.endsWith(".link4m.com") || u.hostname === "link4m.co" || u.hostname.endsWith(".link4m.co") || u.hostname === "link4m.org" || u.hostname.endsWith(".link4m.org"));
+      (u.hostname === "link4m.com" || u.hostname.endsWith(".link4m.com") || u.hostname === "link4m.co" || u.hostname.endsWith(".link4m.co") || u.hostname === "link4m.org" || u.hostname.endsWith(".link4m.org") || u.hostname === "link4m.net" || u.hostname.endsWith(".link4m.net"));
   } catch { return false; }
 }
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const productId = typeof body.product_id === "string" ? body.product_id.trim().toLowerCase() : "";
   const links = Array.isArray(body.links) ? body.links.map((x: unknown) => typeof x === "string" ? x.trim() : "").filter(Boolean) : [];
   if (!productId || !links.length || links.length > 1000) return NextResponse.json({ error: "Chọn sản phẩm và nhập từ 1 đến 1000 link." }, { status: 400 });
-  if (links.some((x: string) => !validLink(x))) return NextResponse.json({ error: "Chỉ chấp nhận URL Link4m hợp lệ (link4m.com hoặc link4m.co)." }, { status: 400 });
+  if (links.some((x: string) => !validLink(x))) return NextResponse.json({ error: "Chỉ chấp nhận URL Link4m hợp lệ (link4m.com, link4m.co, link4m.org hoặc link4m.net)." }, { status: 400 });
   if (new Set(links).size !== links.length) return NextResponse.json({ error: "Danh sách có link bị trùng." }, { status: 400 });
   const db = gate.admin!.db;
   const { data: product, error: productError } = await db.from("products").select("product_id").eq("product_id", productId).maybeSingle();
