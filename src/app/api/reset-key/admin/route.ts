@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
-import { audit, generateRecoveryLink, sendTemplatedMail, varsFor, type RequestRow } from "@/lib/resetKeyService";
+import { accountStatus, audit, generateRecoveryLink, sendTemplatedMail, varsFor, type RequestRow } from "@/lib/resetKeyService";
 import { resolveSiteOrigin } from "@/lib/siteUrl";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { TemplateKey } from "@/lib/resetKeyTemplates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,10 +15,12 @@ const LABEL: Record<string, string> = { completed: "Đã gửi liên kết", rej
 // Tells the account owner the outcome. The recovery link travels only in the approval email.
 async function notifyAccount(db: SupabaseClient, row: RequestRow, status: string, detail: string, recoveryLink?: string) {
   const vars = { ...varsFor({ ...row, status }, { recovery_link: recoveryLink ?? "" }), request_status: LABEL[status] ?? status, reason: detail };
-  return sendTemplatedMail(db, { to: row.account_email, template: "modder", vars, requestRowId: row.id });
+  return sendTemplatedMail(db, { to: row.account_email, template: roleTemplate(row.requester_role), vars, requestRowId: row.id });
 }
 
-const SELECT = "id,request_id,account_user_id,account_username,account_email,reason,status,requested_at,expires_at,processed_at,rejection_reason,failure_reason";
+const roleTemplate = (role: string): TemplateKey => (role === "owner" ? "owner" : "modder");
+
+const SELECT = "id,request_id,account_user_id,account_username,account_email,requester_role,reason,status,requested_at,expires_at,processed_at,rejection_reason,failure_reason";
 
 // GET: list, stats, delivery summary. Server Owner only.
 export async function GET(request: NextRequest) {
@@ -100,21 +103,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message, status: "failed" }, { status: 500 });
   };
 
-  // The account must still exist and still be an active Modder.
-  const { data: userData } = await db.auth.admin.getUserById(row.account_user_id);
-  const user = userData?.user ?? null;
-  const { data: account } = await db.from("manager_subaccounts").select("active").eq("user_id", row.account_user_id).maybeSingle();
-  if (!user || user.app_metadata?.role !== "admin_sub" || user.email?.toLowerCase() !== row.account_email.toLowerCase()) {
-    return fail("Tài khoản không còn hợp lệ hoặc email đã thay đổi.");
+  // The account must still exist, still be the same role, and still own this email.
+  const status = await accountStatus(db, row.account_user_id);
+  if (!status || status.role !== row.requester_role || status.email !== row.account_email.toLowerCase()) {
+    return fail("Tài khoản không còn hợp lệ hoặc email/vai trò đã thay đổi.");
   }
-  if (!account?.active) return fail("Tài khoản đã bị khóa.");
+  if (!status.active) return fail("Tài khoản đã bị khóa.");
 
   const link = await generateRecoveryLink(db, row.account_email, resolveSiteOrigin(request));
   if (!link) return fail("Không tạo được liên kết khôi phục.");
 
   // Send only to the account's own mailbox. The link is not stored and not put in any admin message.
   const sent = await sendTemplatedMail(db, {
-    to: row.account_email, template: "modder", requestRowId: row.id,
+    to: row.account_email, template: roleTemplate(row.requester_role), requestRowId: row.id,
     vars: { ...varsFor({ ...(row as RequestRow), status: "completed" }, { recovery_link: link }), request_status: LABEL.completed, reason: "Liên kết dùng một lần, hết hạn sau thời gian Supabase quy định." },
   });
   if (sent !== "sent") return fail("Gửi email liên kết khôi phục thất bại. Yêu cầu chưa hoàn tất.");

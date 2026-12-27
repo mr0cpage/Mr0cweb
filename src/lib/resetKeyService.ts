@@ -85,18 +85,52 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   return status;
 }
 
+export type RequesterRole = "modder" | "owner";
+
 export type RequestRow = {
   id: string; request_id: string; account_user_id: string; account_username: string; account_email: string;
-  reason: string; status: string; requested_at: string; expires_at: string;
+  requester_role: RequesterRole; reason: string; status: string; requested_at: string; expires_at: string;
 };
+
+// Current state of a Modder or Owner account. Null for the Server Owner, for unknown users, and for
+// any role that cannot use password recovery.
+export async function accountStatus(db: SupabaseClient, userId: string): Promise<
+  { role: RequesterRole; username: string; active: boolean; email: string } | null
+> {
+  const { data: userData } = await db.auth.admin.getUserById(userId);
+  const user = userData?.user;
+  if (!user?.email) return null;
+  const appRole = user.app_metadata?.role;
+  if (appRole === "admin_sub") {
+    const { data } = await db.from("manager_subaccounts").select("username,active").eq("user_id", userId).maybeSingle();
+    return data ? { role: "modder", username: data.username, active: !!data.active, email: user.email.toLowerCase() } : null;
+  }
+  if (appRole === "admin_owner") {
+    const { data } = await db.from("manager_owner_accounts").select("username,active").eq("user_id", userId).maybeSingle();
+    return data ? { role: "owner", username: data.username, active: !!data.active, email: user.email.toLowerCase() } : null;
+  }
+  return null;
+}
+
+// Finds the eligible Modder or Owner account that owns this email. Null if none.
+export async function findEligibleByEmail(db: SupabaseClient, email: string): Promise<
+  { userId: string; role: RequesterRole; username: string } | null
+> {
+  const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const user = list?.users.find((u) => u.email?.toLowerCase() === email);
+  if (!user) return null;
+  const status = await accountStatus(db, user.id);
+  if (!status || !status.active) return null;
+  return { userId: user.id, role: status.role, username: status.username };
+}
 
 export function varsFor(row: RequestRow, extra: Partial<Record<"recovery_link", string>> = {}): MailVars {
   const fmt = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   return {
     account_id: row.account_user_id,
-    username: row.account_username || "Modder",
+    username: row.account_username || (row.requester_role === "owner" ? "Owner" : "Modder"),
     account_email: row.account_email,
-    role: "modder",
+    role: row.requester_role,
     request_id: row.request_id,
     requested_at: fmt(row.requested_at),
     reason: row.reason,
@@ -126,14 +160,14 @@ export async function generateRecoveryLink(db: SupabaseClient, email: string, or
 }
 
 export async function createResetRequest(db: SupabaseClient, input: {
-  accountUserId: string; username: string; email: string; reason: string; ipHash: string | null;
+  accountUserId: string; username: string; email: string; role: RequesterRole; reason: string; ipHash: string | null;
 }) {
   const requestCode = "RST-" + randomBytes(4).toString("hex").toUpperCase();
   const now = new Date();
   const { data, error } = await db.from("account_reset_requests").insert({
     request_id: requestCode, account_user_id: input.accountUserId, account_username: input.username.slice(0, 64),
-    account_email: input.email, requester_role: "modder", reason: input.reason, status: "pending",
+    account_email: input.email, requester_role: input.role, reason: input.reason, status: "pending",
     requested_at: now.toISOString(), expires_at: new Date(now.getTime() + REQUEST_TTL_MS).toISOString(), ip_hash: input.ipHash,
-  }).select("id,request_id,account_user_id,account_username,account_email,reason,status,requested_at,expires_at").single();
+  }).select("id,request_id,account_user_id,account_username,account_email,requester_role,reason,status,requested_at,expires_at").single();
   return { data: data as RequestRow | null, error };
 }

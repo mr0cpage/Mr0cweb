@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { audit, clientIp, createResetRequest, ipHashOf, notifyAdmins, sendTemplatedMail, varsFor } from "@/lib/resetKeyService";
+import { audit, clientIp, createResetRequest, findEligibleByEmail, ipHashOf, notifyAdmins, sendTemplatedMail, varsFor } from "@/lib/resetKeyService";
 import { isEmail } from "@/lib/resetKeyTemplates";
 
 export const runtime = "nodejs";
@@ -36,33 +36,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Email hoặc lý do không hợp lệ (lý do 10–500 ký tự)." }, { status: 400 });
   }
 
-  // Identify the account on the server. The client never supplies an account id.
-  const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  const user = list?.users.find((u) => u.email?.toLowerCase() === email);
-  if (!user || user.app_metadata?.role !== "admin_sub") return NextResponse.json(GENERIC);
-
-  const { data: account } = await db.from("manager_subaccounts").select("username,active")
-    .eq("user_id", user.id).maybeSingle();
-  if (!account?.active) return NextResponse.json(GENERIC);
+  // Identify the account on the server. The client never supplies an account id or role.
+  const account = await findEligibleByEmail(db, email);
+  if (!account) return NextResponse.json(GENERIC);
 
   const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { count: perAccount } = await db.from("account_reset_requests").select("id", { count: "exact", head: true })
-    .eq("account_user_id", user.id).gte("requested_at", dayAgo);
+    .eq("account_user_id", account.userId).gte("requested_at", dayAgo);
   if ((perAccount || 0) >= 3) return NextResponse.json(GENERIC);
 
   const { data: row, error } = await createResetRequest(db, {
-    accountUserId: user.id, username: account.username, email, reason, ipHash,
+    accountUserId: account.userId, username: account.username, email, role: account.role, reason, ipHash,
   });
   if (error?.code === "23505") return NextResponse.json(GENERIC); // open request already exists
   if (!row || error) return NextResponse.json({ error: "Không tạo được yêu cầu. Thử lại sau." }, { status: 500 });
 
   await notifyAdmins(db, row);
   await sendTemplatedMail(db, {
-    to: email, template: "modder", requestRowId: row.id,
+    to: email, template: account.role, requestRowId: row.id,
     vars: varsFor(row, { recovery_link: "Liên kết sẽ được gửi sau khi Chủ SV duyệt yêu cầu." }),
   });
-  await audit(db, user.id, "reset_key.requested", "info", `Yêu cầu khôi phục mật khẩu: ${row.request_id}`, {
-    request_id: row.request_id, account_username: account.username,
+  await audit(db, account.userId, "reset_key.requested", "info", `Yêu cầu khôi phục mật khẩu: ${row.request_id}`, {
+    request_id: row.request_id, account_username: account.username, requester_role: account.role,
   });
   return NextResponse.json(GENERIC);
 }

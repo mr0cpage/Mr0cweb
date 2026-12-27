@@ -6,7 +6,7 @@ import {
 } from "@/lib/resetKeyTemplates";
 
 type Row = {
-  id: string; request_id: string; account_username: string; account_email: string; reason: string; status: string;
+  id: string; request_id: string; account_username: string; account_email: string; requester_role: string; reason: string; status: string;
   requested_at: string; expires_at: string; processed_at: string | null; rejection_reason: string | null; failure_reason: string | null;
 };
 type Tpl = { key: TemplateKey; config: TemplateConfig; defaults: TemplateConfig; customized: boolean };
@@ -110,7 +110,7 @@ export default function ResetKeyCenter() {
                   <span>{STATUS_LABEL[r.status] ?? r.status}</span>
                 </div>
                 <div style={{ fontSize: 14, color: "var(--muted,#94a3b8)" }}>
-                  Modder · {r.account_username} · {r.account_email}
+                  {r.requester_role === "owner" ? "Owner" : "Modder"} · {r.account_username} · {r.account_email}
                 </div>
                 <div style={{ fontSize: 14 }}>Lý do: {r.reason}</div>
                 <div style={{ fontSize: 13, color: "var(--muted,#94a3b8)" }}>
