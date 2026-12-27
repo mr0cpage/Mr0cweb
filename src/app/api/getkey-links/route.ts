@@ -6,7 +6,7 @@ function validLink(value: string) {
   try {
     const u = new URL(value);
     return (u.protocol === "https:" || u.protocol === "http:") &&
-      (u.hostname === "link4m.com" || u.hostname.endsWith(".link4m.com") || u.hostname === "link4m.co" || u.hostname.endsWith(".link4m.co"));
+      (u.hostname === "link4m.com" || u.hostname.endsWith(".link4m.com") || u.hostname === "link4m.co" || u.hostname.endsWith(".link4m.co") || u.hostname === "link4m.org" || u.hostname.endsWith(".link4m.org"));
   } catch { return false; }
 }
 
