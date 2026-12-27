@@ -51,6 +51,7 @@ export default function KeyDisplay({ publicId }: Props) {
   const [copyFailed, setCopyFailed] = useState(false);
 
   async function handleCopy() {
+    if (!licenseKey) return;
     setCopyFailed(false);
     try {
       if (navigator.clipboard && window.isSecureContext) {
