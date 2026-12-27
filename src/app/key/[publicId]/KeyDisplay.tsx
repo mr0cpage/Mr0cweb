@@ -12,6 +12,7 @@ export default function KeyDisplay({ publicId }: Props) {
   const [expired, setExpired] = useState(false);
   const [checking, setChecking] = useState(false);
   const [gateMessage, setGateMessage] = useState("");
+  const [needsOpenLink, setNeedsOpenLink] = useState(false);
 
   async function checkUnlock() {
     if (checking || licenseKey) return;
@@ -28,9 +29,15 @@ export default function KeyDisplay({ publicId }: Props) {
         setLicenseKey(data.key);
         setRevoked(data.revoked === true);
         setExpired(data.expired === true);
+        setNeedsOpenLink(false);
         setGateMessage("");
       } else {
-        setGateMessage(data.code === "not_opened" ? "Hãy mở link Link4m để tiếp tục." : data.code === "wait" ? "Đang xác minh lượt mở Link4m..." : data.message || "Chưa xác minh được lượt Get Key.");
+        setNeedsOpenLink(data.code === "not_opened");
+        setGateMessage(data.code === "not_opened"
+          ? "Nhấn nút bên dưới để mở Link4m. Bộ đếm 60 giây chỉ bắt đầu sau khi bạn nhấn nút này."
+          : data.code === "wait"
+            ? "Đang xác minh lượt mở Link4m..."
+            : data.message || "Chưa xác minh được lượt Get Key.");
       }
     } catch {
       setGateMessage("Không thể kết nối máy chủ để xác minh. Vui lòng thử lại.");
@@ -108,6 +115,16 @@ export default function KeyDisplay({ publicId }: Props) {
         ) : (
           <div className="gate-box">
             <p className="gate-message">{gateMessage || "Đang xác minh lượt Get Key..."}</p>
+            {needsOpenLink && (
+              <a
+                className="open-link-btn"
+                href={`/api/key/${encodeURIComponent(publicId)}/go`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                MỞ LINK4M
+              </a>
+            )}
           </div>
         )}
 
@@ -228,6 +245,23 @@ export default function KeyDisplay({ publicId }: Props) {
           background: rgba(6, 10, 18, 0.7);
         }
         .gate-message { margin: 0; color: #ff8f9a; font-size: 13px; font-weight: 700; }
+        .open-link-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          margin-top: 14px;
+          min-height: 44px;
+          padding: 0 22px;
+          border-radius: 10px;
+          color: #06110e;
+          background: linear-gradient(90deg, #5eead4, #a78bfa);
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: 0.8px;
+          text-decoration: none;
+          box-shadow: 0 0 18px rgba(94, 234, 212, 0.18);
+        }
+        .open-link-btn:active { transform: scale(0.97); }
         .key-row {
           width: 100%;
           display: flex;
