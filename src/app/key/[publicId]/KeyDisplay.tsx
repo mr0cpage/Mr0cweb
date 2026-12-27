@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Props = {
   publicId: string;
@@ -42,10 +42,11 @@ export default function KeyDisplay({ publicId }: Props) {
     }
   }
 
-  useState(() => {
+  useEffect(() => {
     void checkUnlock();
-    return null;
-  });
+    // Run once when this public key page opens; the server remains authoritative.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
