@@ -44,5 +44,15 @@ export async function POST(request: NextRequest) {
   }
   if (!data?.ok) return NextResponse.json({ ok: false, message: "Không thể lấy link." }, { status: 400, headers });
   await queueWebhookEvent(db, "getkey.claimed", { product_id: data.product_id });
-  return NextResponse.json({ ok: true, url: data.url, product_id: data.product_id }, { status: 200, headers });
+  const { data: shortlink } = await db.from("license_shortlinks")
+    .select("public_id")
+    .eq("short_url", data.url)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const origin = new URL(request.url).origin;
+  const trackedUrl = shortlink?.public_id
+    ? `${origin}/api/key/${encodeURIComponent(shortlink.public_id)}/go`
+    : data.url;
+  return NextResponse.json({ ok: true, url: trackedUrl, product_id: data.product_id }, { status: 200, headers });
 }
