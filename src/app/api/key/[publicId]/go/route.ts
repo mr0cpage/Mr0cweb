@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ ok: false }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
   const host = target.hostname.toLowerCase();
-  if (target.protocol !== "https:" || !(host === "link4m.com" || host.endsWith(".link4m.com") || host === "link4m.co" || host.endsWith(".link4m.co") || host === "link4m.org" || host.endsWith(".link4m.org"))) {
+  if (target.protocol !== "https:" || !(host === "link4m.com" || host.endsWith(".link4m.com") || host === "link4m.co" || host.endsWith(".link4m.co") || host === "link4m.org" || host.endsWith(".link4m.org") || host === "link4m.net" || host.endsWith(".link4m.net"))) {
     return NextResponse.json({ ok: false, message: "Link Link4m không hợp lệ." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
 
