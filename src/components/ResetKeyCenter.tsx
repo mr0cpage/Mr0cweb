@@ -17,8 +17,8 @@ const btn: React.CSSProperties = { padding: "9px 13px", border: 0, borderRadius:
 const danger: React.CSSProperties = { ...btn, background: "#b91c1c" };
 const STATUS_LABEL: Record<string, string> = { pending: "Chờ duyệt", processing: "Đang xử lý", completed: "Hoàn tất", rejected: "Từ chối", failed: "Thất bại", expired: "Hết hạn" };
 
-export default function ResetKeyCenter() {
-  const [section, setSection] = useState<"requests" | "templates" | "sender">("requests");
+export default function ResetKeyCenter({ mode = "all" }: { mode?: "all" | "requests" | "settings" }) {
+  const [section, setSection] = useState<"requests" | "templates" | "sender">(mode === "settings" ? "templates" : "requests");
   const [rows, setRows] = useState<Row[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
   const [deliveries, setDeliveries] = useState<Record<string, { sent: number; failed: number }>>({});
@@ -78,14 +78,14 @@ export default function ResetKeyCenter() {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {([["requests", "Yêu cầu khôi phục"], ["templates", "Email template"], ["sender", "Người gửi"]] as const).map(([id, label]) => (
+        {([["requests", "Yêu cầu khôi phục"], ["templates", "Email template"], ["sender", "Người gửi"]] as const).filter(([id]) => mode === "all" || (mode === "requests" ? id === "requests" : id !== "requests")).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setSection(id)} style={{ ...btn, background: section === id ? "var(--blue2)" : "var(--bg2)", color: section === id ? "#fff" : "var(--text)" }}>{label}</button>
         ))}
       </div>
       {notice && <div style={{ ...box, borderColor: "#236b58" }}>{notice}</div>}
       {error && <div style={{ ...box, borderColor: "#6b2a31", color: "#fca5a5" }}>{error}</div>}
 
-      {section === "requests" && (
+      {section === "requests" && mode !== "settings" && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10 }}>
             {["total", "pending", "completed", "rejected", "failed", "expired"].map((k) => (
@@ -132,8 +132,8 @@ export default function ResetKeyCenter() {
         </>
       )}
 
-      {section === "templates" && <TemplateEditor onError={setError} onNotice={setNotice} />}
-      {section === "sender" && <SenderSettings onError={setError} onNotice={setNotice} />}
+      {section === "templates" && mode !== "requests" && <TemplateEditor onError={setError} onNotice={setNotice} />}
+      {section === "sender" && mode !== "requests" && <SenderSettings onError={setError} onNotice={setNotice} />}
     </div>
   );
 }
