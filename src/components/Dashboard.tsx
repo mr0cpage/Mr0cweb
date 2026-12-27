@@ -6,6 +6,7 @@ import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
+import ResetKeyCenter from "@/components/ResetKeyCenter";
 import WorkspaceHub from "@/components/WorkspaceHub";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import InternalHub from "@/components/InternalHub";
@@ -2797,7 +2798,7 @@ export default function Dashboard() {
                   ["Vận hành", [["maintenance","Bảo trì"],["expiring","Key sắp hết hạn"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["backup","Sao lưu / Khôi phục"]]],
                   ["Key & sản phẩm", [["product-settings","Cài đặt sản phẩm"],["releases","Phiên bản sản phẩm"],["groups","Nhóm Key"],["categories","Danh mục sản phẩm"],["flags","Cờ tính năng"],["changelog","Lịch sử cập nhật"],["keygive","Keygive · Key quà"]]],
                   ["Tích hợp & tự động", [["api","Khóa API"],["webhooks","Webhook"],["deliveries","Lịch sử gửi webhook"],["tasks","Lịch tự động"]]],
-                  ["Quản trị", [["security","Bảo mật"],["approvals","Xác nhận thao tác"],["system","Tình trạng hệ thống"],["modders","Quản lý Modder"],["workspace","Workspace"],["hub","MR0C Hub"]]],
+                  ["Quản trị", [["security","Bảo mật"],["approvals","Xác nhận thao tác"],["resetkeys","Reset Key"],["system","Tình trạng hệ thống"],["modders","Quản lý Modder"],["workspace","Workspace"],["hub","MR0C Hub"]]],
                   ["Cá nhân hóa", [["settings","Tùy chỉnh"]]]
                 ] as const).map(([group, items]) => (
                   <div className="management-nav-group" key={group}>
@@ -2814,6 +2815,7 @@ export default function Dashboard() {
               </div>
               {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
+              {managementTab === "resetkeys" && <ResetKeyCenter />}
               {managementTab === "keygive" && (
                 <>
                   <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
