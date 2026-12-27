@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   if (body.action !== "test" || !isKey(body.template_key)) return NextResponse.json({ error: "Thao tác không được hỗ trợ." }, { status: 400 });
   const db = gate.admin!.db;
+  // Test sends go to the admin list for the admin template, otherwise only to the reviewer's own address.
   const recipients = body.template_key === "admin"
     ? await adminRecipients(db)
     : (gate.admin!.user.email ? [gate.admin!.user.email] : []);

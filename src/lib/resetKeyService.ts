@@ -9,10 +9,6 @@ import {
 
 export const REQUEST_TTL_MS = 72 * 3600_000;
 
-export function maskKey(key: string): string {
-  return key.length <= 12 ? "****" : `${key.slice(0, 8)}…${key.slice(-4)}`;
-}
-
 export function clientIp(request: NextRequest): string {
   return request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
@@ -38,22 +34,23 @@ export async function audit(db: SupabaseClient, actorId: string | null, eventTyp
 
 type MailVars = Record<string, string>;
 
+// Sends one templated email and logs the outcome. Never throws: a failed send is recorded, not hidden.
 export async function sendTemplatedMail(db: SupabaseClient, opts: {
   to: string; template: TemplateKey; vars: MailVars; requestRowId: string | null;
 }): Promise<"sent" | "failed"> {
   const cfg = await loadTemplate(db, opts.template);
   const subject = renderTemplate(cfg.subject, opts.vars).replace(/[\r\n]+/g, " ").slice(0, 200);
+  const headingText = renderTemplate(cfg.heading, opts.vars);
   const bodyText = renderTemplate(cfg.body, opts.vars);
   const footerText = renderTemplate(cfg.footer, opts.vars);
   const signatureText = renderTemplate(cfg.signature, opts.vars);
-  const headingText = renderTemplate(cfg.heading, opts.vars);
   const color = isSafeHexColor(cfg.brand_color) ? cfg.brand_color : DEFAULT_TEMPLATES[opts.template].brand_color;
   const avatar = cfg.avatar_url && /^https:\/\//.test(cfg.avatar_url)
     ? `<img src="${escapeHtml(cfg.avatar_url)}" alt="" width="48" height="48" style="border-radius:50%;display:block">` : "";
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px">`
     + `<div style="border-top:4px solid ${color};padding-top:12px;display:flex;gap:12px;align-items:center">${avatar}<strong>${escapeHtml(cfg.display_name)}</strong></div>`
     + `<h2 style="margin:16px 0 8px">${escapeHtml(headingText)}</h2>`
-    + `<p style="line-height:1.6;white-space:normal">${escapeHtml(bodyText).replace(/\n/g, "<br>")}</p>`
+    + `<p style="line-height:1.6">${escapeHtml(bodyText).replace(/\n/g, "<br>")}</p>`
     + `<p style="color:#666;font-size:13px">${escapeHtml(footerText)}</p>`
     + `<p>${escapeHtml(signatureText)}</p></div>`;
   const text = `${headingText}\n\n${bodyText}\n\n${signatureText}\n${footerText}`;
@@ -77,7 +74,7 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   } catch (error) {
     status = "failed";
     errorCode = (error as { code?: string })?.code ?? "SEND_FAILED";
-    console.error("[reset-key] mail delivery failed:", errorCode);
+    console.error("[reset] mail delivery failed:", errorCode);
   } finally {
     transporter.close();
   }
@@ -88,50 +85,55 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   return status;
 }
 
-export function varsFor(row: {
-  request_id: string; requester_role: string; requester_name: string; requester_email: string | null;
-  product_id: string; license_id: string | null; requested_at: string; reason: string; status: string; expires_at: string;
-  requester_user_id?: string | null;
-}): MailVars {
+export type RequestRow = {
+  id: string; request_id: string; account_user_id: string; account_username: string; account_email: string;
+  reason: string; status: string; requested_at: string; expires_at: string;
+};
+
+export function varsFor(row: RequestRow, extra: Partial<Record<"recovery_link", string>> = {}): MailVars {
   const fmt = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   return {
-    account_id: row.requester_user_id ?? (row.license_id ? `KEY-${row.license_id.slice(0, 8)}` : "—"),
-    username: row.requester_name || "Khách hàng",
-    account_email: row.requester_email || "—",
-    role: row.requester_role,
-    product_id: row.product_id,
-    key_id: row.license_id ?? "—",
+    account_id: row.account_user_id,
+    username: row.account_username || "Modder",
+    account_email: row.account_email,
+    role: "modder",
     request_id: row.request_id,
     requested_at: fmt(row.requested_at),
     reason: row.reason,
     request_status: row.status,
     expires_at: fmt(row.expires_at),
+    recovery_link: extra.recovery_link ?? "",
   };
 }
 
-export async function notifyAdmins(db: SupabaseClient, row: Parameters<typeof varsFor>[0] & { id: string }) {
-  const recipients = await adminRecipients(db);
+// Admin notification. The recovery link is deliberately never part of these variables.
+export async function notifyAdmins(db: SupabaseClient, row: RequestRow) {
   const vars = varsFor(row);
   const results: { recipient: string; status: "sent" | "failed" }[] = [];
-  for (const to of recipients) {
+  for (const to of await adminRecipients(db)) {
     results.push({ recipient: to, status: await sendTemplatedMail(db, { to, template: "admin", vars, requestRowId: row.id }) });
   }
   return results;
 }
 
+// Creates a one-time Supabase recovery link for the account. It is returned only to the caller
+// that will email it to the account's own address. It is never stored or logged.
+export async function generateRecoveryLink(db: SupabaseClient, email: string, origin: string): Promise<string | null> {
+  const redirectTo = `${origin.replace(/\/+$/, "")}/reset-password`;
+  const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+  if (error || !data?.properties?.action_link) return null;
+  return data.properties.action_link;
+}
+
 export async function createResetRequest(db: SupabaseClient, input: {
-  licenseId: string | null; keyMasked: string; productId: string;
-  requesterRole: "user" | "modder" | "owner"; requesterUserId: string | null;
-  requesterName: string; requesterEmail: string | null; reason: string; ipHash: string | null;
+  accountUserId: string; username: string; email: string; reason: string; ipHash: string | null;
 }) {
   const requestCode = "RST-" + randomBytes(4).toString("hex").toUpperCase();
   const now = new Date();
-  const expires = new Date(now.getTime() + REQUEST_TTL_MS);
-  const { data, error } = await db.from("key_reset_requests").insert({
-    request_id: requestCode, license_id: input.licenseId, product_id: input.productId, key_masked: input.keyMasked,
-    requester_role: input.requesterRole, requester_user_id: input.requesterUserId, requester_name: input.requesterName.slice(0, 120),
-    requester_email: input.requesterEmail, reason: input.reason, status: "pending",
-    requested_at: now.toISOString(), expires_at: expires.toISOString(), ip_hash: input.ipHash,
-  }).select("id,request_id,license_id,product_id,requester_role,requester_user_id,requester_name,requester_email,reason,status,requested_at,expires_at").single();
-  return { data, error };
+  const { data, error } = await db.from("account_reset_requests").insert({
+    request_id: requestCode, account_user_id: input.accountUserId, account_username: input.username.slice(0, 64),
+    account_email: input.email, requester_role: "modder", reason: input.reason, status: "pending",
+    requested_at: now.toISOString(), expires_at: new Date(now.getTime() + REQUEST_TTL_MS).toISOString(), ip_hash: input.ipHash,
+  }).select("id,request_id,account_user_id,account_username,account_email,reason,status,requested_at,expires_at").single();
+  return { data: data as RequestRow | null, error };
 }

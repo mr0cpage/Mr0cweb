@@ -6,10 +6,8 @@ import {
 } from "@/lib/resetKeyTemplates";
 
 type Row = {
-  id: string; request_id: string; product_id: string; key_masked: string; requester_role: string;
-  requester_name: string; requester_email: string | null; reason: string; status: string;
-  requested_at: string; expires_at: string; processed_at: string | null; rejection_reason: string | null;
-  failure_reason: string | null; revoked_device_count: number | null;
+  id: string; request_id: string; account_username: string; account_email: string; reason: string; status: string;
+  requested_at: string; expires_at: string; processed_at: string | null; rejection_reason: string | null; failure_reason: string | null;
 };
 type Tpl = { key: TemplateKey; config: TemplateConfig; defaults: TemplateConfig; customized: boolean };
 
@@ -18,7 +16,6 @@ const field: React.CSSProperties = { width: "100%", padding: "9px 11px", borderR
 const btn: React.CSSProperties = { padding: "9px 13px", border: 0, borderRadius: 8, color: "#fff", background: "var(--blue2)", fontWeight: 700 };
 const danger: React.CSSProperties = { ...btn, background: "#b91c1c" };
 const STATUS_LABEL: Record<string, string> = { pending: "Chờ duyệt", processing: "Đang xử lý", completed: "Hoàn tất", rejected: "Từ chối", failed: "Thất bại", expired: "Hết hạn" };
-const ROLE_LABEL: Record<string, string> = { user: "User", modder: "Modder", owner: "Owner" };
 
 export default function ResetKeyCenter() {
   const [section, setSection] = useState<"requests" | "templates">("requests");
@@ -49,7 +46,7 @@ export default function ResetKeyCenter() {
 
   async function review(row: Row, action: "approve" | "reject", confirmSelf = false) {
     setError(""); setNotice("");
-    if (action === "approve" && !confirmSelf && !window.confirm(`Duyệt ${row.request_id}? Toàn bộ thiết bị đang gắn với key sẽ bị thu hồi.`)) return;
+    if (action === "approve" && !confirmSelf && !window.confirm(`Duyệt ${row.request_id}? Liên kết khôi phục sẽ được gửi tới ${row.account_email}.`)) return;
     if (action === "reject" && (rejectReason[row.id] ?? "").trim().length < 3) { setError("Nhập lý do từ chối trước khi từ chối."); return; }
     setBusy(true);
     try {
@@ -65,7 +62,7 @@ export default function ResetKeyCenter() {
         return review(row, action, true);
       }
       if (!res.ok) throw new Error(data.error || "Thao tác thất bại.");
-      setNotice(action === "approve" ? `Đã reset ${row.request_id}: thu hồi ${data.revoked_count ?? 0} thiết bị.` : `Đã từ chối ${row.request_id}.`);
+      setNotice(action === "approve" ? `Đã gửi liên kết khôi phục cho ${row.account_username} (${row.request_id}).` : `Đã từ chối ${row.request_id}.`);
       await loadRequests();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Thao tác thất bại.");
@@ -75,13 +72,13 @@ export default function ResetKeyCenter() {
   }
 
   if (forbidden) {
-    return <div style={box}><h3>Reset Key</h3><p>Chỉ Server Owner mới được duyệt và cấu hình Reset Key.</p></div>;
+    return <div style={box}><h3>Khôi phục mật khẩu</h3><p>Chỉ Server Owner mới được duyệt yêu cầu và cấu hình email.</p></div>;
   }
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {([["requests", "Yêu cầu reset"], ["templates", "Email template"]] as const).map(([id, label]) => (
+        {([["requests", "Yêu cầu khôi phục"], ["templates", "Email template"]] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setSection(id)} style={{ ...btn, background: section === id ? "var(--blue2)" : "var(--bg2)", color: section === id ? "#fff" : "var(--text)" }}>{label}</button>
         ))}
       </div>
@@ -100,7 +97,7 @@ export default function ResetKeyCenter() {
               <option value="">Tất cả trạng thái</option>
               {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <input style={field} placeholder="Tìm theo mã yêu cầu RST-…" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} />
+            <input style={field} placeholder="Tìm theo mã RST-… hoặc tên Modder" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} />
           </div>
           {rows.length === 0 && <div style={box}>Chưa có yêu cầu nào khớp bộ lọc.</div>}
           {rows.map((r) => {
@@ -113,13 +110,12 @@ export default function ResetKeyCenter() {
                   <span>{STATUS_LABEL[r.status] ?? r.status}</span>
                 </div>
                 <div style={{ fontSize: 14, color: "var(--muted,#94a3b8)" }}>
-                  {ROLE_LABEL[r.requester_role] ?? r.requester_role} · {r.requester_name} · {r.product_id} · key {r.key_masked}
+                  Modder · {r.account_username} · {r.account_email}
                 </div>
                 <div style={{ fontSize: 14 }}>Lý do: {r.reason}</div>
                 <div style={{ fontSize: 13, color: "var(--muted,#94a3b8)" }}>
                   Gửi: {new Date(r.requested_at).toLocaleString("vi-VN")} · Hết hạn: {new Date(r.expires_at).toLocaleString("vi-VN")}
                   {d && <> · Gmail: {d.sent} gửi được, {d.failed} lỗi</>}
-                  {r.revoked_device_count !== null && <> · Đã thu hồi {r.revoked_device_count} thiết bị</>}
                   {r.rejection_reason && <> · Từ chối: {r.rejection_reason}</>}
                   {r.failure_reason && <> · Lỗi: {r.failure_reason}</>}
                 </div>

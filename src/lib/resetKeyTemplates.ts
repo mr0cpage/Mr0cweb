@@ -4,9 +4,12 @@ export const TEMPLATE_KEYS = ["owner", "modder", "user", "admin"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 export const ALLOWED_VARS = [
-  "account_id", "username", "account_email", "role", "product_id", "key_id",
-  "request_id", "requested_at", "reason", "request_status", "expires_at",
+  "account_id", "username", "account_email", "role", "request_id", "requested_at",
+  "reason", "request_status", "expires_at", "recovery_link",
 ] as const;
+
+// Never allowed in the admin notification: the recovery link must reach only the account's own mailbox.
+export const ADMIN_FORBIDDEN_VARS = ["recovery_link"] as const;
 
 export type TemplateConfig = {
   display_name: string;
@@ -33,39 +36,38 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateConfig> = {
   owner: {
     ...base,
     display_name: "MR0C OWNER",
-    subject: "[MR0C OWNER] Yêu cầu reset key {{request_id}}",
-    heading: "Đã ghi nhận yêu cầu reset key",
-    body: "Xin chào {{username}},\nYêu cầu reset key cho sản phẩm {{product_id}} đã được ghi nhận lúc {{requested_at}}.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}",
+    subject: "[MR0C OWNER] Khôi phục mật khẩu {{request_id}}",
+    heading: "Yêu cầu khôi phục mật khẩu",
+    body: "Xin chào {{username}},\nYêu cầu khôi phục mật khẩu cho tài khoản {{account_email}} đã được ghi nhận lúc {{requested_at}}.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}\n\nLiên kết đặt lại mật khẩu (dùng một lần):\n{{recovery_link}}",
   },
   modder: {
     ...base,
     display_name: "MR0C MODDER",
-    subject: "[MR0C MODDER] Yêu cầu reset key {{request_id}}",
-    heading: "Đã ghi nhận yêu cầu reset key",
-    body: "Xin chào {{username}},\nYêu cầu reset key cho sản phẩm {{product_id}} đã được ghi nhận lúc {{requested_at}}.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}",
+    subject: "[MR0C MODDER] Khôi phục mật khẩu {{request_id}}",
+    heading: "Yêu cầu khôi phục mật khẩu",
+    body: "Xin chào {{username}},\nYêu cầu khôi phục mật khẩu cho tài khoản {{account_email}} đã được ghi nhận lúc {{requested_at}}.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}\n\nLiên kết đặt lại mật khẩu (dùng một lần):\n{{recovery_link}}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.",
   },
   user: {
     ...base,
     display_name: "MR0C USER",
-    subject: "[MR0C] Yêu cầu reset key {{request_id}}",
-    heading: "Đã nhận yêu cầu reset key",
-    body: "Xin chào,\nYêu cầu reset key cho sản phẩm {{product_id}} đã được gửi tới Chủ SV để xem xét.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}",
+    subject: "[MR0C] Khôi phục mật khẩu {{request_id}}",
+    heading: "Yêu cầu khôi phục mật khẩu",
+    body: "Xin chào,\nYêu cầu khôi phục mật khẩu đã được ghi nhận.\nMã yêu cầu: {{request_id}}\nTrạng thái: {{request_status}}\n\n{{recovery_link}}",
   },
   admin: {
     ...base,
     display_name: "MR0C SECURITY SYSTEM",
-    subject: "[MR0C] Yêu cầu reset key mới {{request_id}}",
-    heading: "Có yêu cầu reset key cần duyệt",
-    body: "Vai trò: {{role}}\nTài khoản: {{account_id}} ({{username}})\nEmail: {{account_email}}\nSản phẩm: {{product_id}}\nKey ID: {{key_id}}\nMã yêu cầu: {{request_id}}\nThời điểm: {{requested_at}}\nLý do: {{reason}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}\nVào MR0C Manager > Reset Key để duyệt hoặc từ chối.",
+    subject: "[MR0C] Yêu cầu khôi phục mật khẩu {{request_id}}",
+    heading: "Có yêu cầu khôi phục mật khẩu cần duyệt",
+    body: "Vai trò: {{role}}\nTài khoản: {{account_id}} ({{username}})\nEmail: {{account_email}}\nMã yêu cầu: {{request_id}}\nThời điểm: {{requested_at}}\nLý do: {{reason}}\nTrạng thái: {{request_status}}\nHết hạn: {{expires_at}}\nVào MR0C Manager > Reset Key để duyệt hoặc từ chối. Liên kết đặt lại mật khẩu không được gửi trong email này.",
     recipients: [],
   },
 };
 
 export const SAMPLE_VARS: Record<string, string> = {
-  account_id: "ACC-DEMO", username: "Khách mẫu", account_email: "mau@example.com", role: "user",
-  product_id: "mr0c-demo", key_id: "00000000-0000-0000-0000-000000000000", request_id: "RST-DEMO0001",
-  requested_at: "27/12/2026 10:00", reason: "Đổi máy, cần reset thiết bị", request_status: "pending",
-  expires_at: "30/12/2026 10:00",
+  account_id: "00000000-0000-0000-0000-000000000000", username: "modder-mau", account_email: "mau@example.com",
+  role: "modder", request_id: "RST-DEMO0001", requested_at: "27/12/2026 10:00", reason: "Quên mật khẩu, cần khôi phục",
+  request_status: "Đã duyệt", expires_at: "28/12/2026 10:00", recovery_link: "https://example.com/mau-lien-ket",
 };
 
 const VAR_RE = /\{\{\s*(\w+)\s*\}\}/g;
@@ -131,6 +133,11 @@ export function validateTemplateInput(key: TemplateKey, input: unknown): { confi
   if (reply && !isEmail(reply)) return { error: "Reply-To không phải email hợp lệ." };
   out.reply_to = reply;
   if (key === "admin") {
+    for (const f of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+      if (ADMIN_FORBIDDEN_VARS.some((v) => (out[f] as string).includes(`{{${v}}}`))) {
+        return { error: `Template gửi cho Chủ SV không được chứa {{${ADMIN_FORBIDDEN_VARS[0]}}}.` };
+      }
+    }
     const list = Array.isArray(src.recipients) ? src.recipients : [];
     out.recipients = sanitizeRecipients(list);
     if (!out.recipients.length) return { error: "Cần ít nhất một Gmail nhận thông báo." };
