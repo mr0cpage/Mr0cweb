@@ -31,6 +31,11 @@ export async function GET(request: NextRequest) {
 
   await db.from("account_reset_requests").update({ status: "expired" })
     .eq("status", "pending").lt("expires_at", new Date().toISOString());
+  // A claim that never finished (function crash) must not stay "processing" forever.
+  await db.from("account_reset_requests").update({
+    status: "failed", processed_at: new Date().toISOString(),
+    failure_reason: "Quá thời gian xử lý. Kiểm tra email đã gửi chưa, rồi yêu cầu lại nếu cần.",
+  }).eq("status", "processing").lt("processed_at", new Date(Date.now() - 10 * 60_000).toISOString());
 
   let q = db.from("account_reset_requests").select(SELECT).order("requested_at", { ascending: false }).limit(200);
   const status = sp.get("status") || "";
@@ -93,7 +98,7 @@ export async function POST(request: NextRequest) {
 
   // Claim first, so a double click sends one link, not two.
   const { data: claimed } = await db.from("account_reset_requests")
-    .update({ status: "processing", processed_by: reviewerId }).eq("id", id).eq("status", "pending").select("id").maybeSingle();
+    .update({ status: "processing", processed_by: reviewerId, processed_at: new Date().toISOString() }).eq("id", id).eq("status", "pending").select("id").maybeSingle();
   if (!claimed) return NextResponse.json({ error: "Yêu cầu đang được xử lý bởi người khác." }, { status: 409 });
 
   const fail = async (message: string) => {

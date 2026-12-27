@@ -18,7 +18,7 @@ const danger: React.CSSProperties = { ...btn, background: "#b91c1c" };
 const STATUS_LABEL: Record<string, string> = { pending: "Chờ duyệt", processing: "Đang xử lý", completed: "Hoàn tất", rejected: "Từ chối", failed: "Thất bại", expired: "Hết hạn" };
 
 export default function ResetKeyCenter() {
-  const [section, setSection] = useState<"requests" | "templates">("requests");
+  const [section, setSection] = useState<"requests" | "templates" | "sender">("requests");
   const [rows, setRows] = useState<Row[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
   const [deliveries, setDeliveries] = useState<Record<string, { sent: number; failed: number }>>({});
@@ -78,7 +78,7 @@ export default function ResetKeyCenter() {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {([["requests", "Yêu cầu khôi phục"], ["templates", "Email template"]] as const).map(([id, label]) => (
+        {([["requests", "Yêu cầu khôi phục"], ["templates", "Email template"], ["sender", "Người gửi"]] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setSection(id)} style={{ ...btn, background: section === id ? "var(--blue2)" : "var(--bg2)", color: section === id ? "#fff" : "var(--text)" }}>{label}</button>
         ))}
       </div>
@@ -133,6 +133,73 @@ export default function ResetKeyCenter() {
       )}
 
       {section === "templates" && <TemplateEditor onError={setError} onNotice={setNotice} />}
+      {section === "sender" && <SenderSettings onError={setError} onNotice={setNotice} />}
+    </div>
+  );
+}
+
+type SenderState = {
+  smtp: { user_set: boolean; user_masked: string; password_set: boolean };
+  sender: { reply_to: string; verified_state: "configured" | "verified" | "failed"; checked_at: string | null; error_code: string | null };
+};
+const STATE_LABEL: Record<string, string> = { configured: "Đã cấu hình", verified: "Đã xác minh", failed: "Lỗi", disabled: "Tắt" };
+
+function SenderSettings({ onError, onNotice }: { onError: (m: string) => void; onNotice: (m: string) => void }) {
+  const [state, setState] = useState<SenderState | null>(null);
+  const [replyTo, setReplyTo] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/reset-key/sender", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { onError(data.error || "Không tải được cấu hình người gửi."); return; }
+    setState(data);
+    setReplyTo(data.sender.reply_to ?? "");
+  }, [onError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    setBusy(true); onError("");
+    const res = await fetch("/api/reset-key/sender", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reply_to: replyTo }) });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { onError(data.error || "Không lưu được."); return; }
+    onNotice("Đã lưu Reply-To mặc định.");
+    await load();
+  }
+
+  async function verify() {
+    setBusy(true); onError("");
+    const res = await fetch("/api/reset-key/sender", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify" }) });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok && !data.state) { onError(data.error || "Không kiểm tra được SMTP."); return; }
+    onNotice(data.ok ? "SMTP hoạt động." : `SMTP lỗi: ${data.error_code ?? "không rõ"}`);
+    await load();
+  }
+
+  if (!state) return <div style={box}>Đang tải cấu hình người gửi...</div>;
+  const badge = state.sender.verified_state;
+  return (
+    <div style={{ display: "grid", gap: 14, maxWidth: 640 }}>
+      <div style={box}>
+        <b>Trạng thái</b>
+        <div>Trạng thái SMTP: <strong>{STATE_LABEL[badge] ?? badge}</strong>{state.sender.checked_at && <> · kiểm tra lúc {new Date(state.sender.checked_at).toLocaleString("vi-VN")}</>}</div>
+        {state.sender.error_code && <div style={{ color: "#fca5a5" }}>Mã lỗi: {state.sender.error_code}</div>}
+        <div>Địa chỉ gửi (SMTP_USER): {state.smtp.user_set ? state.smtp.user_masked : "chưa đặt trên Vercel"}</div>
+        <div>App Password: {state.smtp.password_set ? "đã đặt (không hiển thị)" : "chưa đặt trên Vercel"}</div>
+        <p style={{ margin: 0, fontSize: 12, color: "var(--muted,#94a3b8)" }}>Địa chỉ gửi và App Password chỉ đặt trong biến môi trường trên Vercel, không hiển thị hay sửa được ở đây.</p>
+      </div>
+      <div style={box}>
+        <label style={{ display: "grid", gap: 4, fontSize: 13 }}>Reply-To mặc định (dùng khi template không đặt riêng)
+          <input style={field} value={replyTo} onChange={(e) => setReplyTo(e.target.value)} placeholder="ho-tro@domain.com" />
+        </label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" disabled={busy} onClick={save} style={btn}>Lưu</button>
+          <button type="button" disabled={busy} onClick={verify} style={btn}>Kiểm tra kết nối SMTP</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -203,6 +270,23 @@ function TemplateEditor({ onError, onNotice }: { onError: (m: string) => void; o
               <input style={field} value={draft[k] ?? ""} onChange={(e) => set(k, e.target.value)} />
             </label>
           ))}
+          <label style={{ display: "grid", gap: 4, fontSize: 13 }}>Tải avatar (PNG, JPG hoặc WebP, tối đa 512 KB)
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setBusy(true); onError("");
+              const form = new FormData();
+              form.append("file", file);
+              form.append("template_key", active);
+              const res = await fetch("/api/reset-key/avatar", { method: "POST", body: form });
+              const data = await res.json().catch(() => ({}));
+              setBusy(false);
+              if (!res.ok) { onError(data.error || "Không tải được avatar."); return; }
+              set("avatar_url", data.url);
+              onNotice("Đã tải avatar. Bấm Lưu để áp dụng.");
+              e.target.value = "";
+            }} />
+          </label>
           <label style={{ display: "grid", gap: 4, fontSize: 13 }}>Màu thương hiệu
             <input style={{ ...field, height: 40 }} type="color" value={draft.brand_color} onChange={(e) => set("brand_color", e.target.value)} />
           </label>

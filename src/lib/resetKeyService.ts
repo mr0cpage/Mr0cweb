@@ -28,6 +28,49 @@ export async function adminRecipients(db: SupabaseClient): Promise<string[]> {
   return sanitizeRecipients(list);
 }
 
+export const SENDER_KEY = "reset_email_sender";
+
+export type SenderSettings = {
+  reply_to: string;
+  verified_state: "configured" | "verified" | "failed";
+  checked_at: string | null;
+  error_code: string | null;
+};
+
+export async function loadSender(db: SupabaseClient): Promise<SenderSettings> {
+  const { data } = await db.from("mroc_system_settings").select("setting_value").eq("setting_key", SENDER_KEY).maybeSingle();
+  const v = (data?.setting_value ?? {}) as Partial<SenderSettings>;
+  return {
+    reply_to: typeof v.reply_to === "string" ? v.reply_to : "",
+    verified_state: v.verified_state === "verified" || v.verified_state === "failed" ? v.verified_state : "configured",
+    checked_at: typeof v.checked_at === "string" ? v.checked_at : null,
+    error_code: typeof v.error_code === "string" ? v.error_code : null,
+  };
+}
+
+export async function saveSender(db: SupabaseClient, next: SenderSettings, actorId: string) {
+  return db.from("mroc_system_settings").upsert({
+    setting_key: SENDER_KEY, setting_value: next, updated_by: actorId, updated_at: new Date().toISOString(),
+  });
+}
+
+// Which SMTP values exist. Never returns the values themselves.
+export function smtpStatus() {
+  const user = (process.env.SMTP_USER || "").trim();
+  return {
+    user_set: user.length > 0,
+    user_masked: user ? user.replace(/^(.{2}).*(@.*)$/, "$1***$2") : "",
+    password_set: (process.env.SMTP_APP_PASSWORD || "").length > 0,
+  };
+}
+
+export function makeTransport() {
+  return nodemailer.createTransport({
+    host: "smtp.gmail.com", port: 465, secure: true,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_APP_PASSWORD },
+  });
+}
+
 export async function audit(db: SupabaseClient, actorId: string | null, eventType: string, severity: "info" | "warning" | "critical", summary: string, details: Record<string, unknown>) {
   await db.from("security_events").insert({ event_type: eventType, severity, summary, actor_id: actorId, details });
 }
@@ -44,6 +87,8 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   const bodyText = renderTemplate(cfg.body, opts.vars);
   const footerText = renderTemplate(cfg.footer, opts.vars);
   const signatureText = renderTemplate(cfg.signature, opts.vars);
+  const sender = await loadSender(db);
+  const replyTo = isEmail(cfg.reply_to) ? cfg.reply_to : (isEmail(sender.reply_to) ? sender.reply_to : undefined);
   const color = isSafeHexColor(cfg.brand_color) ? cfg.brand_color : DEFAULT_TEMPLATES[opts.template].brand_color;
   const avatar = cfg.avatar_url && /^https:\/\//.test(cfg.avatar_url)
     ? `<img src="${escapeHtml(cfg.avatar_url)}" alt="" width="48" height="48" style="border-radius:50%;display:block">` : "";
@@ -59,15 +104,12 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   let status: "sent" | "failed" = "sent";
   let messageId: string | null = null;
   let errorCode: string | null = null;
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com", port: 465, secure: true,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_APP_PASSWORD },
-  });
+  const transporter = makeTransport();
   try {
     const info = await transporter.sendMail({
       from: `"${safeName}" <${process.env.SMTP_USER}>`,
       to: opts.to,
-      replyTo: isEmail(cfg.reply_to) ? cfg.reply_to : undefined,
+      replyTo,
       subject, text, html,
     });
     messageId = info.messageId ?? null;
