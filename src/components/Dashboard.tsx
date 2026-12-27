@@ -1423,6 +1423,8 @@ export default function Dashboard() {
           <Sparkles size={17} /> Feature Suite
         </button>
         )}
+        {access && <a className="nav" href="/ai" style={{ textDecoration: "none" }}><Sparkles size={17} /> MR0C AI Workspace</a>}
+        {isOwner && <a className="nav" href="/super-owner/ai-control" style={{ textDecoration: "none" }}><ShieldCheck size={17} /> AI Control Center</a>}
         {isOwner && (
         <button
           type="button"
