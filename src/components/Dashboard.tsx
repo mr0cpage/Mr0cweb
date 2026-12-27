@@ -1438,7 +1438,12 @@ export default function Dashboard() {
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
-          <ShieldCheck size={17} /> Quản lý
+          {isOwner && (
+          <a className="nav" href="/reset-key-settings" style={{ textDecoration: "none" }}>
+            <KeyRound size={17} /> Cấu hình email Reset Key
+          </a>
+        )}
+        <ShieldCheck size={17} /> Quản lý
         </button>
         )}
         {hasPermission("keys.view") && (
@@ -2877,7 +2882,7 @@ export default function Dashboard() {
               </div>
               {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
               {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
-              {managementTab === "resetkeys" && <ResetKeyCenter />}
+              {managementTab === "resetkeys" && <ResetKeyCenter mode="requests" />}
               {managementTab === "keygive" && (
                 <>
                   <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
