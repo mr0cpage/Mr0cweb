@@ -6,9 +6,10 @@ import { createServiceClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
-const deviceHash=(v:string)=>createHmac("sha256",process.env.SUPABASE_SERVICE_ROLE_KEY||"mroc-device-auth").update(v.toLowerCase().replace(/\s+/g," ").trim()).digest("hex");
+const deviceHash=(v:string)=>createHmac("sha256",process.env.SUPABASE_SERVICE_ROLE_KEY as string).update(v.toLowerCase().replace(/\s+/g," ").trim()).digest("hex");
 
 export async function POST(request:NextRequest){
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({error:"Server chưa cấu hình SUPABASE_SERVICE_ROLE_KEY."},{status:503});
  const body=await request.json().catch(()=>({}));
  const requestId=typeof body.request_id==="string"?body.request_id:"";
  const code=typeof body.code==="string"?body.code.trim():"";

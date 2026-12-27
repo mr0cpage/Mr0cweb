@@ -8,10 +8,11 @@ export const dynamic = "force-dynamic";
 
 const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-const deviceHash = (v: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY || "mroc-device-auth").update(v.toLowerCase()).digest("hex");
+const deviceHash = (v: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY as string).update(v.toLowerCase()).digest("hex");
 const validDeviceId = (v: string) => /^MR0C-[A-F0-9]{36}$/.test(v.toUpperCase());
 
 export async function POST(request: NextRequest) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({error:"Server chưa cấu hình SUPABASE_SERVICE_ROLE_KEY."},{status:503});
   const body = await request.json().catch(() => ({}));
   const role = body.role === "server" ? "server" : body.role === "owner" ? "owner" : "";
   const email = clean(body.email,254).toLowerCase();

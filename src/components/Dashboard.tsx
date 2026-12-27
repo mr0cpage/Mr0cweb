@@ -560,9 +560,9 @@ export default function Dashboard() {
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
         const { data: passwordSession, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
         if (err) throw err;
-        if (!["admin_sub","admin_owner"].includes(String(passwordSession.user?.app_metadata?.role || ""))) {
+        if (String(passwordSession.user?.app_metadata?.role || "") !== "admin_sub") {
           await supabase.auth.signOut();
-          throw new Error("Tài khoản không hỗ trợ đăng nhập bằng mật khẩu.");
+          throw new Error("Owner phải đăng nhập bằng SSH Key. Tài khoản này không hỗ trợ đăng nhập bằng mật khẩu.");
         }
       } else if (loginMode === "ssh") {
         const response = await fetch("/api/auth/ssh/exchange", {

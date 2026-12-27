@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHash, createHmac } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -8,6 +8,22 @@ export const dynamic = "force-dynamic";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export async function POST(request: NextRequest) {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) return NextResponse.json({ error: "Server chưa cấu hình khóa dịch vụ." }, { status: 503 });
+
+  const db = createServiceClient();
+  const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ipHash = createHmac("sha256", secret).update(ip).digest("hex");
+
+  // Rate limit every attempt (valid or not) to slow down brute force on the 8-digit login code.
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count: recentAttempts } = await db.from("manager_ssh_exchange_attempts")
+    .select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since);
+  if ((recentAttempts || 0) >= 20) {
+    return NextResponse.json({ error: "Quá nhiều lần thử từ mạng này. Thử lại sau 1 phút." }, { status: 429 });
+  }
+  await db.from("manager_ssh_exchange_attempts").insert({ ip_hash: ipHash });
+
   const body = await request.json().catch(() => ({}));
   const code = typeof body.login_code === "string" ? body.login_code.trim() : "";
   const role = body.role === "server" ? "server" : body.role === "owner" ? "owner" : "";
@@ -16,12 +32,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Tên tài khoản hoặc mã đăng nhập SSH không hợp lệ." }, { status: 400 });
   }
 
-  const db = createServiceClient();
   const { data: grant } = await db.from("manager_ssh_login_grants")
-    .select("id,user_id,role,key_fingerprint,expires_at,used_at")
-    .eq("token_hash", hash(code)).eq("role", role).is("used_at", null)
+    .select("id,user_id,role,key_fingerprint,expires_at,used_at,exchanged_at")
+    .eq("token_hash", hash(code)).eq("role", role).is("used_at", null).is("exchanged_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!grant) return NextResponse.json({ error: "Bạn đang log lậu. Mã SSH đã hết hạn hoặc đã được sử dụng." }, { status: 403 });
+
   const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
     .eq("user_id", grant.user_id).eq("role", grant.role).eq("fingerprint", grant.key_fingerprint)
     .eq("active", true).is("revoked_at", null).maybeSingle();
@@ -48,6 +64,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Gmail Owner không còn hợp lệ." }, { status: 403 });
     }
   }
+
+  // Claim the grant atomically BEFORE minting a Supabase session. A second exchange of the
+  // same code fails here, so one login code can never produce more than one magic link.
+  const { data: claimed, error: claimError } = await db.from("manager_ssh_login_grants")
+    .update({ exchanged_at: new Date().toISOString() }).eq("id", grant.id)
+    .is("exchanged_at", null).is("used_at", null).gt("expires_at", new Date().toISOString())
+    .select("id").maybeSingle();
+  if (claimError || !claimed) return NextResponse.json({ error: "Mã SSH đã được sử dụng." }, { status: 409 });
 
   const { data: link, error: linkError } = await db.auth.admin.generateLink({ type: "magiclink", email: authEmail });
   const tokenHash = link?.properties?.hashed_token;
