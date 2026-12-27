@@ -12,7 +12,6 @@ export default function KeyDisplay({ publicId }: Props) {
   const [expired, setExpired] = useState(false);
   const [checking, setChecking] = useState(false);
   const [gateMessage, setGateMessage] = useState("");
-  const [remaining, setRemaining] = useState<number | null>(null);
 
   async function checkUnlock() {
     if (checking || licenseKey) return;
@@ -29,11 +28,9 @@ export default function KeyDisplay({ publicId }: Props) {
         setLicenseKey(data.key);
         setRevoked(data.revoked === true);
         setExpired(data.expired === true);
-        setRemaining(null);
         setGateMessage("");
       } else {
-        setGateMessage(data.message || "Bạn đang bypass, hãy vượt link tử tế");
-        setRemaining(Number.isInteger(data.remaining_seconds) ? data.remaining_seconds : null);
+        setGateMessage(data.code === "not_opened" ? "Hãy mở link Link4m để tiếp tục." : data.code === "wait" ? "Đang xác minh lượt mở Link4m..." : data.message || "Chưa xác minh được lượt Get Key.");
       }
     } catch {
       setGateMessage("Không thể kết nối máy chủ để xác minh. Vui lòng thử lại.");
@@ -44,7 +41,11 @@ export default function KeyDisplay({ publicId }: Props) {
 
   useEffect(() => {
     void checkUnlock();
-    // Run once when this public key page opens; the server remains authoritative.
+    const poll = window.setInterval(() => {
+      void checkUnlock();
+    }, 3000);
+    return () => window.clearInterval(poll);
+    // Poll silently; no visible countdown or reload control.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [copied, setCopied] = useState(false);
@@ -107,10 +108,6 @@ export default function KeyDisplay({ publicId }: Props) {
         ) : (
           <div className="gate-box">
             <p className="gate-message">{gateMessage || "Đang xác minh lượt Get Key..."}</p>
-            {remaining !== null && <p className="gate-time">Còn {remaining} giây theo máy chủ.</p>}
-            <button type="button" className="copy-btn retry-btn" onClick={checkUnlock} disabled={checking}>
-              {checking ? "ĐANG XÁC MINH..." : "KIỂM TRA LẠI"}
-            </button>
           </div>
         )}
 
@@ -231,9 +228,6 @@ export default function KeyDisplay({ publicId }: Props) {
           background: rgba(6, 10, 18, 0.7);
         }
         .gate-message { margin: 0; color: #ff8f9a; font-size: 13px; font-weight: 700; }
-        .gate-time { margin: 8px 0 0; color: #aeb9ca; font-size: 12px; }
-        .retry-btn { min-height: 40px; margin-top: 14px; }
-        .retry-btn:disabled { opacity: 0.6; cursor: wait; }
         .key-row {
           width: 100%;
           display: flex;
