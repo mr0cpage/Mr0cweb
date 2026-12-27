@@ -3,12 +3,49 @@
 import { useState } from "react";
 
 type Props = {
-  licenseKey: string;
-  revoked: boolean;
-  expired: boolean;
+  publicId: string;
 };
 
-export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
+export default function KeyDisplay({ publicId }: Props) {
+  const [licenseKey, setLicenseKey] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [gateMessage, setGateMessage] = useState("");
+  const [remaining, setRemaining] = useState<number | null>(null);
+
+  async function checkUnlock() {
+    if (checking || licenseKey) return;
+    setChecking(true);
+    setGateMessage("");
+    try {
+      const response = await fetch(`/api/key/${encodeURIComponent(publicId)}/unlock`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok === true && typeof data.key === "string") {
+        setLicenseKey(data.key);
+        setRevoked(data.revoked === true);
+        setExpired(data.expired === true);
+        setRemaining(null);
+        setGateMessage("");
+      } else {
+        setGateMessage(data.message || "Bạn đang bypass, hãy vượt link tử tế");
+        setRemaining(Number.isInteger(data.remaining_seconds) ? data.remaining_seconds : null);
+      }
+    } catch {
+      setGateMessage("Không thể kết nối máy chủ để xác minh. Vui lòng thử lại.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  useState(() => {
+    void checkUnlock();
+    return null;
+  });
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
@@ -58,12 +95,22 @@ export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
           <div className="status-banner">{revoked ? "KEY ĐÃ BỊ KHÓA" : "KEY ĐÃ HẾT HẠN"}</div>
         )}
 
-        <div className="key-row">
-          <code className="key-text">{licenseKey}</code>
-          <button type="button" className="copy-btn" onClick={handleCopy}>
-            {copied ? "Đã copy" : "Copy"}
-          </button>
-        </div>
+        {licenseKey ? (
+          <div className="key-row">
+            <code className="key-text">{licenseKey}</code>
+            <button type="button" className="copy-btn" onClick={handleCopy}>
+              {copied ? "Đã copy" : "Copy"}
+            </button>
+          </div>
+        ) : (
+          <div className="gate-box">
+            <p className="gate-message">{gateMessage || "Đang xác minh lượt Get Key..."}</p>
+            {remaining !== null && <p className="gate-time">Còn {remaining} giây theo máy chủ.</p>}
+            <button type="button" className="copy-btn retry-btn" onClick={checkUnlock} disabled={checking}>
+              {checking ? "ĐANG XÁC MINH..." : "KIỂM TRA LẠI"}
+            </button>
+          </div>
+        )}
 
         <div className="toast-slot">
           {copied && <div className="toast">KEY COPIED!</div>}
@@ -173,6 +220,18 @@ export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
           letter-spacing: 0.5px;
         }
 
+        .gate-box {
+          width: 100%;
+          margin-top: 8px;
+          padding: 16px;
+          border-radius: 14px;
+          border: 1px solid rgba(255, 143, 154, 0.4);
+          background: rgba(6, 10, 18, 0.7);
+        }
+        .gate-message { margin: 0; color: #ff8f9a; font-size: 13px; font-weight: 700; }
+        .gate-time { margin: 8px 0 0; color: #aeb9ca; font-size: 12px; }
+        .retry-btn { min-height: 40px; margin-top: 14px; }
+        .retry-btn:disabled { opacity: 0.6; cursor: wait; }
         .key-row {
           width: 100%;
           display: flex;
