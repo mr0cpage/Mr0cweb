@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
 
   await notifyAdmins(db, row);
   await sendTemplatedMail(db, {
-    to: email, template: account.role, requestRowId: row.id,
+    to: email, template: account.role === "modder" ? "modder" : "owner", requestRowId: row.id,
     vars: varsFor(row, { recovery_link: "Liên kết sẽ được gửi sau khi Chủ SV duyệt yêu cầu." }),
   });
   await audit(db, account.userId, "reset_key.requested", "info", `Yêu cầu khôi phục mật khẩu: ${row.request_id}`, {

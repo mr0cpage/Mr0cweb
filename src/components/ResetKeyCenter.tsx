@@ -110,7 +110,7 @@ export default function ResetKeyCenter() {
                   <span>{STATUS_LABEL[r.status] ?? r.status}</span>
                 </div>
                 <div style={{ fontSize: 14, color: "var(--muted,#94a3b8)" }}>
-                  {r.requester_role === "owner" ? "Owner" : "Modder"} · {r.account_username} · {r.account_email}
+                  {({ owner: "Owner", admin: "Server Owner", modder: "Modder" } as Record<string, string>)[r.requester_role] ?? r.requester_role} · {r.account_username} · {r.account_email}
                 </div>
                 <div style={{ fontSize: 14 }}>Lý do: {r.reason}</div>
                 <div style={{ fontSize: 13, color: "var(--muted,#94a3b8)" }}>

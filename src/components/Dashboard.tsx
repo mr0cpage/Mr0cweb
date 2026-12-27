@@ -124,6 +124,7 @@ export default function Dashboard() {
   const [sshLoginCode, setSshLoginCode] = useState("");
   const [sshPublicKey, setSshPublicKey] = useState("");
   const [sshLoginPending, setSshLoginPending] = useState(false);
+  const [ownerSshStep, setOwnerSshStep] = useState(false);
   const [deviceRole, setDeviceRole] = useState<"server"|"owner">("server");
   const [deviceUsername, setDeviceUsername] = useState("");
   const [deviceEmail, setDeviceEmail] = useState("");
@@ -272,6 +273,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!session) { setAccess(null); return; }
+    if (ownerSshStep) return; // Owner has a password session but has not completed SSH yet.
     let active = true;
     fetch("/api/internal/access").then(async res => {
       const data = await res.json().catch(() => ({}));
@@ -282,7 +284,7 @@ export default function Dashboard() {
       }
     }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
     return () => { active = false; };
-  }, [session]);
+  }, [session, ownerSshStep]);
 
   const loadKeys = useCallback(async () => {
     const params = new URLSearchParams();
@@ -551,6 +553,37 @@ export default function Dashboard() {
     }, 5000);
   }
 
+  // Owner step 2: verify the SSH login code against the password session, then leave the gate.
+  async function completeOwnerSsh(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data: { session: current } } = await supabase.auth.getSession();
+      if (!current?.access_token) throw new Error("Phiên mật khẩu đã hết hạn. Đăng nhập lại.");
+      const response = await fetch("/api/auth/ssh/complete", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grant_token: sshLoginCode.trim(), access_token: current.access_token }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Mã SSH không hợp lệ.");
+      setOwnerSshStep(false);
+      setSshLoginCode("");
+      setNotice("Đăng nhập Owner thành công.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không xác minh được SSH.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOwnerSsh() {
+    await supabase.auth.signOut();
+    setOwnerSshStep(false);
+    setSshLoginCode("");
+    setError("");
+  }
+
   async function login(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -561,9 +594,17 @@ export default function Dashboard() {
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
         const { data: passwordSession, error: err } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
         if (err) throw err;
-        if (String(passwordSession.user?.app_metadata?.role || "") !== "admin_sub") {
+        const pwRole = String(passwordSession.user?.app_metadata?.role || "");
+        if (pwRole === "admin_owner") {
+          // Password is correct. The Owner session is not usable until the SSH login code is verified.
+          setOwnerSshStep(true);
+          setSshLoginCode("");
+          setNotice("Mật khẩu đúng. Nhập mã SSH 8 số từ Termux để hoàn tất đăng nhập Owner.");
+          return;
+        }
+        if (pwRole !== "admin_sub") {
           await supabase.auth.signOut();
-          throw new Error("Owner phải đăng nhập bằng SSH Key. Tài khoản này không hỗ trợ đăng nhập bằng mật khẩu.");
+          throw new Error("Tài khoản này không hỗ trợ đăng nhập bằng mật khẩu. Server Owner dùng SSH Key.");
         }
       } else if (loginMode === "ssh") {
         const response = await fetch("/api/auth/ssh/exchange", {
@@ -1177,6 +1218,26 @@ export default function Dashboard() {
       <main className="center">
         <div className="loader" />
         Đang tải...
+      </main>
+    );
+  }
+
+  if (session && ownerSshStep) {
+    return (
+      <main className="login-shell">
+        <section className="login-card">
+          <div className="brand-icon"><KeyRound /></div>
+          <p className="eyebrow">MR0C SECURITY</p>
+          <h1>Xác thực SSH · Owner</h1>
+          <p className="muted">Mật khẩu đã đúng. Mở Termux, lấy mã đăng nhập SSH 8 số, rồi nhập tại đây để hoàn tất.</p>
+          <form className="stack" onSubmit={completeOwnerSsh}>
+            <input inputMode="numeric" maxLength={8} value={sshLoginCode} onChange={(e) => setSshLoginCode(e.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="00000000" autoComplete="one-time-code" required />
+            {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
+            {notice && <div>{notice}</div>}
+            <button type="submit" className="primary" disabled={busy || sshLoginCode.length !== 8}>{busy ? "Đang xác minh..." : "Xác minh SSH"}</button>
+            <button type="button" className="plain" onClick={cancelOwnerSsh}>Hủy và đăng xuất</button>
+          </form>
+        </section>
       </main>
     );
   }

@@ -18,7 +18,7 @@ async function notifyAccount(db: SupabaseClient, row: RequestRow, status: string
   return sendTemplatedMail(db, { to: row.account_email, template: roleTemplate(row.requester_role), vars, requestRowId: row.id });
 }
 
-const roleTemplate = (role: string): TemplateKey => (role === "owner" ? "owner" : "modder");
+const roleTemplate = (role: string): TemplateKey => (role === "owner" || role === "admin" ? "owner" : "modder");
 
 const SELECT = "id,request_id,account_user_id,account_username,account_email,requester_role,reason,status,requested_at,expires_at,processed_at,rejection_reason,failure_reason";
 

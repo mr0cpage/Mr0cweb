@@ -85,7 +85,7 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   return status;
 }
 
-export type RequesterRole = "modder" | "owner";
+export type RequesterRole = "modder" | "owner" | "admin";
 
 export type RequestRow = {
   id: string; request_id: string; account_user_id: string; account_username: string; account_email: string;
@@ -108,6 +108,10 @@ export async function accountStatus(db: SupabaseClient, userId: string): Promise
   if (appRole === "admin_owner") {
     const { data } = await db.from("manager_owner_accounts").select("username,active").eq("user_id", userId).maybeSingle();
     return data ? { role: "owner", username: data.username, active: !!data.active, email: user.email.toLowerCase() } : null;
+  }
+  // The Server Owner is recognised only by the configured root email. Active while that account exists.
+  if (appRole === "admin" && user.email.toLowerCase() === (process.env.MR0C_ROOT_AUTH_EMAIL || "").trim().toLowerCase()) {
+    return { role: "admin", username: "Server Owner", active: true, email: user.email.toLowerCase() };
   }
   return null;
 }
