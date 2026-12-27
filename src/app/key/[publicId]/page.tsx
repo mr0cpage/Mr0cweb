@@ -13,7 +13,8 @@ type PageProps = { params: Promise<{ publicId: string }> };
 const PUBLIC_ID_PATTERN = /^[a-f0-9]{16,64}$/i;
 
 export default async function PublicKeyPage({ params }: PageProps) {
-  const { publicId } = await params;
+  const { publicId: rawPublicId } = await params;
+  const publicId = rawPublicId.toLowerCase();
   if (!PUBLIC_ID_PATTERN.test(publicId)) notFound();
 
   const db = createServiceClient();
@@ -27,6 +28,7 @@ export default async function PublicKeyPage({ params }: PageProps) {
 
   // Never fetch or serialize the license key in the initial page response.
   // The key is returned only by the server-side unlock endpoint after the
-  // database confirms the original Get Key claim is at least 60 seconds old.
+  // database confirms the tracked Link4m route was opened at least 60 seconds
+  // ago and the linked key is still active and unexpired.
   return <KeyDisplay publicId={publicId} />;
 }

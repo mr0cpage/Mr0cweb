@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomInt } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { findAuthUserByEmail } from "@/lib/resetKeyService";
 import nodemailer from "nodemailer";
 
 export const runtime = "nodejs";
@@ -39,10 +40,9 @@ export async function POST(request: NextRequest) {
   if(role==="server"){
     accountEmail=(process.env.MR0C_ROOT_AUTH_EMAIL||"").trim().toLowerCase();
     if(!accountEmail||email!==accountEmail)return NextResponse.json({error:"Gmail phải trùng email Server Owner đã cấu hình."},{status:403});
-    const {data,error}=await db.auth.admin.listUsers({page:1,perPage:1000});
+    const {user:root,error}=await findAuthUserByEmail(db,accountEmail);
     if(error)return NextResponse.json({error:"Không kiểm tra được tài khoản Server Owner."},{status:500});
-    const root=data.users.find(u=>u.email?.toLowerCase()===accountEmail&&u.app_metadata?.role==="admin");
-    if(!root)return NextResponse.json({error:"Không tìm thấy tài khoản Server Owner hợp lệ."},{status:403});
+    if(!root||root.app_metadata?.role!=="admin")return NextResponse.json({error:"Không tìm thấy tài khoản Server Owner hợp lệ."},{status:403});
     userId=root.id;
   }else{
     if(!/^[a-z0-9._-]{3,32}$/.test(username))return NextResponse.json({error:"Nhập username Owner hợp lệ."},{status:400});
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
       from:`MR0C Manager <${process.env.SMTP_USER}>`,
       to:email,
       subject:"MR0C Manager — mã xác minh thiết bị",
-      text:"Mã xác minh MR0C Manager của bạn là: "+code+"\\n\\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
+      text:"Mã xác minh MR0C Manager của bạn là: "+code+"\n\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
       html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã xác minh thiết bị của bạn:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút.</p><p style='color:#666'>Thiết bị: "+safeDevice+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
     });
   } catch (error) {

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { verifyOpenSshSignature } from "@/lib/ssh";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,10 @@ export const dynamic = "force-dynamic";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export async function POST(request: NextRequest) {
+  const rl = checkRateLimit(`ssh-verify:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Quá nhiều lần xác minh SSH. Thử lại sau." }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } });
+  }
   const body = await request.json().catch(() => ({}));
   const challengeId = typeof body.challenge_id === "string" ? body.challenge_id : "";
   const signature = typeof body.signature_base64 === "string" ? body.signature_base64 : "";

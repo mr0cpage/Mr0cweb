@@ -70,14 +70,23 @@ export async function GET(request: NextRequest) {
       first_seen_at: r.first_seen_at,
       last_seen_at: r.last_seen_at,
       banned: bannedAt.has(r.device_id as string),
-      revoked: bannedAt.has(r.device_id as string),
-      revoked_at: bannedAt.get(r.device_id as string) ?? null,
+      revoked: bannedAt.has(r.device_id as string) || Boolean(r.revoked),
+      revoked_at: bannedAt.get(r.device_id as string) ?? (r.revoked_at as string | null) ?? null,
       license_key: license?.key ?? null,
       license_status: license?.status ?? null,
       device_limit: license?.device_limit ?? null,
       product_ids: productMap.get(r.license_id as string) ?? [],
     };
   });
+
+  const assignedProducts =
+    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+      : [];
+  if (assignedProducts.length > 0) {
+    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+    enriched = enriched.filter((d) => d.product_ids.some((pid) => allowedSet.has(pid.toLowerCase())));
+  }
 
   if (productId) {
     enriched = enriched.filter((d) => d.product_ids.includes(productId));

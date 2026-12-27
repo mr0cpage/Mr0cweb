@@ -45,6 +45,13 @@ export async function POST(request: NextRequest) {
     if (avatar_url && !/^https:\/\//i.test(avatar_url)) return NextResponse.json({error:"Avatar phải là URL HTTPS."},{status:400});
     if (!/^[A-Za-z0-9_-]{2,24}$/.test(admin_tag) || ["OWNER","EVERYONE"].includes(admin_tag.toUpperCase())) return NextResponse.json({error:"ID quản trị không hợp lệ hoặc đã được dành riêng."},{status:400});
     if (password.length < 10) return NextResponse.json({error:"Mật khẩu phải có ít nhất 10 ký tự."},{status:400});
+    const assignedProductIds = Array.isArray(body.assigned_product_ids)
+      ? Array.from(new Set(body.assigned_product_ids.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0).map((x: string) => x.trim().toLowerCase()))).slice(0, 100)
+      : [];
+    if (assignedProductIds.length) {
+      const { data: products, error: productError } = await gate.admin!.db.from("products").select("product_id").in("product_id", assignedProductIds);
+      if (productError || products?.length !== assignedProductIds.length) return NextResponse.json({error:"Có sản phẩm không tồn tại."},{status:400});
+    }
     const email = loginEmail(username);
     const created = await gate.admin!.db.auth.admin.createUser({
       email, password, email_confirm:true,
@@ -56,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (ownerId) { const { data: owner } = await gate.admin!.db.from("manager_owner_accounts").select("user_id").eq("user_id",ownerId).eq("active",true).maybeSingle(); if (!owner) { await gate.admin!.db.auth.admin.deleteUser(created.data.user.id); return NextResponse.json({error:"Owner được gán không tồn tại hoặc đã bị khóa."},{status:400}); } }
     const {error} = await gate.admin!.db.from("manager_subaccounts").insert({
       user_id:created.data.user.id, username, admin_tag, display_name, avatar_url, permissions,
-      assigned_product_ids:Array.isArray(body.assigned_product_ids)?body.assigned_product_ids.filter((x:unknown):x is string=>typeof x==="string").slice(0,100):[],
+      assigned_product_ids: assignedProductIds,
       owner_id: ownerId,
       created_by:gate.admin!.user.id
     });

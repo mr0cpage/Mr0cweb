@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { queueWebhookEvent } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
+const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 function parseDuration(body: Record<string, unknown>): {
   duration_seconds: number | null;
@@ -65,6 +67,9 @@ export async function GET(
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "ID không hợp lệ." }, { status: 400 });
+  }
 
   const { data: key, error } = await gate.admin!.db
     .from("license_keys")
@@ -95,11 +100,23 @@ export async function GET(
     })
     .filter(Boolean);
 
+  const productIds = products.map((p) => p!.product_id);
+  const assignedProducts =
+    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+      : [];
+  if (assignedProducts.length > 0) {
+    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+    if (!productIds.some((pid) => allowedSet.has(pid.toLowerCase()))) {
+      return NextResponse.json({ error: "Bạn không được giao quyền xem Key của sản phẩm này." }, { status: 403 });
+    }
+  }
+
   return NextResponse.json({
     key: {
       ...key,
       products,
-      product_ids: products.map((p) => p!.product_id),
+      product_ids: productIds,
       devices_used: devices?.length ?? 0,
       devices: devices ?? [],
     },
@@ -110,10 +127,13 @@ export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("keys.manage");
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "ID không hợp lệ." }, { status: 400 });
+  }
   const body = await request.json().catch(() => ({}));
   const updates: Record<string, unknown> = {};
 
@@ -180,9 +200,13 @@ export async function PUT(
 
   // Update product entitlements
   if (Array.isArray(body.product_ids)) {
-    const productIds: string[] = body.product_ids
-      .map((p: unknown) => (typeof p === "string" ? p.trim().toLowerCase() : ""))
-      .filter(Boolean);
+    const productIds: string[] = Array.from(
+      new Set(
+        body.product_ids
+          .map((p: unknown) => (typeof p === "string" ? p.trim().toLowerCase() : ""))
+          .filter(Boolean)
+      )
+    );
 
     if (!productIds.length) {
       return NextResponse.json(
@@ -191,35 +215,73 @@ export async function PUT(
       );
     }
 
+    const assignedProducts =
+      gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+        ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+        : [];
+    if (assignedProducts.length > 0) {
+      const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+      const unauthorized = productIds.find((pid) => !allowedSet.has(pid));
+      if (unauthorized) {
+        return NextResponse.json(
+          { error: `Bạn không được giao quyền quản lý sản phẩm: ${unauthorized}` },
+          { status: 403 }
+        );
+      }
+    }
+
     const { data: products, error: prodErr } = await gate.admin!.db
       .from("products")
-      .select("product_id")
+      .select("product_id, is_active")
       .in("product_id", productIds);
 
     if (prodErr) {
       return NextResponse.json({ error: prodErr.message }, { status: 500 });
     }
 
-    const found = new Set((products ?? []).map((p) => p.product_id));
+    const foundMap = new Map((products ?? []).map((p) => [p.product_id, p.is_active]));
     for (const pid of productIds) {
-      if (!found.has(pid)) {
+      if (!foundMap.has(pid)) {
         return NextResponse.json(
           { error: `Sản phẩm không tồn tại: ${pid}` },
           { status: 400 }
         );
       }
+      if (!foundMap.get(pid)) {
+        return NextResponse.json(
+          { error: `Sản phẩm đang tắt: ${pid}` },
+          { status: 400 }
+        );
+      }
     }
 
-    await gate.admin!.db
+    const { data: previousLinks, error: prevErr } = await gate.admin!.db
+      .from("license_key_products")
+      .select("product_id")
+      .eq("license_id", id);
+    if (prevErr) {
+      return NextResponse.json({ error: prevErr.message }, { status: 500 });
+    }
+    const previousProductIds = (previousLinks ?? []).map((row) => row.product_id as string);
+
+    const { error: deleteErr } = await gate.admin!.db
       .from("license_key_products")
       .delete()
       .eq("license_id", id);
+    if (deleteErr) {
+      return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+    }
 
     const { error: linkErr } = await gate.admin!.db
       .from("license_key_products")
       .insert(productIds.map((product_id) => ({ license_id: id, product_id })));
 
     if (linkErr) {
+      if (previousProductIds.length) {
+        await gate.admin!.db
+          .from("license_key_products")
+          .insert(previousProductIds.map((product_id) => ({ license_id: id, product_id })));
+      }
       return NextResponse.json({ error: linkErr.message }, { status: 500 });
     }
   }
@@ -249,6 +311,12 @@ export async function PUT(
       .single();
     data = result.data;
   }
+
+  await queueWebhookEvent(gate.admin!.db, "license.updated", {
+    license_id: id,
+    renewed: body.action === "renew" || body.days !== undefined || body.permanent !== undefined,
+    device_limit: updates.device_limit,
+  });
 
   return NextResponse.json({ key: data });
 }

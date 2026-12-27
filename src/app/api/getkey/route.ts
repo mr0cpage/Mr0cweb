@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { queueWebhookEvent } from "@/lib/webhooks";
+import { resolveSiteOrigin } from "@/lib/siteUrl";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 function cors(origin: string | null) {
@@ -11,11 +13,20 @@ export async function OPTIONS(request: NextRequest) {
 }
 export async function POST(request: NextRequest) {
   const headers = cors(request.headers.get("origin"));
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`getkey:ip:${ip}`, 20, 60_000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json({ ok: false, code: "rate_limited", message: "Yêu cầu quá nhanh. Vui lòng thử lại sau." }, { status: 429, headers: { ...headers, "Retry-After": String(ipLimit.retryAfterSeconds) } });
+  }
   const body = await request.json().catch(() => ({}));
   const productId = typeof body.product_id === "string" ? body.product_id.trim().toLowerCase() : "";
   const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
   if (!/^[a-z0-9_-]{1,64}$/.test(productId)) return NextResponse.json({ ok: false, message: "Product ID không hợp lệ." }, { status: 400, headers });
   if (!deviceId || deviceId.length > 128) return NextResponse.json({ ok: false, code: "missing_device_id", message: "Thiếu mã thiết bị ổn định để xác thực." }, { status: 400, headers });
+  const deviceLimit = checkRateLimit(`getkey:dev:${deviceId}`, 10, 60_000);
+  if (!deviceLimit.allowed) {
+    return NextResponse.json({ ok: false, code: "rate_limited", message: "Thiết bị gửi yêu cầu quá nhanh. Vui lòng thử lại sau." }, { status: 429, headers: { ...headers, "Retry-After": String(deviceLimit.retryAfterSeconds) } });
+  }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return NextResponse.json({ ok: false, message: "Server chưa cấu hình." }, { status: 500, headers });
@@ -50,9 +61,13 @@ export async function POST(request: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const origin = new URL(request.url).origin;
-  const trackedUrl = shortlink?.public_id
-    ? `${origin}/api/key/${encodeURIComponent(shortlink.public_id)}/go`
+  const origin = resolveSiteOrigin(request);
+  const publicId = typeof shortlink?.public_id === "string" ? shortlink.public_id.toLowerCase() : null;
+  if (!publicId) {
+    console.warn("[getkey] claimed pool URL has no matching license_shortlinks row for product:", data.product_id);
+  }
+  const trackedUrl = publicId
+    ? `${origin}/api/key/${encodeURIComponent(publicId)}/go`
     : data.url;
-  return NextResponse.json({ ok: true, url: trackedUrl, product_id: data.product_id }, { status: 200, headers });
+  return NextResponse.json({ ok: true, url: trackedUrl, public_id: publicId, tracked: Boolean(publicId), product_id: data.product_id }, { status: 200, headers });
 }

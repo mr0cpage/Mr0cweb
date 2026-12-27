@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getNextCronRun } from "@/lib/scheduler";
@@ -57,7 +58,12 @@ export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const auth = request.headers.get("authorization");
   const supplied = auth?.startsWith("Bearer ") ? auth.slice(7) : request.headers.get("x-cron-secret");
-  if (!secret || !supplied || supplied !== secret) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const validSecret = Boolean(
+    secret && supplied &&
+    Buffer.byteLength(secret) === Buffer.byteLength(supplied) &&
+    timingSafeEqual(Buffer.from(secret), Buffer.from(supplied))
+  );
+  if (!validSecret) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const db = createServiceClient();
   const results: Record<string, number> = { delivered: 0, retried: 0, failed: 0, tasks: 0 };
   const { data: deliveries, error: queueError } = await db.rpc("claim_webhook_deliveries", { p_limit: 20 });

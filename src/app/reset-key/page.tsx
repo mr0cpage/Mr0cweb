@@ -36,7 +36,7 @@ export default function ResetKeyPage() {
           <div style={{ width: 44, height: 44, borderRadius: 12, background: "linear-gradient(135deg,#3b82f6,#8b5cf6)", display: "grid", placeItems: "center", fontWeight: 800 }}>M</div>
           <div>
             <h1 style={{ margin: 0, fontSize: 20 }}>Khôi phục mật khẩu · MR0C Manager</h1>
-            <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: 14 }}>Dành cho tài khoản Owner và Modder. Chủ SV sẽ duyệt trước khi gửi liên kết khôi phục tới email của tài khoản.</p>
+            <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: 14 }}>Dành cho tài khoản Server Owner, Owner và Modder. Server Owner sẽ duyệt trước khi gửi liên kết khôi phục tới email của tài khoản.</p>
           </div>
         </header>
 
@@ -48,7 +48,7 @@ export default function ResetKeyPage() {
           </div>
         ) : (
           <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
-            <label>Email tài khoản Owner hoặc Modder
+            <label>Email tài khoản
               <input style={field} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required autoComplete="email" />
             </label>
             <label>Lý do (10–500 ký tự)

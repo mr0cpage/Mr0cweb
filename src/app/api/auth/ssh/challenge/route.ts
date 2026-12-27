@@ -1,6 +1,8 @@
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { findAuthUserByEmail } from "@/lib/resetKeyService";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +10,10 @@ export const dynamic = "force-dynamic";
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 export async function POST(request: NextRequest) {
+  const rl = checkRateLimit(`ssh-challenge:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Quá nhiều yêu cầu SSH challenge. Thử lại sau." }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } });
+  }
   const body = await request.json().catch(() => ({}));
   const role = body.role === "server" ? "server" : body.role === "owner" ? "owner" : "";
   const username = role === "server" ? "server" : clean(body.username, 32).toLowerCase();
@@ -21,10 +27,9 @@ export async function POST(request: NextRequest) {
   if (role === "server") {
     const rootEmail = (process.env.MR0C_ROOT_AUTH_EMAIL || "").trim().toLowerCase();
     if (!rootEmail) return NextResponse.json({ error: "Chưa cấu hình Server Owner." }, { status: 503 });
-    const { data, error } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const { user: root, error } = await findAuthUserByEmail(db, rootEmail);
     if (error) return NextResponse.json({ error: "Không kiểm tra được Server Owner." }, { status: 500 });
-    const root = data.users.find((user) => user.email?.toLowerCase() === rootEmail && user.app_metadata?.role === "admin");
-    if (!root) return NextResponse.json({ error: "Tài khoản Server Owner không hợp lệ." }, { status: 403 });
+    if (!root || root.app_metadata?.role !== "admin") return NextResponse.json({ error: "Tài khoản Server Owner không hợp lệ." }, { status: 403 });
     userId = root.id;
   } else {
     const { data: owner } = await db.from("manager_owner_accounts")

@@ -28,6 +28,7 @@ export default function ResetKeyCenter({ mode = "all" }: { mode?: "all" | "reque
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
+  const [unauthenticated, setUnauthenticated] = useState(false);
 
   const loadRequests = useCallback(async () => {
     const qs = new URLSearchParams();
@@ -35,6 +36,7 @@ export default function ResetKeyCenter({ mode = "all" }: { mode?: "all" | "reque
     if (filter.q.trim()) qs.set("q", filter.q.trim());
     const res = await fetch(`/api/reset-key/admin?${qs.toString()}`, { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { setUnauthenticated(true); return; }
     if (res.status === 403) { setForbidden(true); return; }
     if (!res.ok) { setError(data.error || "Không tải được yêu cầu."); return; }
     setRows(data.rows ?? []);
@@ -69,6 +71,16 @@ export default function ResetKeyCenter({ mode = "all" }: { mode?: "all" | "reque
     } finally {
       setBusy(false);
     }
+  }
+
+  if (unauthenticated) {
+    return (
+      <div style={box}>
+        <h3>Cần đăng nhập</h3>
+        <p>Vui lòng đăng nhập tài khoản Server Owner để truy cập mục này.</p>
+        <a href="/" style={{ color: "var(--blue2)", fontWeight: 700 }}>← Về trang đăng nhập</a>
+      </div>
+    );
   }
 
   if (forbidden) {
@@ -132,8 +144,8 @@ export default function ResetKeyCenter({ mode = "all" }: { mode?: "all" | "reque
         </>
       )}
 
-      {section === "templates" && mode !== "requests" && <TemplateEditor onError={setError} onNotice={setNotice} />}
-      {section === "sender" && mode !== "requests" && <SenderSettings onError={setError} onNotice={setNotice} />}
+      {section === "templates" && mode !== "requests" && <TemplateEditor onError={setError} onNotice={setNotice} onAuth={setUnauthenticated} onForbidden={setForbidden} />}
+      {section === "sender" && mode !== "requests" && <SenderSettings onError={setError} onNotice={setNotice} onAuth={setUnauthenticated} onForbidden={setForbidden} />}
     </div>
   );
 }
@@ -144,7 +156,7 @@ type SenderState = {
 };
 const STATE_LABEL: Record<string, string> = { configured: "Đã cấu hình", verified: "Đã xác minh", failed: "Lỗi", disabled: "Tắt" };
 
-function SenderSettings({ onError, onNotice }: { onError: (m: string) => void; onNotice: (m: string) => void }) {
+function SenderSettings({ onError, onNotice, onAuth, onForbidden }: { onError: (m: string) => void; onNotice: (m: string) => void; onAuth: (v: boolean) => void; onForbidden: (v: boolean) => void }) {
   const [state, setState] = useState<SenderState | null>(null);
   const [replyTo, setReplyTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -152,10 +164,12 @@ function SenderSettings({ onError, onNotice }: { onError: (m: string) => void; o
   const load = useCallback(async () => {
     const res = await fetch("/api/reset-key/sender", { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { onAuth(true); return; }
+    if (res.status === 403) { onForbidden(true); return; }
     if (!res.ok) { onError(data.error || "Không tải được cấu hình người gửi."); return; }
     setState(data);
     setReplyTo(data.sender.reply_to ?? "");
-  }, [onError]);
+  }, [onAuth, onError, onForbidden]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -204,7 +218,7 @@ function SenderSettings({ onError, onNotice }: { onError: (m: string) => void; o
   );
 }
 
-function TemplateEditor({ onError, onNotice }: { onError: (m: string) => void; onNotice: (m: string) => void }) {
+function TemplateEditor({ onError, onNotice, onAuth, onForbidden }: { onError: (m: string) => void; onNotice: (m: string) => void; onAuth: (v: boolean) => void; onForbidden: (v: boolean) => void }) {
   const [tpls, setTpls] = useState<Tpl[]>([]);
   const [active, setActive] = useState<TemplateKey>("owner");
   const [draft, setDraft] = useState<TemplateConfig | null>(null);
@@ -214,9 +228,11 @@ function TemplateEditor({ onError, onNotice }: { onError: (m: string) => void; o
   const load = useCallback(async () => {
     const res = await fetch("/api/reset-key/templates", { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { onAuth(true); return; }
+    if (res.status === 403) { onForbidden(true); return; }
     if (!res.ok) { onError(data.error || "Không tải được template."); return; }
     setTpls(data.templates);
-  }, [onError]);
+  }, [onAuth, onError, onForbidden]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ function corsHeaders(origin: string | null) {
   headers.set("Vary", "Origin");
   headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
   headers.set("Access-Control-Allow-Headers", "Content-Type");
+  headers.set("Cache-Control", "no-store");
   return headers;
 }
 
@@ -25,6 +27,19 @@ export async function POST(request: NextRequest) {
   const headers = corsHeaders(request.headers.get("origin"));
 
   try {
+    const ipLimit = checkRateLimit(`validate:${getClientIp(request)}`, 120, 60_000);
+    if (!ipLimit.allowed) {
+      headers.set("Retry-After", String(ipLimit.retryAfterSeconds));
+      return NextResponse.json(
+        {
+          valid: false,
+          message: "Too many validation requests",
+          code: "rate_limited",
+        },
+        { status: 429, headers }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
 
     const key =
@@ -51,7 +66,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!productId || productId.length > 64) {
+    if (!productId || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(productId)) {
       return NextResponse.json(
         {
           valid: false,

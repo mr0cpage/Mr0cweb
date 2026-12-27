@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // whether an email belongs to a Modder account or already has an open request.
 const GENERIC = {
   ok: true,
-  message: "Nếu email này thuộc tài khoản Modder đang hoạt động, yêu cầu đã được gửi tới Chủ SV. Liên kết khôi phục sẽ được gửi tới chính email đó sau khi được duyệt.",
+  message: "Nếu email này thuộc tài khoản hợp lệ đang hoạt động, yêu cầu đã được gửi tới Server Owner. Liên kết khôi phục sẽ được gửi tới chính email đó sau khi được duyệt.",
 };
 
 export async function POST(request: NextRequest) {
@@ -51,13 +51,21 @@ export async function POST(request: NextRequest) {
   if (error?.code === "23505") return NextResponse.json(GENERIC); // open request already exists
   if (!row || error) return NextResponse.json({ error: "Không tạo được yêu cầu. Thử lại sau." }, { status: 500 });
 
-  await notifyAdmins(db, row);
-  await sendTemplatedMail(db, {
+  const adminMailResults = await notifyAdmins(db, row);
+  if (!adminMailResults.length || adminMailResults.some((r) => r.status !== "sent")) {
+    await audit(db, account.userId, "reset_key.admin_notify_failed", "warning", `Không gửi được email thông báo cho Server Owner: ${row.request_id}`, {
+      request_id: row.request_id,
+      recipients_count: adminMailResults.length,
+      failed_count: adminMailResults.filter((r) => r.status !== "sent").length,
+    });
+  }
+  const requesterMail = await sendTemplatedMail(db, {
     to: email, template: account.role === "modder" ? "modder" : "owner", requestRowId: row.id,
-    vars: varsFor(row, { recovery_link: "Liên kết sẽ được gửi sau khi Chủ SV duyệt yêu cầu." }),
+    vars: varsFor(row, { recovery_link: "Liên kết sẽ được gửi sau khi Server Owner duyệt yêu cầu." }),
   });
   await audit(db, account.userId, "reset_key.requested", "info", `Yêu cầu khôi phục mật khẩu: ${row.request_id}`, {
     request_id: row.request_id, account_username: account.username, requester_role: account.role,
+    requester_mail_status: requesterMail,
   });
   return NextResponse.json(GENERIC);
 }

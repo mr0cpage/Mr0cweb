@@ -82,7 +82,8 @@ async function enrichKeys(
   const { data: deviceCounts } = await db
     .from("license_devices")
     .select("license_id")
-    .in("license_id", ids);
+    .in("license_id", ids)
+    .eq("revoked", false);
 
   const productMap = new Map<
     string,
@@ -153,6 +154,17 @@ export async function GET(request: NextRequest) {
 
   let enriched = await enrichKeys(gate.admin!.db, data ?? []);
 
+  const assignedProducts =
+    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+      : [];
+  if (assignedProducts.length > 0) {
+    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+    enriched = enriched.filter((k) =>
+      ((k.product_ids as string[] | undefined) ?? []).some((pid) => allowedSet.has(pid.toLowerCase()))
+    );
+  }
+
   if (keyType === "standard" || keyType === "giveaway") {
     enriched = enriched.filter((k) => (k as Record<string, unknown>).key_type === keyType);
   }
@@ -186,11 +198,15 @@ export async function POST(request: NextRequest) {
   const quantity = keyType === "giveaway" ? Number(body.quantity ?? 1) : 1;
 
   const productIds: string[] = Array.isArray(body.product_ids)
-    ? body.product_ids
-        .map((p: unknown) =>
-          typeof p === "string" ? p.trim().toLowerCase() : ""
+    ? Array.from(
+        new Set(
+          body.product_ids
+            .map((p: unknown) =>
+              typeof p === "string" ? p.trim().toLowerCase() : ""
+            )
+            .filter(Boolean)
         )
-        .filter(Boolean)
+      )
     : [];
 
   if (!Number.isInteger(deviceLimit) || deviceLimit < 1 || deviceLimit > 1000) {
@@ -209,6 +225,21 @@ export async function POST(request: NextRequest) {
       { error: "Chọn ít nhất một sản phẩm." },
       { status: 400 }
     );
+  }
+
+  const assignedProducts =
+    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+      : [];
+  if (assignedProducts.length > 0) {
+    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+    const unauthorized = productIds.find((pid) => !allowedSet.has(pid));
+    if (unauthorized) {
+      return NextResponse.json(
+        { error: `Bạn không được giao quyền quản lý sản phẩm: ${unauthorized}` },
+        { status: 403 }
+      );
+    }
   }
 
   if (keyType === "giveaway" && productIds.length !== 1) {
@@ -368,8 +399,8 @@ export async function DELETE(request: NextRequest) {
 
   const id = request.nextUrl.searchParams.get("id");
 
-  if (!id) {
-    return NextResponse.json({ error: "Thiếu ID." }, { status: 400 });
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+    return NextResponse.json({ error: "Thiếu hoặc sai định dạng ID." }, { status: 400 });
   }
 
   const { data: deletedIds, error } = await gate.admin!.db

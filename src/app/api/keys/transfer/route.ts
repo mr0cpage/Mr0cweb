@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
     ? body.target_product_id.trim().toLowerCase()
     : "";
 
-  if (!licenseId || !targetProductId) {
-    return NextResponse.json({ error: "Thiếu Key hoặc sản phẩm đích." }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(licenseId) || !targetProductId) {
+    return NextResponse.json({ error: "Thiếu hoặc sai định dạng Key / sản phẩm đích." }, { status: 400 });
   }
 
   const db = gate.admin!.db;
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   const [{ data: currentLinks, error: linksError }, { count: deviceCount, error: deviceError }] = await Promise.all([
     db.from("license_key_products").select("product_id").eq("license_id", licenseId),
-    db.from("license_devices").select("id", { count: "exact", head: true }).eq("license_id", licenseId),
+    db.from("license_devices").select("id", { count: "exact", head: true }).eq("license_id", licenseId).eq("revoked", false),
   ]);
 
   if (linksError || deviceError) {

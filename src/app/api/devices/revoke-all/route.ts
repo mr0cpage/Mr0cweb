@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const licenseId = typeof body.license_id === "string" ? body.license_id : "";
 
-  if (!licenseId) {
-    return NextResponse.json({ error: "Thiếu license_id." }, { status: 400 });
+  if (!licenseId || !/^[0-9a-f-]{36}$/i.test(licenseId)) {
+    return NextResponse.json({ error: "Thiếu hoặc sai định dạng license_id." }, { status: 400 });
   }
 
   const { data: license, error: licErr } = await gate.admin!.db

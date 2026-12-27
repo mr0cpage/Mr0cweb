@@ -105,9 +105,13 @@ export async function POST(request: NextRequest) {
   }
 
   const productIds: string[] = Array.isArray(body.product_ids)
-    ? body.product_ids
-        .map((p: unknown) => (typeof p === "string" ? p.trim().toLowerCase() : ""))
-        .filter(Boolean)
+    ? Array.from(
+        new Set(
+          body.product_ids
+            .map((p: unknown) => (typeof p === "string" ? p.trim().toLowerCase() : ""))
+            .filter(Boolean)
+        )
+      )
     : [];
 
   if (!productIds.length) {
@@ -115,6 +119,21 @@ export async function POST(request: NextRequest) {
       { error: "Chọn ít nhất một sản phẩm." },
       { status: 400 }
     );
+  }
+
+  const assignedProducts =
+    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
+      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
+      : [];
+  if (assignedProducts.length > 0) {
+    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
+    const unauthorized = productIds.find((pid) => !allowedSet.has(pid));
+    if (unauthorized) {
+      return NextResponse.json(
+        { error: `Bạn không được giao quyền quản lý sản phẩm: ${unauthorized}` },
+        { status: 403 }
+      );
+    }
   }
 
   const initialStatus = body.status === "revoked" ? "revoked" : "active";
@@ -137,11 +156,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: prodErr.message }, { status: 500 });
   }
 
-  const found = new Set((products ?? []).map((p) => p.product_id));
+  const foundMap = new Map((products ?? []).map((p) => [p.product_id, p.is_active]));
   for (const pid of productIds) {
-    if (!found.has(pid)) {
+    if (!foundMap.has(pid)) {
       return NextResponse.json(
         { error: `Sản phẩm không tồn tại: ${pid}` },
+        { status: 400 }
+      );
+    }
+    if (!foundMap.get(pid)) {
+      return NextResponse.json(
+        { error: `Sản phẩm đang tắt: ${pid}` },
         { status: 400 }
       );
     }

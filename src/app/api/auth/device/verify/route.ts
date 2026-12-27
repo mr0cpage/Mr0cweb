@@ -65,6 +65,10 @@ export async function POST(request:NextRequest){
    ssh_public_key:parsedSshKey.normalized,ssh_fingerprint:parsedSshKey.fingerprint
   }).eq("user_id",row.user_id).is("ssh_fingerprint",null);
  }
+ const {data:existingDevice}=await db.from("manager_auth_devices").select("id,user_id,role,revoked_at").eq("device_id_hash",dHash).maybeSingle();
+ if(existingDevice&&(existingDevice.user_id!==row.user_id||existingDevice.role!==row.role||existingDevice.revoked_at)){
+  return NextResponse.json({error:"Device ID đã được gắn với tài khoản khác hoặc đã bị thu hồi."},{status:403});
+ }
  const {data:device,error:deviceError}=await db.from("manager_auth_devices").upsert({
   user_id:row.user_id,role:row.role,device_id_hash:dHash,device_label:row.device_label,last_seen_at:new Date().toISOString(),revoked_at:null
  },{onConflict:"device_id_hash"}).select("id").single();

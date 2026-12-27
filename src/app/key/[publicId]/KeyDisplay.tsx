@@ -1,60 +1,101 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   publicId: string;
 };
 
+const TERMINAL_CODES = new Set(["revoked", "expired", "missing_key", "missing_link", "invalid_attempt"]);
+
 export default function KeyDisplay({ publicId }: Props) {
   const [licenseKey, setLicenseKey] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [expired, setExpired] = useState(false);
-  const [checking, setChecking] = useState(false);
   const [gateMessage, setGateMessage] = useState("");
   const [needsOpenLink, setNeedsOpenLink] = useState(false);
-
-  async function checkUnlock() {
-    if (checking || licenseKey) return;
-    setChecking(true);
-    setGateMessage("");
-    try {
-      const response = await fetch(`/api/key/${encodeURIComponent(publicId)}/unlock`, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await response.json().catch(() => ({}));
-      if (response.ok && data.ok === true && typeof data.key === "string") {
-        setLicenseKey(data.key);
-        setRevoked(data.revoked === true);
-        setExpired(data.expired === true);
-        setNeedsOpenLink(false);
-        setGateMessage("");
-      } else {
-        setNeedsOpenLink(data.code === "not_opened");
-        setGateMessage(data.code === "not_opened"
-          ? "Nhấn nút bên dưới để mở Link4m. Bộ đếm 60 giây chỉ bắt đầu sau khi bạn nhấn nút này."
-          : data.code === "wait"
-            ? "Đang xác minh lượt mở Link4m..."
-            : data.message || "Chưa xác minh được lượt Get Key.");
-      }
-    } catch {
-      setGateMessage("Không thể kết nối máy chủ để xác minh. Vui lòng thử lại.");
-    } finally {
-      setChecking(false);
-    }
-  }
+  const checkingRef = useRef(false);
+  const stoppedRef = useRef(false);
+  const pollRef = useRef<number | null>(null);
 
   useEffect(() => {
+    stoppedRef.current = false;
+    checkingRef.current = false;
+
+    const stopPolling = () => {
+      stoppedRef.current = true;
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+
+    const checkUnlock = async () => {
+      if (checkingRef.current || stoppedRef.current) return;
+      checkingRef.current = true;
+      try {
+        const response = await fetch(`/api/key/${encodeURIComponent(publicId)}/unlock`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.ok === true && typeof data.key === "string" && !data.revoked && !data.expired) {
+          setLicenseKey(data.key);
+          setRevoked(false);
+          setExpired(false);
+          setNeedsOpenLink(false);
+          setGateMessage("");
+          stopPolling();
+          return;
+        }
+
+        const code = typeof data.code === "string" ? data.code : "";
+        if (code === "revoked") {
+          setRevoked(true);
+          setExpired(false);
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Key đã bị khóa.");
+          stopPolling();
+          return;
+        }
+        if (code === "expired") {
+          setRevoked(false);
+          setExpired(true);
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Key đã hết hạn.");
+          stopPolling();
+          return;
+        }
+        if (TERMINAL_CODES.has(code)) {
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Liên kết Get Key không còn hợp lệ.");
+          stopPolling();
+          return;
+        }
+
+        setNeedsOpenLink(code === "not_opened");
+        setGateMessage(code === "not_opened"
+          ? "Nhấn nút bên dưới để mở Link4m. Thời gian chờ sẽ bắt đầu sau khi bạn mở liên kết này."
+          : code === "wait"
+            ? "Đang xác minh lượt mở Link4m..."
+            : data.message || "Chưa xác minh được lượt Get Key.");
+      } catch {
+        setGateMessage("Không thể kết nối máy chủ để xác minh.");
+      } finally {
+        checkingRef.current = false;
+      }
+    };
+
     void checkUnlock();
-    const poll = window.setInterval(() => {
+    pollRef.current = window.setInterval(() => {
       void checkUnlock();
     }, 3000);
-    return () => window.clearInterval(poll);
-    // Poll silently; no visible countdown or reload control.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    return () => {
+      stopPolling();
+    };
+  }, [publicId]);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 

@@ -14,7 +14,9 @@ export function clientIp(request: NextRequest): string {
 }
 
 export function ipHashOf(ip: string): string {
-  return createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY as string).update(ip).digest("hex");
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
+  return createHmac("sha256", secret).update(ip).digest("hex");
 }
 
 export async function loadTemplate(db: SupabaseClient, key: TemplateKey): Promise<TemplateConfig> {
@@ -25,7 +27,11 @@ export async function loadTemplate(db: SupabaseClient, key: TemplateKey): Promis
 export async function adminRecipients(db: SupabaseClient): Promise<string[]> {
   const cfg = await loadTemplate(db, "admin");
   const list = cfg.recipients?.length ? cfg.recipients : [process.env.MR0C_ROOT_AUTH_EMAIL || ""];
-  return sanitizeRecipients(list);
+  const cleaned = sanitizeRecipients(list);
+  if (!cleaned.length) {
+    console.warn("[reset] adminRecipients is empty; configure admin template recipients or MR0C_ROOT_AUTH_EMAIL.");
+  }
+  return cleaned;
 }
 
 export const SENDER_KEY = "reset_email_sender";
@@ -90,8 +96,15 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   const sender = await loadSender(db);
   const replyTo = isEmail(cfg.reply_to) ? cfg.reply_to : (isEmail(sender.reply_to) ? sender.reply_to : undefined);
   const color = isSafeHexColor(cfg.brand_color) ? cfg.brand_color : DEFAULT_TEMPLATES[opts.template].brand_color;
-  const avatar = cfg.avatar_url && /^https:\/\//.test(cfg.avatar_url)
-    ? `<img src="${escapeHtml(cfg.avatar_url)}" alt="" width="48" height="48" style="border-radius:50%;display:block">` : "";
+  let safeAvatarUrl = "";
+  if (cfg.avatar_url) {
+    try {
+      const parsedAvatar = new URL(cfg.avatar_url);
+      if (parsedAvatar.protocol === "https:") safeAvatarUrl = parsedAvatar.toString();
+    } catch {}
+  }
+  const avatar = safeAvatarUrl
+    ? `<img src="${escapeHtml(safeAvatarUrl)}" alt="" width="48" height="48" style="border-radius:50%;display:block">` : "";
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px">`
     + `<div style="border-top:4px solid ${color};padding-top:12px;display:flex;gap:12px;align-items:center">${avatar}<strong>${escapeHtml(cfg.display_name)}</strong></div>`
     + `<h2 style="margin:16px 0 8px">${escapeHtml(headingText)}</h2>`
@@ -104,21 +117,28 @@ export async function sendTemplatedMail(db: SupabaseClient, opts: {
   let status: "sent" | "failed" = "sent";
   let messageId: string | null = null;
   let errorCode: string | null = null;
-  const transporter = makeTransport();
-  try {
-    const info = await transporter.sendMail({
-      from: `"${safeName}" <${process.env.SMTP_USER}>`,
-      to: opts.to,
-      replyTo,
-      subject, text, html,
-    });
-    messageId = info.messageId ?? null;
-  } catch (error) {
+  const smtp = smtpStatus();
+  if (!smtp.user_set || !smtp.password_set) {
     status = "failed";
-    errorCode = (error as { code?: string })?.code ?? "SEND_FAILED";
-    console.error("[reset] mail delivery failed:", errorCode);
-  } finally {
-    transporter.close();
+    errorCode = "SMTP_NOT_CONFIGURED";
+    console.error("[reset] mail delivery skipped:", errorCode);
+  } else {
+    const transporter = makeTransport();
+    try {
+      const info = await transporter.sendMail({
+        from: `"${safeName}" <${process.env.SMTP_USER}>`,
+        to: opts.to,
+        replyTo,
+        subject, text, html,
+      });
+      messageId = info.messageId ?? null;
+    } catch (error) {
+      status = "failed";
+      errorCode = (error as { code?: string })?.code ?? "SEND_FAILED";
+      console.error("[reset] mail delivery failed:", errorCode);
+    } finally {
+      transporter.close();
+    }
   }
   await db.from("reset_email_delivery_logs").insert({
     request_id: opts.requestRowId, recipient: opts.to, template_key: opts.template,
@@ -158,13 +178,27 @@ export async function accountStatus(db: SupabaseClient, userId: string): Promise
   return null;
 }
 
-// Finds the eligible Modder or Owner account that owns this email. Null if none.
+// Paginated lookup across all Supabase Auth users so accounts past page 1 are never missed.
+export async function findAuthUserByEmail(db: SupabaseClient, email: string) {
+  const target = email.trim().toLowerCase();
+  const perPage = 1000;
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage });
+    if (error) return { user: null, error };
+    const users = data?.users ?? [];
+    const match = users.find((u) => u.email?.toLowerCase() === target);
+    if (match) return { user: match, error: null };
+    if (users.length < perPage) break;
+  }
+  return { user: null, error: null };
+}
+
+// Finds the eligible Modder, Owner, or Server Owner account that owns this email. Null if none.
 export async function findEligibleByEmail(db: SupabaseClient, email: string): Promise<
   { userId: string; role: RequesterRole; username: string } | null
 > {
-  const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  const user = list?.users.find((u) => u.email?.toLowerCase() === email);
-  if (!user) return null;
+  const { user, error } = await findAuthUserByEmail(db, email);
+  if (error || !user) return null;
   const status = await accountStatus(db, user.id);
   if (!status || !status.active) return null;
   return { userId: user.id, role: status.role, username: status.username };

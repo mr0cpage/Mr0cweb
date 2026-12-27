@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";
 
-  if (!id) return NextResponse.json({ error: "Thiếu ID thiết bị." }, { status: 400 });
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Thiếu hoặc sai định dạng ID thiết bị." }, { status: 400 });
 
   const db = gate.admin!.db;
   const { data: device, error: fetchError } = await db

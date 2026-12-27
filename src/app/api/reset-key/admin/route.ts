@@ -96,6 +96,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Yêu cầu đã hết hạn." }, { status: 409 });
   }
 
+  if (row.account_user_id === reviewerId && body.confirm_self !== true) {
+    return NextResponse.json(
+      { error: "Đây là yêu cầu khôi phục cho chính tài khoản Server Owner của bạn. Xác nhận để tiếp tục gửi liên kết đặt lại.", code: "confirm_self" },
+      { status: 409 }
+    );
+  }
+
   // Claim first, so a double click sends one link, not two.
   const { data: claimed } = await db.from("account_reset_requests")
     .update({ status: "processing", processed_by: reviewerId, processed_at: new Date().toISOString() }).eq("id", id).eq("status", "pending").select("id").maybeSingle();
@@ -125,7 +132,7 @@ export async function POST(request: NextRequest) {
   });
   if (sent !== "sent") return fail("Gửi email liên kết khôi phục thất bại. Yêu cầu chưa hoàn tất.");
 
-  await db.from("account_reset_requests").update({ status: "completed", processed_at: now }).eq("id", id);
+  await db.from("account_reset_requests").update({ status: "completed", processed_at: new Date().toISOString() }).eq("id", id);
   await audit(db, reviewerId, "reset_key.completed", "info", `Đã gửi liên kết khôi phục: ${row.request_id}`, {
     request_id: row.request_id, account_username: row.account_username,
   });
