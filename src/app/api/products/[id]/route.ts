@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { queueWebhookEvent } from "@/lib/webhooks";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,13 @@ export async function PUT(
   if (gate.response) return gate.response;
 
   const { id } = await context.params;
+  const { data: currentProduct, error: currentProductError } = await gate.admin!.db
+    .from("products").select("product_id").eq("id", id).maybeSingle();
+  if (currentProductError) return NextResponse.json({ error: "Không thể xác minh sản phẩm." }, { status: 500 });
+  if (!currentProduct) return NextResponse.json({ error: "Không tìm thấy sản phẩm." }, { status: 404 });
+  if (!canAccessProductIds(gate.admin!, [currentProduct.product_id])) {
+    return NextResponse.json({ error: "Bạn không được giao quyền quản lý sản phẩm này." }, { status: 403 });
+  }
   const body = await request.json().catch(() => ({}));
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
@@ -90,6 +98,9 @@ export async function DELETE(
 
   if (fetchErr || !product) {
     return NextResponse.json({ error: "Không tìm thấy sản phẩm." }, { status: 404 });
+  }
+  if (!canAccessProductIds(gate.admin!, [product.product_id])) {
+    return NextResponse.json({ error: "Bạn không được giao quyền quản lý sản phẩm này." }, { status: 403 });
   }
 
   const { count, error: countErr } = await gate.admin!.db
