@@ -33,23 +33,12 @@ export async function GET() {
     const now = Date.now();
     const heartbeatAt = row.last_heartbeat_at ? new Date(row.last_heartbeat_at).getTime() : 0;
     const createdAt = new Date(row.created_at).getTime();
-    const expiredHeartbeat = heartbeatAt > 0 && now - heartbeatAt > 12_000;
+    const expiredHeartbeat = heartbeatAt > 0 && now - heartbeatAt > 90_000;
     const monitorNeverStarted = heartbeatAt === 0 && now - createdAt > 10 * 60_000;
 
     if (expiredHeartbeat || monitorNeverStarted) {
-      const revokedAt = new Date().toISOString();
-      await db.from("manager_ssh_sessions").update({ revoked_at: revokedAt })
+      await db.from("manager_ssh_sessions").update({ revoked_at: new Date().toISOString() })
         .eq("session_id", sessionId).is("revoked_at", null);
-      const deviceHash = row.device_id_hash || (row.key_fingerprint?.startsWith("DEVICE:") ? row.key_fingerprint.slice(7) : "");
-      if (deviceHash) {
-        await db.from("manager_auth_devices").update({ revoked_at: revokedAt })
-          .eq("device_id_hash", deviceHash).is("revoked_at", null);
-      }
-      if (row.key_fingerprint && !row.key_fingerprint.startsWith("DEVICE:")) {
-        await db.from("manager_ssh_keys").update({ active: false, revoked_at: revokedAt })
-          .eq("user_id", user.id).eq("role", row.role).eq("fingerprint", row.key_fingerprint)
-          .is("revoked_at", null);
-      }
       return NextResponse.json({ error: "Bạn đang log lậu. Không nhận được tín hiệu từ SSH Key." }, { status: 403 });
     }
   }
