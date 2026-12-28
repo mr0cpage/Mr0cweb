@@ -23,6 +23,11 @@ export async function POST(request: NextRequest) {
     .eq("id", id)
     .single();
   if (fetchError || !device) return NextResponse.json({ error: "Không tìm thấy thiết bị." }, { status: 404 });
+  // This endpoint creates/removes a global device ban affecting every product.
+  // Product-scoped Modders must not be able to change a cross-product ban.
+  if (gate.admin!.role === "subadmin") {
+    return NextResponse.json({ error: "Chỉ Server Owner mới được cấm hoặc bỏ cấm thiết bị toàn hệ thống." }, { status: 403 });
+  }
 
   const { data: existingBan, error: banLookupError } = await db
     .from("global_device_bans")
