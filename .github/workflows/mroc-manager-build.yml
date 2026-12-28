@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/mroc-40-feature-suite
+      - feature/mroc-ai-launch
 
 permissions:
   contents: read
