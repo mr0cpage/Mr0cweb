@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-const roots = [".next/static", "public"].filter((p) => fs.existsSync(p));
+const roots = ["src", ".next/static", "public"].filter((p) => fs.existsSync(p));
 const forbidden = [
   { name: "private key block", re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { name: "service-role credential assignment", re: /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["\x27][^"\x27]{12,}/i },
@@ -16,7 +16,7 @@ function walk(dir) {
     if (entry.isDirectory()) walk(full);
     else if (entry.isFile()) {
       if (full.endsWith(".map")) findings.push({ file: full, issue: "source map present" });
-      if (!/\.(?:js|mjs|cjs|json|html|txt|css)$/i.test(full)) continue;
+      if (!/\.(?:js|mjs|cjs|ts|tsx|json|html|txt|css)$/i.test(full)) continue;
       const content = fs.readFileSync(full, "utf8"); scanned++;
       for (const rule of forbidden) if (rule.re.test(content)) findings.push({ file: full, issue: rule.name });
     }
