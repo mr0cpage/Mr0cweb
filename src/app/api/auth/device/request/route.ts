@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
   if(existing&&(existing.user_id!==userId||existing.role!==role||existing.revoked_at))return NextResponse.json({error:"Device ID đã được gắn với tài khoản khác hoặc đã bị thu hồi."},{status:403});
 
   const recent=new Date(Date.now()-60_000).toISOString();
-  const {count:emailCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("email",deliveryEmail).gte("created_at",recent);
+  const {count:emailCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).gte("created_at",recent);
   if((emailCount||0)>=3)return NextResponse.json({error:"Gmail nhận quá nhiều mã trong thời gian ngắn."},{status:429});
 
   const code=makeOtp();
