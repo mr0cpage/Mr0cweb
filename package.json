@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/obfuscate-client.mjs",
+    "build": "next build && node scripts/security-scan.mjs && node scripts/obfuscate-client.mjs",
     "start": "next start",
     "lint": "next lint",
     "security:scan": "node scripts/security-scan.mjs"
