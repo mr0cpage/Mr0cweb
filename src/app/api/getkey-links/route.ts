@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { isAllowedLink4mUrl } from "@/lib/link4m";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 function validLink(value: string) {
@@ -15,7 +16,9 @@ export async function GET() {
     .select("id,short_url,product_id,claimed_at,created_at,products(name)")
     .order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const rows = (data ?? []).map((r: any) => ({
+  const rows = (data ?? []).filter((r: any) =>
+    canAccessProductIds(gate.admin!, [String(r.product_id || "")])
+  ).map((r: any) => ({
     ...r, product_name: Array.isArray(r.products) ? r.products[0]?.name : r.products?.name,
     products: undefined,
   }));
@@ -31,6 +34,9 @@ export async function POST(request: NextRequest) {
   if (!/^[a-z0-9_-]{1,64}$/.test(productId) || !links.length || links.length > 1000) return NextResponse.json({ error: "Chọn sản phẩm và nhập từ 1 đến 1000 link." }, { status: 400 });
   if (links.some((x: string) => !validLink(x))) return NextResponse.json({ error: "Chỉ chấp nhận URL HTTPS Link4m hợp lệ (link4m.com, link4m.co, link4m.org hoặc link4m.net)." }, { status: 400 });
   if (new Set(links).size !== links.length) return NextResponse.json({ error: "Danh sách có link bị trùng." }, { status: 400 });
+  if (!canAccessProductIds(gate.admin!, [productId])) {
+    return NextResponse.json({ error: "Bạn không được giao quyền quản lý sản phẩm này." }, { status: 403 });
+  }
   const db = gate.admin!.db;
   const { data: product, error: productError } = await db.from("products").select("product_id").eq("product_id", productId).maybeSingle();
   if (productError || !product) return NextResponse.json({ error: "Không tìm thấy sản phẩm." }, { status: 404 });
@@ -60,9 +66,11 @@ export async function DELETE(request: NextRequest) {
   if (body.all === true) {
     const { data: rows, error: listError } = await db
       .from("getkey_link_pool")
-      .select("id");
+      .select("id,product_id");
     if (listError) return NextResponse.json({ error: listError.message }, { status: 500 });
-    const ids = (rows ?? []).map((row: { id: string }) => row.id);
+    const ids = (rows ?? []).filter((row) =>
+      canAccessProductIds(gate.admin!, [String(row.product_id || "")])
+    ).map((row: { id: string }) => row.id);
     if (!ids.length) return NextResponse.json({ deleted: 0 });
     const { error } = await db.from("getkey_link_pool").delete().in("id", ids);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -79,6 +87,14 @@ export async function DELETE(request: NextRequest) {
   if (!ids.length) return NextResponse.json({ error: "Chưa chọn link nào để xóa." }, { status: 400 });
   if (ids.length > 1000) return NextResponse.json({ error: "Chỉ có thể xóa tối đa 1000 link mỗi lần." }, { status: 400 });
 
+  const { data: selected, error: selectedError } = await db.from("getkey_link_pool")
+    .select("id,product_id").in("id", ids);
+  if (selectedError) return NextResponse.json({ error: selectedError.message }, { status: 500 });
+  if ((selected ?? []).length !== ids.length || selected!.some((row) =>
+    !canAccessProductIds(gate.admin!, [String(row.product_id || "")])
+  )) {
+    return NextResponse.json({ error: "Có link ngoài phạm vi sản phẩm được giao." }, { status: 403 });
+  }
   const { data, error } = await db.from("getkey_link_pool")
     .delete().in("id", ids).select("id");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
