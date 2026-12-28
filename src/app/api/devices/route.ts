@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -79,14 +80,9 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const assignedProducts =
-    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
-      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
-      : [];
-  if (assignedProducts.length > 0) {
-    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
-    enriched = enriched.filter((d) => d.product_ids.some((pid) => allowedSet.has(pid.toLowerCase())));
-  }
+  enriched = enriched.filter((device) =>
+    canAccessProductIds(gate.admin!, device.product_ids)
+  );
 
   if (productId) {
     enriched = enriched.filter((d) => d.product_ids.includes(productId));
