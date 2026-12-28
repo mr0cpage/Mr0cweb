@@ -246,7 +246,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const authRole = (session as any)?.user?.app_metadata?.role;
-    if (!session || authRole !== "admin" || sshLoginPending) return;
+    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending || ownerSshStep) return;
     let active = true;
     let loggingOut = false;
     const checkSshSession = async () => {
@@ -271,7 +271,7 @@ export default function Dashboard() {
     void checkSshSession();
     const timer = window.setInterval(() => { void checkSshSession(); }, 2000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [session, supabase, sshLoginPending]);
+  }, [session, supabase, sshLoginPending, ownerSshStep]);
 
   useEffect(() => {
     if (!session) { setAccess(null); return; }
