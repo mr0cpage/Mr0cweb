@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { randomInt } from "node:crypto";
 export const dynamic = "force-dynamic";
 const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0,max) : "";
 const codeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function makeCode(prefix: string) { let s=""; for(let i=0;i<10;i++) s+=codeChars[Math.floor(Math.random()*codeChars.length)]; return prefix+s; }
+function makeCode(prefix: string) { let s=""; for(let i=0;i<10;i++) s+=codeChars[randomInt(codeChars.length)]; return prefix+s; }
 function validDate(v: unknown) { if(!v) return null; const d=new Date(String(v)); return Number.isFinite(d.getTime())?d.toISOString():null; }
 
 export async function GET(req: NextRequest) {
