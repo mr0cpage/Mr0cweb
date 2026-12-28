@@ -27,22 +27,11 @@ export async function requireAdmin(permission?: string) {
       const now = Date.now();
       const heartbeatAt = data.last_heartbeat_at ? new Date(data.last_heartbeat_at).getTime() : 0;
       const createdAt = new Date(data.created_at).getTime();
-      const expiredHeartbeat = heartbeatAt > 0 && now - heartbeatAt > 12_000;
+      const expiredHeartbeat = heartbeatAt > 0 && now - heartbeatAt > 90_000;
       const monitorNeverStarted = heartbeatAt === 0 && now - createdAt > 10 * 60_000;
       if (expiredHeartbeat || monitorNeverStarted) {
         await db.from("manager_ssh_sessions").update({ revoked_at: new Date().toISOString() })
           .eq("session_id", sessionId).is("revoked_at", null);
-        const revokedAt = new Date().toISOString();
-        const deviceHash = data.device_id_hash || (data.key_fingerprint?.startsWith("DEVICE:") ? data.key_fingerprint.slice(7) : "");
-        if (deviceHash) {
-          await db.from("manager_auth_devices").update({ revoked_at: revokedAt })
-            .eq("device_id_hash", deviceHash).is("revoked_at", null);
-        }
-        if (data.key_fingerprint && !data.key_fingerprint.startsWith("DEVICE:")) {
-          await db.from("manager_ssh_keys").update({ active: false, revoked_at: revokedAt })
-            .eq("user_id", user.id).eq("role", data.role).eq("fingerprint", data.key_fingerprint)
-            .is("revoked_at", null);
-        }
         return false;
       }
     }
