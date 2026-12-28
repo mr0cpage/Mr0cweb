@@ -17,10 +17,10 @@ const permissions = [
  ["support.manage","Xem và xử lý Ticket Support"],["news.manage","Đăng và quản lý Bảng tin MR0C"],
  ["chat.moderate","Điều hành nhóm nội bộ"],["customers.view","Xem khách hàng"],["reports.view","Xem báo cáo"]
 ] as const;
-const panel:React.CSSProperties={background:"var(--panel)",border:"1px solid var(--line)",borderRadius:14,padding:14};
-const field:React.CSSProperties={width:"100%",background:"var(--bg2)",border:"1px solid var(--line2)",borderRadius:9,padding:"10px 12px",color:"var(--text)"};
-const btn:React.CSSProperties={display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,border:0,borderRadius:9,padding:"9px 12px",background:"var(--blue2)",color:"#fff",fontWeight:700,cursor:"pointer"};
-const secondary:React.CSSProperties={...btn,background:"var(--panel2)",border:"1px solid var(--line2)",color:"var(--text)"};
+const panel:React.CSSProperties={background:"linear-gradient(155deg,#111d30 0%,#0c1524 100%)",border:"1px solid #2a3b56",borderRadius:18,padding:16,boxShadow:"0 16px 42px rgba(0,0,0,.22)"};
+const field:React.CSSProperties={width:"100%",background:"#0b1422",border:"1px solid #30425f",borderRadius:11,padding:"12px 14px",color:"#edf2ff",outline:"none"};
+const btn:React.CSSProperties={display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,border:"1px solid #586fe0",borderRadius:10,padding:"10px 14px",background:"linear-gradient(110deg,#6377ed,#3d59c7)",color:"#fff",fontWeight:700,cursor:"pointer",boxShadow:"0 7px 20px rgba(64,87,195,.22)"};
+const secondary:React.CSSProperties={...btn,background:"#17243a",border:"1px solid #30425f",color:"#c9d5ea",boxShadow:"none"};
 const labelStyle:React.CSSProperties={display:"grid",gap:6,fontSize:12,color:"var(--text2)"};
 
 export default function InternalHub({mode,initialProfileOpen=false}:{mode:Mode;initialProfileOpen?:boolean}){
@@ -155,7 +155,7 @@ export default function InternalHub({mode,initialProfileOpen=false}:{mode:Mode;i
   </div>
  </section>;
 
- return <section style={{display:"grid",gap:12}}>
+ return <section className="mroc-ai-internal-chat" style={{display:"grid",gap:14,color:"#edf2ff"}}>
   <div style={{...panel,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
    <div><b>Nhóm nội bộ MR0C</b><div style={{fontSize:12,color:"var(--muted)"}}>Phòng chat riêng của Chủ server và quản trị phụ.</div></div>
    <div style={{display:"flex",gap:7}}><button style={secondary} onClick={()=>setShowProfile(v=>!v)}>Hồ sơ của tôi</button><button style={secondary} onClick={()=>void refresh()}><RefreshCw size={15}/> Làm mới</button></div>
@@ -163,7 +163,7 @@ export default function InternalHub({mode,initialProfileOpen=false}:{mode:Mode;i
   {showProfile&&<div style={{...panel,display:"grid",gap:8}}><b>Chỉnh sửa hồ sơ</b>{self?.admin_tag!=="OWNER"&&<label style={labelStyle}>ID / Tag<input style={field} value={profile.admin_tag} onChange={e=>setProfile(v=>({...v,admin_tag:e.target.value}))}/></label>}<label style={labelStyle}>Tên hiển thị<input style={field} value={profile.display_name} onChange={e=>setProfile(v=>({...v,display_name:e.target.value}))}/></label><label style={labelStyle}>Avatar URL<input style={field} value={profile.avatar_url} onChange={e=>setProfile(v=>({...v,avatar_url:e.target.value}))} placeholder="https://..."/></label><button style={btn} onClick={()=>void saveProfile()}><Save size={15}/> Lưu hồ sơ</button></div>}
   {notice&&<div role="status" style={panel}>{notice}</div>}
   <div style={{...panel,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><b style={{fontSize:13}}>Tag nhanh:</b><button style={secondary} onClick={()=>insertTag("everyone")}>@everyone</button>{members.map(m=><button key={m.user_id} style={secondary} onClick={()=>insertTag(m.admin_tag)}>@{m.admin_tag}</button>)}</div>
-  <div style={{...panel,display:"grid",gap:12,minHeight:360}}>
+  <div className="mroc-ai-chat-room" style={{...panel,display:"grid",gap:14,minHeight:420}}>
    {messages.filter(m=>m.is_pinned&&!m.revoked_at).map(m=><div key={"pin"+m.id} style={{padding:10,borderRadius:10,background:"var(--bg2)",border:"1px solid var(--line2)"}}><b><Pin size={13}/> Đã ghim · {m.sender_name}</b><div>{m.content}</div></div>)}
    <div style={{display:"grid",gap:10,maxHeight:560,overflowY:"auto"}}>
     {messages.map(m=><div key={m.id} style={{display:"grid",gridTemplateColumns:"36px minmax(0,1fr)",gap:9,alignItems:"start"}}>
