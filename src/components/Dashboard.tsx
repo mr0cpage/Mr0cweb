@@ -1292,9 +1292,8 @@ export default function Dashboard() {
               <p className="tiny muted">{deviceRole === "server" ? "Server Owner dùng Device ID do website cấp, Gmail phải trùng MR0C_ROOT_AUTH_EMAIL." : "Owner cần gửi Device ID cho Server Owner duyệt trước khi xác minh Gmail."} Public Key Ed25519 được dùng để đăng ký khóa của thiết bị.</p>
               {!deviceRequestId && <button type="button" className="plain" disabled={busy||!deviceId.trim()} onClick={()=>{setDeviceRequestId("external");setNotice("Nhập mã OTP đã được gửi đến Gmail.");setError("");}}>Tôi đã gửi yêu cầu từ Termux</button>}
               {deviceRequestId && <>
-                <label>Mã xác minh 6 số
-                  <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" required/>
-                </label>
+                <label>Mã đăng nhập 12 ký tự
+                  <input autoComplete="one-time-code" maxLength={12} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/[^a-zA-Z0-9@!#₫%^&*_+=?-]/g,"").slice(0,12))} placeholder="aB7@kP2₫xQ5!" required/>
                 <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
               </>}
               <p className="tiny muted">Mọi mã đăng nhập đều được gửi về Gmail Server Owner, bất kể tài khoản nào đăng nhập. Gmail nhập ở trên chỉ dùng để xác định tài khoản Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
