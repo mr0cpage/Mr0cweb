@@ -61,8 +61,7 @@ for (const relativePath of files) {
     throw new Error("Refusing to process a path outside .next: " + relativePath);
   }
   if (!fs.existsSync(absolutePath)) {
-    console.warn("Skipping missing manifest asset:", relativePath);
-    continue;
+    throw new Error("Manifest-listed client asset is missing: " + relativePath);
   }
 
   const source = fs.readFileSync(absolutePath, "utf8");
