@@ -131,12 +131,24 @@ export async function GET(request: NextRequest) {
   const ctx = await userContext();
   if (!ctx) return fail("Vui lòng đăng nhập.", 401);
   if (view === "agents") {
-    const [{ data: runtime, error: runtimeError }, { data: agents, error }] = await Promise.all([
-      db.from("ai_runtime_config").select("ai_enabled").eq("singleton", true).single(),
-      db.from("ai_agent_configs").select("id,agent_key,name,description,category,avatar,allowed_roles,enabled,is_public").eq("enabled", true).order("created_at")
+    const [{ data: runtime, error: runtimeError }, { data: agents, error }, { data: model }] = await Promise.all([
+      db.from("ai_runtime_config").select("ai_enabled,default_provider_id").eq("singleton", true).single(),
+      db.from("ai_agent_configs").select("id,agent_key,name,description,category,avatar,allowed_roles,enabled,is_public").eq("enabled", true).order("created_at"),
+      db.from("ai_models").select("id,provider_id,enabled,is_default").eq("enabled", true).eq("is_default", true).order("priority").limit(1).maybeSingle()
     ]);
     if (runtimeError || error) return fail("Không tải được danh sách AI.", 500);
-    return json({ ai_enabled: !!runtime?.ai_enabled, agents: (agents || []).filter((a: any) => Array.isArray(a.allowed_roles) && a.allowed_roles.includes(ctx.role)) });
+    const providerId = model?.provider_id || runtime?.default_provider_id;
+    const { data: provider } = providerId
+      ? await db.from("ai_providers").select("enabled,secret_id,provider_type").eq("id", providerId).maybeSingle()
+      : { data: null };
+    const hasGatewayEnvKey = !!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY);
+    const chatReady = !!(model && provider?.enabled && (provider.secret_id || (provider.provider_type === "vercel_ai_gateway" && hasGatewayEnvKey)));
+    return json({
+      ai_enabled: !!runtime?.ai_enabled,
+      chat_ready: chatReady,
+      setup_message: chatReady ? null : "AI Gateway chưa có API key. Chủ Server cần lưu API key trong AI Control Center trước khi chat.",
+      agents: (agents || []).filter((a: any) => Array.isArray(a.allowed_roles) && a.allowed_roles.includes(ctx.role))
+    });
   }
   if (view === "conversations") {
     const { data, error } = await db.from("ai_conversations").select("id,title,agent_id,created_at,updated_at").eq("user_id", ctx.user.id).order("updated_at", { ascending: false }).limit(50);
