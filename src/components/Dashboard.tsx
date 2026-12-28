@@ -1249,12 +1249,7 @@ export default function Dashboard() {
           <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
-          <p className="muted">Đăng nhập bằng SSH Key, Device ID + Gmail OTP hoặc Username + mật khẩu.</p>
-          <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
-            <button type="button" className={loginMode==="ssh"?"primary":"plain"} onClick={()=>{setLoginMode("ssh");setError("");}}>SSH Key · Owner</button>
-            <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");}}>Device ID + Gmail OTP</button>
-            <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");}}>Owner / Modder · Mật khẩu</button>
-          </div>
+          <p className="muted">Tất cả tài khoản đăng nhập bằng mã xác minh 12 ký tự gửi đến Gmail Server Owner.</p>
           <p className="muted" style={{fontSize:13,marginTop:-4,marginBottom:12}}>Quên mật khẩu? <a href="/reset-key" target="_blank" rel="noopener">Gửi yêu cầu khôi phục</a></p>
           <div className="stack" style={{marginBottom:14}}>
             <button type="button" className="plain" disabled={busy} onClick={async()=>{setBusy(true);setError("");setNotice("");try{const res=await fetch("/api/auth/device/enrollment",{method:"POST"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Không tạo được mã.");setIssuedDeviceCode(data.device_code);setDeviceId(data.device_code);setDeviceRequestId("");setDeviceCode("");setNotice("Đã tạo mã thiết bị. Sao chép và tự gửi cho Server Owner qua Zalo.");}catch(err){setError(err instanceof Error?err.message:"Không tạo được mã thiết bị.");}finally{setBusy(false);}}}>Lấy thiết bị</button>
