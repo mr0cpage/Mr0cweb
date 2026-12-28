@@ -107,6 +107,130 @@ async function providerRequest(provider: any, model: any, apiKey: string, messag
   } finally { clearTimeout(timeout); }
 }
 
+
+const AUDIT_MODULES: Record<string, string[]> = {
+  "Tài khoản & phân quyền": ["admin_roles","manager_owner_accounts","manager_subaccounts","manager_auth_devices","manager_ssh_sessions"],
+  "License Key & thiết bị": ["license_keys","license_devices","license_key_products","license_key_transfers","license_key_groups","license_key_group_items"],
+  "Sản phẩm & tính năng": ["products","product_categories","product_releases","product_feature_flags"],
+  "GetKey & Shortlink": ["getkey_link_pool","license_shortlinks","license_shortlink_jobs"],
+  "Hỗ trợ & giao tiếp": ["support_tickets","support_ticket_messages","manager_announcements","manager_chat_messages"],
+  "Vận hành & Webhook": ["scheduled_tasks","webhook_endpoints","webhook_deliveries","system_maintenance","maintenance_events","manager_incidents","manager_incident_events"],
+  "AI Platform": ["ai_agent_configs","ai_providers","ai_models","ai_runtime_config","ai_usage_logs","ai_conversations","ai_messages"],
+  "Nội dung & tài nguyên": ["manager_content_pages","manager_posts","manager_faq_entries","manager_assets","manager_media_assets"]
+};
+
+async function runSystemAudit(db: any) {
+  const checkedAt = new Date();
+  const tableNames = [...new Set(Object.values(AUDIT_MODULES).flat())];
+  const checks = await Promise.all(tableNames.map(async (table) => {
+    const result = await db.from(table).select("*", { count: "exact", head: true });
+    return { table, ok: !result.error, count: result.count ?? null, error: result.error?.message || null };
+  }));
+  const byTable = new Map(checks.map((x) => [x.table, x]));
+  const modules = Object.entries(AUDIT_MODULES).map(([name, tables]) => {
+    const results = tables.map((table) => byTable.get(table)!);
+    const failed = results.filter((x) => !x.ok);
+    return {
+      name,
+      status: failed.length ? "ERROR" : "OK",
+      checked: results.length,
+      failed: failed.map((x) => ({ table: x.table, error: x.error })),
+      tables: results.map((x) => ({ name: x.table, status: x.ok ? "OK" : "ERROR", rows: x.count }))
+    };
+  });
+
+  const [runtimeRes, providersRes, modelsRes, agentsRes, usageRes, flagsRes, maintenanceRes] = await Promise.all([
+    db.from("ai_runtime_config").select("ai_enabled,default_provider_id,global_input_token_limit,global_output_token_limit").eq("singleton", true).maybeSingle(),
+    db.from("ai_providers").select("id,display_name,provider_type,enabled,is_default,health_status,last_tested_at,last_error,secret_id").order("created_at"),
+    db.from("ai_models").select("provider_id,model_id,display_name,enabled,is_default").order("priority"),
+    db.from("ai_agent_configs").select("agent_key,name,enabled,allowed_roles"),
+    db.from("ai_usage_logs").select("success,error_code,created_at,provider_id,model_id").gte("created_at", new Date(checkedAt.getTime() - 24 * 60 * 60 * 1000).toISOString()).order("created_at", { ascending: false }).limit(200),
+    db.from("product_feature_flags").select("product_id,flag_key,label,is_enabled,updated_at").order("product_id").limit(200),
+    db.from("system_maintenance").select("enabled,manual_enabled,scope,product_ids,starts_at,ends_at,updated_at")
+  ]);
+
+  const dataErrors = [
+    runtimeRes.error && "ai_runtime_config: " + runtimeRes.error.message,
+    providersRes.error && "ai_providers: " + providersRes.error.message,
+    modelsRes.error && "ai_models: " + modelsRes.error.message,
+    agentsRes.error && "ai_agent_configs: " + agentsRes.error.message,
+    usageRes.error && "ai_usage_logs: " + usageRes.error.message,
+    flagsRes.error && "product_feature_flags: " + flagsRes.error.message,
+    maintenanceRes.error && "system_maintenance: " + maintenanceRes.error.message
+  ].filter(Boolean);
+
+  const providers = (providersRes.data || []).map((p: any) => {
+    const model = (modelsRes.data || []).find((m: any) => m.provider_id === p.id && m.is_default && m.enabled);
+    return {
+      name: p.display_name, type: p.provider_type, enabled: p.enabled,
+      default: p.is_default, secretConfigured: !!p.secret_id,
+      health: p.health_status, lastTestedAt: p.last_tested_at,
+      hasLastError: !!p.last_error, defaultModel: model?.display_name || null
+    };
+  });
+  const enabledAgents = (agentsRes.data || []).filter((a: any) => a.enabled);
+  const failedLogs = (usageRes.data || []).filter((x: any) => !x.success);
+  const activeMaintenance = (maintenanceRes.data || []).filter((x: any) =>
+    (x.enabled || x.manual_enabled) &&
+    (!x.starts_at || new Date(x.starts_at).getTime() <= checkedAt.getTime()) &&
+    (!x.ends_at || new Date(x.ends_at).getTime() > checkedAt.getTime())
+  );
+  const failedModules = modules.filter((m) => m.status === "ERROR");
+  const runtime = runtimeRes.data;
+  const defaultProvider = providers.find((p: any) => p.default);
+  const aiConfigProblems: string[] = [];
+  if (!runtime?.ai_enabled) aiConfigProblems.push("AI runtime đang tắt.");
+  if (!defaultProvider) aiConfigProblems.push("Chưa có provider mặc định.");
+  else {
+    if (!defaultProvider.enabled) aiConfigProblems.push("Provider mặc định đang tắt.");
+    if (!defaultProvider.secretConfigured) aiConfigProblems.push("Provider mặc định chưa có API key trong Vault.");
+    if (!defaultProvider.defaultModel) aiConfigProblems.push("Provider mặc định chưa có model mặc định đang bật.");
+    if (defaultProvider.health === "unknown") aiConfigProblems.push("Provider mặc định chưa có kết quả kiểm tra kết nối gần nhất.");
+  }
+
+  const overall = dataErrors.length || failedModules.length ? "ERROR" :
+    aiConfigProblems.length || failedLogs.length || activeMaintenance.length ? "WARNING" : "HEALTHY";
+  const lines = [
+    "## MR0C SYSTEM AUDIT",
+    "Thời điểm: " + checkedAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+    "Kết quả tổng thể: " + overall,
+    "",
+    "### 1. Module & database",
+    ...modules.map((m) => "- " + m.name + ": " + m.status + " (" + (m.checked - m.failed.length) + "/" + m.checked + " bảng truy vấn được)" +
+      (m.failed.length ? " — lỗi: " + m.failed.map((x) => x.table).join(", ") : "")),
+    "",
+    "### 2. AI Platform",
+    "- AI runtime: " + (runtime?.ai_enabled ? "ON" : "OFF"),
+    "- Provider mặc định: " + (defaultProvider ? defaultProvider.name + " (" + (defaultProvider.enabled ? "enabled" : "disabled") + ")" : "không có"),
+    "- API key: " + (defaultProvider?.secretConfigured ? "đã có tham chiếu Vault" : "chưa cấu hình"),
+    "- Model mặc định: " + (defaultProvider?.defaultModel || "chưa có"),
+    "- Agent đang bật: " + enabledAgents.length + "/" + (agentsRes.data || []).length,
+    ...(aiConfigProblems.length ? aiConfigProblems.map((x) => "- Cảnh báo: " + x) : ["- Cấu hình AI cơ bản: OK"]),
+    "",
+    "### 3. Lỗi ghi nhận trong 24 giờ",
+    "- Tổng request: " + (usageRes.data || []).length,
+    "- Request lỗi: " + failedLogs.length,
+    ...failedLogs.slice(0, 5).map((x: any) => "- " + new Date(x.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + ": " + String(x.error_code || "Lỗi không có mô tả").slice(0, 180)),
+    ...(failedLogs.length > 5 ? ["- Còn " + (failedLogs.length - 5) + " lỗi khác trong log."] : []),
+    "",
+    "### 4. Feature flags & bảo trì",
+    "- Feature flags: " + (flagsRes.data || []).length + " bản ghi; đang bật: " + (flagsRes.data || []).filter((x: any) => x.is_enabled).length,
+    "- Maintenance đang có hiệu lực: " + activeMaintenance.length,
+    ...(activeMaintenance.length ? activeMaintenance.map((x: any) => "- Phạm vi: " + x.scope + "; sản phẩm: " + (x.product_ids || []).join(", ")) : []),
+    "",
+    "### 5. Kết luận & giới hạn kiểm tra",
+    "- Module được đánh dấu ERROR khi truy vấn bảng tương ứng thất bại; bảng truy vấn thành công được đánh dấu OK.",
+    "- " + (dataErrors.length ? "Lỗi truy vấn metadata: " + dataErrors.join(" | ") : "Các truy vấn cấu hình trọng yếu đều thực hiện được."),
+    "- Đây là kiểm tra runtime/database và cấu hình/log. Chưa phải kiểm thử từng thao tác giao diện, kiểm thử từng API endpoint hoặc rà soát toàn bộ mã nguồn.",
+    "- Không có dữ liệu nào bị sửa trong quá trình audit."
+  ];
+  return {
+    report: lines.join("\n"),
+    summary: { overall, modules: modules.length, failedModules: failedModules.length, tablesChecked: checks.length, failedTables: checks.filter((x) => !x.ok).length, aiWarnings: aiConfigProblems.length, failedRequests24h: failedLogs.length, activeMaintenance: activeMaintenance.length },
+    modules, tableChecks: checks, dataErrors
+  };
+}
+
 export async function GET(request: NextRequest) {
   const view = request.nextUrl.searchParams.get("view") || "agents";
   const db = createServiceClient();
@@ -303,6 +427,8 @@ export async function POST(request: NextRequest) {
   if (runtimeError || !runtime?.ai_enabled) return fail("MR0C AI hiện đang tắt hoặc chưa được cấu hình.", 503);
   const { data: agent } = await db.from("ai_agent_configs").select("*").eq("id", agentId).maybeSingle();
   if (!agent?.enabled || !Array.isArray(agent.allowed_roles) || !agent.allowed_roles.includes(ctx.role)) return fail("Bạn không có quyền sử dụng Agent này.", 403);
+
+  const auditIntent = /((khảo sát|kiểm tra|rà soát|audit|scan).{0,100}(toàn bộ|hệ thống|module|modules))|((toàn bộ|hệ thống).{0,100}(module|modules).{0,100}(lỗi|không hoạt động|không chạy))/i.test(message);
   const conversationId = String(body.conversation_id || "");
   let conversation: any = null;
   if (conversationId) {
@@ -314,6 +440,23 @@ export async function POST(request: NextRequest) {
     const result = await db.from("ai_conversations").insert({ user_id: ctx.user.id, agent_id: agentId, title: message.slice(0, 70) }).select("id,title,agent_id").single();
     if (result.error) return fail(result.error.message, 500);
     conversation = result.data;
+  }
+
+  if (auditIntent) {
+    if (!["super_owner", "owner"].includes(ctx.role)) return fail("Chỉ Server Owner hoặc Super Owner mới được chạy System Audit.", 403);
+    await db.from("ai_messages").insert({ conversation_id: conversation.id, user_id: ctx.user.id, role: "user", content: message });
+    const started = Date.now();
+    try {
+      const audit = await runSystemAudit(db);
+      const { error: saveError } = await db.from("ai_messages").insert({ conversation_id: conversation.id, user_id: ctx.user.id, role: "assistant", content: audit.report });
+      if (saveError) throw saveError;
+      await db.from("ai_conversations").update({ updated_at: new Date().toISOString(), title: "MR0C System Audit" }).eq("id", conversation.id).eq("user_id", ctx.user.id);
+      await db.from("ai_audit_logs").insert({ actor_id: ctx.user.id, action: "system.audit.read_only", entity_type: "system", details: audit.summary });
+      return json({ conversation_id: conversation.id, reply: audit.report, audit: audit.summary, usage: { input_tokens: 0, output_tokens: 0, estimated_cost_usd: 0 }, model: "MR0C System Audit Engine" });
+    } catch (error: any) {
+      const messageText = String(error?.message || "System audit failed").slice(0, 400);
+      return fail("Không thể hoàn tất System Audit: " + messageText, 500);
+    }
   }
   const { data: quota } = await db.from("ai_user_quotas").select("*").eq("user_id", ctx.user.id).maybeSingle();
   if (quota?.is_blocked) return fail("Tài khoản AI của bạn đang bị tạm khóa.", 429);
