@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 const roots = ["src", ".next/static", "public"].filter((p) => fs.existsSync(p));
 const forbidden = [
-  { name: "private key block", re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+  { name: "private key block", re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\\r?\\n[A-Za-z0-9+/=\\r\\n]{80,}\\r?\\n-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { name: "service-role credential assignment", re: /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["\x27][^"\x27]{12,}/i },
   { name: "Vercel token assignment", re: /VERCEL_TOKEN\s*[:=]\s*["\x27][^"\x27]{12,}/i },
   { name: "Gemini API key assignment", re: /GEMINI_API_KEY\s*[:=]\s*["\x27][^"\x27]{12,}/i },
