@@ -641,7 +641,7 @@ export default function Dashboard() {
         const data = await response.json().catch(()=>({}));
         if(!response.ok) throw new Error(data.error||"Không gửi được mã xác minh.");
         setDeviceRequestId(data.request_id);
-        setNotice("Đã gửi mã 6 số đến Gmail. Mã có hiệu lực trong 5 phút.");
+        setNotice("Đã gửi mã 12 ký tự đến Gmail Server Owner. Mã có hiệu lực trong 5 phút.");
         return;
       } else {
         const response=await fetch("/api/auth/device/verify",{
@@ -1285,7 +1285,7 @@ export default function Dashboard() {
               {deviceRole === "owner" && <label>Username Owner
                 <input type="text" value={deviceUsername} onChange={e=>setDeviceUsername(e.target.value)} placeholder="owner_01" autoComplete="username" required/>
               </label>}
-              <label>Gmail đã đăng ký nhận mã
+              <label>Gmail tài khoản đã đăng ký
                 <input type="email" value={deviceEmail} onChange={e=>setDeviceEmail(e.target.value)} placeholder="name@gmail.com" autoComplete="email" required/>
               </label>
               <label>Device ID được cấp
@@ -1302,7 +1302,7 @@ export default function Dashboard() {
                 </label>
                 <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
               </>}
-              <p className="tiny muted">Mã chỉ gửi đến Gmail đã đăng ký với Server Owner hoặc Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
+              <p className="tiny muted">Mọi mã đăng nhập đều được gửi về Gmail Server Owner, bất kể tài khoản nào đăng nhập. Gmail nhập ở trên chỉ dùng để xác định tài khoản Owner. Device ID phải trùng với thiết bị đang đăng nhập.</p>
             </> : <>
               <label>Email hoặc Username đăng nhập
                 <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="owner@gmail.com hoặc username" autoComplete="username" required/>
@@ -1313,7 +1313,7 @@ export default function Dashboard() {
             </>}
             {error && <p className="error">{error}</p>}
             <button className="primary full" disabled={busy}>
-              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 6 số") : "Đăng nhập bằng Email / Username + mật khẩu"}
+              {busy ? "Đang xác thực..." : loginMode === "ssh" ? "Đăng nhập bằng SSH Key" : loginMode === "device" ? (deviceRequestId ? "Xác minh và đăng nhập" : "Gửi mã Gmail 12 ký tự") : "Đăng nhập bằng Email / Username + mật khẩu"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
