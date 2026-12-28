@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { resolveSiteOrigin } from "@/lib/siteUrl";
 import { makePublicId } from "@/lib/publicId";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 type LinkRow = {
@@ -31,8 +32,24 @@ export async function GET(request: NextRequest) {
   ]);
   if (keyError) return NextResponse.json({ error: keyError.message }, { status: 500 });
   if (linkError) return NextResponse.json({ error: linkError.message }, { status: 500 });
-  const keyList = (keys ?? []) as Array<{ id: string; key: string; status: string; created_at: string; expires_at: string | null }> ;
-  const linkList = (links ?? []) as LinkRow[];
+  let keyList = (keys ?? []) as Array<{ id: string; key: string; status: string; created_at: string; expires_at: string | null }> ;
+  let linkList = (links ?? []) as LinkRow[];
+  if (gate.admin!.role === "subadmin") {
+    const ids = keyList.map((key) => key.id);
+    const { data: productLinks, error: productLinksError } = ids.length
+      ? await db.from("license_key_products").select("license_id,product_id").in("license_id", ids)
+      : { data: [], error: null };
+    if (productLinksError) return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của Key." }, { status: 500 });
+    const grouped = new Map<string, string[]>();
+    for (const row of productLinks ?? []) {
+      const list = grouped.get(row.license_id) ?? [];
+      list.push(row.product_id);
+      grouped.set(row.license_id, list);
+    }
+    const visibleIds = new Set(keyList.filter((key) => canAccessProductIds(gate.admin!, grouped.get(key.id) ?? [])).map((key) => key.id));
+    keyList = keyList.filter((key) => visibleIds.has(key.id));
+    linkList = linkList.filter((link) => visibleIds.has(link.license_id));
+  }
   const linkMap = new Map<string, LinkRow>(linkList.map((row) => [row.license_id, row]));
   let rows = keyList.map((key) => {
     const link = linkMap.get(key.id);
@@ -81,6 +98,20 @@ export async function POST(request: NextRequest) {
   const missing = [...unique.keys()].filter((key) => !keyMap.has(key));
   if (missing.length) return NextResponse.json({ error: `Không tìm thấy License Key: ${missing.slice(0, 5).join(", ")}` }, { status: 400 });
   const ids = [...unique.keys()].map((key) => keyMap.get(key)!);
+  if (gate.admin!.role === "subadmin") {
+    const { data: productLinks, error: productLinksError } = await db
+      .from("license_key_products").select("license_id,product_id").in("license_id", ids);
+    if (productLinksError) return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của Key." }, { status: 500 });
+    const grouped = new Map<string, string[]>();
+    for (const row of productLinks ?? []) {
+      const list = grouped.get(row.license_id) ?? [];
+      list.push(row.product_id);
+      grouped.set(row.license_id, list);
+    }
+    if (ids.some((id) => !canAccessProductIds(gate.admin!, grouped.get(id) ?? []))) {
+      return NextResponse.json({ error: "Có Key ngoài phạm vi sản phẩm được giao." }, { status: 403 });
+    }
+  }
   const { data: existing, error: existingError } = await db.from("license_shortlinks").select("license_id").in("license_id", ids);
   if (existingError) return NextResponse.json({ error: existingError.message }, { status: 500 });
   const existingIds = new Set<string>((existing ?? []).map((row: { license_id: string }) => row.license_id));
