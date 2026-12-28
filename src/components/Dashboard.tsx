@@ -1204,7 +1204,7 @@ export default function Dashboard() {
                 onClick={()=>{setLoginOtpRequestId("");setLoginOtpCode("");setNotice("");setError("");}}>Đổi tài khoản / gửi mã mới</button>
             </>}
             {error && <p className="error">{error}</p>}
-            <button className="primary full" disabled={busy || (loginOtpRequestId && Array.from(loginOtpCode).length !== 12)}>
+            <button className="primary full" disabled={busy || (!!loginOtpRequestId && Array.from(loginOtpCode).length !== 12)}>
               {busy ? "Đang xác thực..." : loginOtpRequestId ? "Xác minh và đăng nhập" : "Gửi mã đăng nhập đến Gmail Server Owner"}
             </button>
           </form>
