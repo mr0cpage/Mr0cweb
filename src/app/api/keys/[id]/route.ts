@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { queueWebhookEvent } from "@/lib/webhooks";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -101,15 +102,8 @@ export async function GET(
     .filter(Boolean);
 
   const productIds = products.map((p) => p!.product_id);
-  const assignedProducts =
-    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
-      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
-      : [];
-  if (assignedProducts.length > 0) {
-    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
-    if (!productIds.some((pid) => allowedSet.has(pid.toLowerCase()))) {
-      return NextResponse.json({ error: "Bạn không được giao quyền xem Key của sản phẩm này." }, { status: 403 });
-    }
+  if (!canAccessProductIds(gate.admin!, productIds)) {
+    return NextResponse.json({ error: "Bạn không được giao quyền xem toàn bộ sản phẩm của Key này." }, { status: 403 });
   }
 
   return NextResponse.json({
@@ -135,6 +129,13 @@ export async function PUT(
     return NextResponse.json({ error: "ID không hợp lệ." }, { status: 400 });
   }
   const body = await request.json().catch(() => ({}));
+  const { data: existingLinks, error: existingLinksError } = await gate.admin!.db
+    .from("license_key_products").select("product_id").eq("license_id", id);
+  if (existingLinksError) return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của Key." }, { status: 500 });
+  const existingProductIds = (existingLinks ?? []).map((row) => row.product_id as string);
+  if (!canAccessProductIds(gate.admin!, existingProductIds)) {
+    return NextResponse.json({ error: "Bạn không được giao quyền quản lý Key này." }, { status: 403 });
+  }
   const updates: Record<string, unknown> = {};
 
   // Change device limit
@@ -215,19 +216,8 @@ export async function PUT(
       );
     }
 
-    const assignedProducts =
-      gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
-        ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
-        : [];
-    if (assignedProducts.length > 0) {
-      const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
-      const unauthorized = productIds.find((pid) => !allowedSet.has(pid));
-      if (unauthorized) {
-        return NextResponse.json(
-          { error: `Bạn không được giao quyền quản lý sản phẩm: ${unauthorized}` },
-          { status: 403 }
-        );
-      }
+    if (!canAccessProductIds(gate.admin!, productIds)) {
+      return NextResponse.json({ error: "Bạn không được giao quyền quản lý toàn bộ sản phẩm đã chọn." }, { status: 403 });
     }
 
     const { data: products, error: prodErr } = await gate.admin!.db
