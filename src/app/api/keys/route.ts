@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { randomBytes } from "crypto";
 import { queueWebhookEvent } from "@/lib/webhooks";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +128,17 @@ async function enrichKeys(
   });
 }
 
+async function assertKeyProductScope(
+  db: NonNullable<Awaited<ReturnType<typeof requireAdmin>>["admin"]>["db"],
+  admin: NonNullable<Awaited<ReturnType<typeof requireAdmin>>["admin"]>,
+  keyId: string
+) {
+  if (admin.role !== "subadmin") return true;
+  const { data, error } = await db.from("license_key_products").select("product_id").eq("license_id", keyId);
+  if (error) throw new Error("Không thể xác minh quyền sản phẩm của Key.");
+  return canAccessProductIds(admin, (data ?? []).map((row) => row.product_id as string));
+}
+
 export async function GET(request: NextRequest) {
   const gate = await requireAdmin("keys.view");
 
@@ -154,16 +166,9 @@ export async function GET(request: NextRequest) {
 
   let enriched = await enrichKeys(gate.admin!.db, data ?? []);
 
-  const assignedProducts =
-    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
-      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
-      : [];
-  if (assignedProducts.length > 0) {
-    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
-    enriched = enriched.filter((k) =>
-      ((k.product_ids as string[] | undefined) ?? []).some((pid) => allowedSet.has(pid.toLowerCase()))
-    );
-  }
+  enriched = enriched.filter((key) =>
+    canAccessProductIds(gate.admin!, (key.product_ids as string[] | undefined) ?? [])
+  );
 
   if (keyType === "standard" || keyType === "giveaway") {
     enriched = enriched.filter((k) => (k as Record<string, unknown>).key_type === keyType);
@@ -227,19 +232,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const assignedProducts =
-    gate.admin!.role === "subadmin" && Array.isArray((gate.admin!.profile as { assigned_product_ids?: unknown })?.assigned_product_ids)
-      ? ((gate.admin!.profile as { assigned_product_ids: string[] }).assigned_product_ids)
-      : [];
-  if (assignedProducts.length > 0) {
-    const allowedSet = new Set(assignedProducts.map((p) => p.toLowerCase()));
-    const unauthorized = productIds.find((pid) => !allowedSet.has(pid));
-    if (unauthorized) {
-      return NextResponse.json(
-        { error: `Bạn không được giao quyền quản lý sản phẩm: ${unauthorized}` },
-        { status: 403 }
-      );
-    }
+  if (!canAccessProductIds(gate.admin!, productIds)) {
+    return NextResponse.json(
+      { error: "Bạn không được giao quyền quản lý toàn bộ sản phẩm đã chọn." },
+      { status: 403 }
+    );
   }
 
   if (keyType === "giveaway" && productIds.length !== 1) {
@@ -349,6 +346,16 @@ export async function PATCH(request: NextRequest) {
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));
+  if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) {
+    return NextResponse.json({ error: "ID Key không hợp lệ." }, { status: 400 });
+  }
+  try {
+    if (!(await assertKeyProductScope(gate.admin!.db, gate.admin!, body.id))) {
+      return NextResponse.json({ error: "Bạn không được giao quyền quản lý Key này." }, { status: 403 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của Key." }, { status: 500 });
+  }
 
   if (body.action === "set-label") {
     const labels = ["NORMAL", "VIP", "TEST", "BETA", "TRANSFER"];
@@ -401,6 +408,14 @@ export async function DELETE(request: NextRequest) {
 
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
     return NextResponse.json({ error: "Thiếu hoặc sai định dạng ID." }, { status: 400 });
+  }
+
+  try {
+    if (!(await assertKeyProductScope(gate.admin!.db, gate.admin!, id))) {
+      return NextResponse.json({ error: "Bạn không được giao quyền xóa Key này." }, { status: 403 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của Key." }, { status: 500 });
   }
 
   const { data: deletedIds, error } = await gate.admin!.db
