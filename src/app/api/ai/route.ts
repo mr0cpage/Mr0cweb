@@ -445,7 +445,6 @@ export async function POST(request: NextRequest) {
   if (auditIntent) {
     if (!["super_owner", "owner"].includes(ctx.role)) return fail("Chỉ Server Owner hoặc Super Owner mới được chạy System Audit.", 403);
     await db.from("ai_messages").insert({ conversation_id: conversation.id, user_id: ctx.user.id, role: "user", content: message });
-    const started = Date.now();
     try {
       const audit = await runSystemAudit(db);
       const { error: saveError } = await db.from("ai_messages").insert({ conversation_id: conversation.id, user_id: ctx.user.id, role: "assistant", content: audit.report });
