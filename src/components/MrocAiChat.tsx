@@ -16,6 +16,8 @@ export default function MrocAiChat() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [aiDisabled, setAiDisabled] = useState(false);
+  const [chatReady, setChatReady] = useState(false);
+  const [setupMessage, setSetupMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +47,8 @@ export default function MrocAiChat() {
         if (!active) return;
         if (!response.ok) throw new Error(data.error || "Không thể tải danh sách Agent.");
         setAiDisabled(!data.ai_enabled);
+        setChatReady(!!data.chat_ready);
+        setSetupMessage(data.setup_message || "AI chưa sẵn sàng.");
         setAgents(data.agents || []);
         if (data.agents?.[0]) setAgentId(data.agents[0].id);
         await loadConversations();
@@ -134,8 +138,14 @@ export default function MrocAiChat() {
         {error && <div className="alert" role="alert"><span>!</span>{error}<button onClick={() => setError("")} aria-label="Đóng thông báo">×</button></div>}
         {aiDisabled && (
           <div className="notice">
-            <div><strong>MR0C AI hiện đang tắt</strong><p>Chủ Server cần bật AI và cấu hình nhà cung cấp trong Control Center.</p></div>
+            <div><strong>MR0C AI hiện đang tắt</strong><p>Chủ Server cần bật AI trong Control Center.</p></div>
             <a href="/super-owner/ai-control">Mở AI Control Center ↗</a>
+          </div>
+        )}
+        {!loading && !aiDisabled && !chatReady && (
+          <div className="notice">
+            <div><strong>AI Agent chưa thể nhận tin nhắn</strong><p>{setupMessage}</p></div>
+            <a href="/super-owner/ai-control">Cấu hình AI ↗</a>
           </div>
         )}
 
@@ -178,7 +188,7 @@ export default function MrocAiChat() {
             <div className="chatHeader">
               <div className="currentAgentIcon">✧</div>
               <div className="currentAgent"><strong>{activeAgent?.name || "Chọn một Agent"}</strong><small>{activeAgent?.description || "Chọn Agent được cấp quyền để bắt đầu"}</small></div>
-              <span className="connection"><i /> READY</span>
+              <span className="connection"><i /> {chatReady ? "READY" : "SETUP REQUIRED"}</span>
             </div>
 
             <div className="messages">
@@ -190,7 +200,7 @@ export default function MrocAiChat() {
                   <p>Đặt câu hỏi, phân tích vấn đề hoặc cùng MR0C AI phát triển ý tưởng của bạn.</p>
                   <div className="suggestions">
                     {["Giải thích một lỗi kỹ thuật", "Phân tích cấu trúc dự án", "Lên kế hoạch tính năng mới"].map((suggestion) => (
-                      <button key={suggestion} onClick={() => setDraft(suggestion)} disabled={!agentId || aiDisabled}>{suggestion}<span>↗</span></button>
+                      <button key={suggestion} onClick={() => setDraft(suggestion)} disabled={!agentId || aiDisabled || !chatReady}>{suggestion}<span>↗</span></button>
                     ))}
                   </div>
                 </div>
@@ -209,8 +219,8 @@ export default function MrocAiChat() {
             </div>
 
             <form className="composer" onSubmit={sendMessage}>
-              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={12000} disabled={aiDisabled || busy || !agentId} placeholder="Nhắn tin cho MR0C AI..." onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-              <div className="composerBottom"><span>Enter để gửi · Shift + Enter để xuống dòng</span><button type="submit" disabled={aiDisabled || busy || !agentId || !draft.trim()}>{busy ? "Đang gửi…" : "Gửi tin nhắn"} <span>↑</span></button></div>
+              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={12000} disabled={aiDisabled || busy || !agentId || !chatReady} placeholder="Nhắn tin cho MR0C AI..." onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+              <div className="composerBottom"><span>Enter để gửi · Shift + Enter để xuống dòng</span><button type="submit" disabled={aiDisabled || busy || !agentId || !chatReady || !draft.trim()}>{busy ? "Đang gửi…" : "Gửi tin nhắn"} <span>↑</span></button></div>
             </form>
             <div className="disclaimer">MR0C AI có thể tạo ra thông tin chưa chính xác. Hãy kiểm tra lại các nội dung quan trọng.</div>
           </section>
