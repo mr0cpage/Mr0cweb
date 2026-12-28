@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,14 @@ export async function POST(request: NextRequest) {
       { error: "Không tìm thấy license." },
       { status: 404 }
     );
+  }
+  if (gate.admin!.role === "subadmin") {
+    const { data: links, error: linksError } = await gate.admin!.db
+      .from("license_key_products").select("product_id").eq("license_id", licenseId);
+    if (linksError) return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của License." }, { status: 500 });
+    if (!canAccessProductIds(gate.admin!, (links ?? []).map((row) => row.product_id as string))) {
+      return NextResponse.json({ error: "Bạn không được giao quyền quản lý License này." }, { status: 403 });
+    }
   }
 
   const { data, error } = await gate.admin!.db
