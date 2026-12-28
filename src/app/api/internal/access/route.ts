@@ -7,7 +7,7 @@ export async function GET(){
  if(gate.response)gate=await requireAdmin("modders.manage");
  if(gate.response)return gate.response;
  return NextResponse.json({
-   isOwner:gate.admin!.role==="owner",
+   isOwner:gate.admin!.role==="owner" || gate.admin!.role==="manager_owner",
    role:gate.admin!.role,
    permissions:gate.admin!.permissions,
    profile:gate.admin!.profile
