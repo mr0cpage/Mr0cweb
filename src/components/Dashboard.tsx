@@ -613,9 +613,19 @@ export default function Dashboard() {
       if (!response.ok) throw new Error(data.error || "Xác minh mã đăng nhập thất bại.");
       const { error: authError } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
       if (authError) throw authError;
+      const { data: authData, error: userError } = await supabase.auth.getUser();
+      if (userError || !authData.user) throw new Error("Không xác minh được tài khoản sau đăng nhập.");
+      const authRole = authData.user.app_metadata?.role;
       setLoginOtpCode("");
       setLoginOtpRequestId("");
-      setNotice("Đăng nhập MR0C thành công.");
+      if (authRole === "admin" || authRole === "admin_owner") {
+        // Email OTP proves mailbox ownership only. Privileged accounts must also
+        // complete the one-time SSH/device grant before the dashboard is unlocked.
+        setOwnerSshStep(true);
+        setNotice("");
+      } else {
+        setNotice("Đăng nhập MR0C thành công.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
@@ -1165,8 +1175,8 @@ export default function Dashboard() {
         <section className="login-card">
           <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
-          <h1>Xác thực SSH · Owner</h1>
-          <p className="muted">Mật khẩu đã đúng. Mở Termux, lấy mã đăng nhập SSH 8 số, rồi nhập tại đây để hoàn tất.</p>
+          <h1>Xác thực SSH · Thiết bị quản trị</h1>
+          <p className="muted">Email OTP chỉ xác minh hộp thư. Mở Termux trên thiết bị đã đăng ký, hoàn tất xác minh SSH rồi nhập mã đăng nhập 8 số tại đây.</p>
           <form className="stack" onSubmit={completeOwnerSsh}>
             <input inputMode="numeric" maxLength={8} value={sshLoginCode} onChange={(e) => setSshLoginCode(e.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="00000000" autoComplete="one-time-code" required />
             {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
