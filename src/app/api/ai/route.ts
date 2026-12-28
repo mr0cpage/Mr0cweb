@@ -28,10 +28,15 @@ async function superOwnerGate() {
   return { response: null, admin: gate.admin };
 }
 async function providerSecret(db: any, provider: any) {
-  if (!provider?.secret_id) throw new Error("Provider chưa có API key.");
-  const { data, error } = await db.rpc("ai_vault_read_secret", { p_secret_id: provider.secret_id });
-  if (error || typeof data !== "string" || !data) throw new Error("Không đọc được API key từ Vault.");
-  return data;
+  if (provider?.secret_id) {
+    const { data, error } = await db.rpc("ai_vault_read_secret", { p_secret_id: provider.secret_id });
+    if (!error && typeof data === "string" && data) return data;
+  }
+  if (provider?.provider_type === "vercel_ai_gateway") {
+    const gatewayKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+    if (gatewayKey) return gatewayKey;
+  }
+  throw new Error("Provider chưa có API key. Hãy cấu hình API key trong AI Control Center.");
 }
 async function providerRequest(provider: any, model: any, apiKey: string, messages: any[], systemPrompt: string, maxTokens: number) {
   const base = String(provider.base_url || "").replace(/\/+$/, "");
@@ -39,6 +44,27 @@ async function providerRequest(provider: any, model: any, apiKey: string, messag
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
+    if (provider.provider_type === "vercel_ai_gateway") {
+      if (!apiKey) throw new Error("Thiếu AI Gateway API key.");
+      const endpoint = (base || "https://ai-gateway.vercel.sh/v1") + "/chat/completions";
+      const response = await fetch(endpoint, {
+        method: "POST", signal: controller.signal,
+        headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
+        body: JSON.stringify({
+          model: modelName,
+          messages: [{ role: "system", content: systemPrompt }, ...messages.map(m => ({ role: m.role, content: m.content }))],
+          max_tokens: maxTokens,
+          temperature: Number(model.temperature ?? 0.4)
+        })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(String(payload?.error?.message || payload?.message || "Vercel AI Gateway error").slice(0, 400));
+      return {
+        text: String(payload.choices?.[0]?.message?.content || ""),
+        input: Number(payload.usage?.prompt_tokens || 0),
+        output: Number(payload.usage?.completion_tokens || 0)
+      };
+    }
     if (provider.provider_type === "anthropic") {
       const response = await fetch((base || "https://api.anthropic.com/v1") + "/messages", {
         method: "POST", signal: controller.signal,
