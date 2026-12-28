@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  let products = data ?? [];
+  let products = (data ?? []).filter((product) => canAccessProductIds(gate.admin!, [String(product.product_id || "")]));
 
   if (q) {
     products = products.filter(
@@ -91,6 +92,9 @@ export async function POST(request: NextRequest) {
   const gate = await requireAdmin("products.manage");
   if (gate.response) return gate.response;
 
+  if (gate.admin!.role === "subadmin") {
+    return NextResponse.json({ error: "Modder không được tạo sản phẩm mới." }, { status: 403 });
+  }
   const body = await request.json().catch(() => ({}));
   const name = typeof body.name === "string" ? body.name.trim() : "";
   let productId =
