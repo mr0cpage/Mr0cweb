@@ -11,6 +11,18 @@ const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slic
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const deviceHash = (v: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY as string).update(v.toLowerCase()).digest("hex");
 const validDeviceId = (v: string) => /^MR0C-[A-F0-9]{36}$/.test(v.toUpperCase());
+const lower = "abcdefghjkmnpqrstuvwxyz";
+const upper = "ABCDEFGHJKMNPQRSTUVWXYZ";
+const digits = "23456789";
+const symbols = Array.from("@!#₫%^&*_-+=?");
+function makeOtp() {
+  const pick = (pool: string[]) => pool[randomInt(pool.length)];
+  const chars = [pick(Array.from(lower)), pick(Array.from(upper)), pick(Array.from(digits)), pick(symbols)];
+  const all = Array.from(lower + upper + digits + symbols);
+  while (chars.length < 12) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) { const j = randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join("");
+}
 
 export async function POST(request: NextRequest) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({error:"Server chưa cấu hình SUPABASE_SERVICE_ROLE_KEY."},{status:503});
@@ -26,6 +38,9 @@ export async function POST(request: NextRequest) {
   if (!process.env.SMTP_USER || !process.env.SMTP_APP_PASSWORD) {
     return NextResponse.json({error:"Chưa cấu hình SMTP_USER và SMTP_APP_PASSWORD trên Vercel để gửi mã OTP."},{status:503});
   }
+  const deliveryEmail=(process.env.MR0C_ROOT_AUTH_EMAIL||"").trim().toLowerCase();
+  if(!deliveryEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail))
+    return NextResponse.json({error:"Chưa cấu hình MR0C_ROOT_AUTH_EMAIL là Gmail Server Owner."},{status:503});
   const db=createServiceClient();
   const since=new Date(Date.now()-10*60_000).toISOString();
   const ip=request.headers.get("x-real-ip")||request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown";
@@ -80,10 +95,10 @@ export async function POST(request: NextRequest) {
   if(existing&&(existing.user_id!==userId||existing.role!==role||existing.revoked_at))return NextResponse.json({error:"Device ID đã được gắn với tài khoản khác hoặc đã bị thu hồi."},{status:403});
 
   const recent=new Date(Date.now()-60_000).toISOString();
-  const {count:emailCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("email",email).gte("created_at",recent);
+  const {count:emailCount}=await db.from("manager_device_auth_requests").select("id",{count:"exact",head:true}).eq("email",deliveryEmail).gte("created_at",recent);
   if((emailCount||0)>=3)return NextResponse.json({error:"Gmail nhận quá nhiều mã trong thời gian ngắn."},{status:429});
 
-  const code=String(randomInt(100000,1000000));
+  const code=makeOtp();
   const expiresAt=new Date(Date.now()+5*60_000).toISOString();
   const {data:row,error:insertError}=await db.from("manager_device_auth_requests").insert({
     role,user_id:userId,username:role==="owner"?username:null,email,device_id_hash:dHash,device_label:deviceLabel||null,ip_hash:ipHash,
@@ -99,17 +114,17 @@ export async function POST(request: NextRequest) {
   try {
     await transporter.sendMail({
       from:`MR0C Manager <${process.env.SMTP_USER}>`,
-      to:email,
-      subject:"MR0C Manager — mã xác minh thiết bị",
+      to:deliveryEmail,
+      subject:"MR0C Manager — mã đăng nhập 12 ký tự",
       text:"Mã xác minh MR0C Manager của bạn là: "+code+"\n\nMã hết hạn sau 5 phút. Thiết bị: "+(deviceLabel||"Android/Termux")+". Nếu bạn không yêu cầu, hãy bỏ qua email này.",
-      html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã xác minh thiết bị của bạn:</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút.</p><p style='color:#666'>Thiết bị: "+safeDevice+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
+      html:"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:12px'><h2>MR0C Manager</h2><p>Mã đăng nhập 12 ký tự (gửi về hộp thư Server Owner):</p><div style='font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f3f4f6;border-radius:8px'>"+code+"</div><p>Mã hết hạn sau 5 phút. Tài khoản yêu cầu: "+email+"</p><p style='color:#666'>Thiết bị: "+safeDevice+". Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></div>"
     });
   } catch (error) {
     await db.from("manager_device_auth_requests").delete().eq("id",row.id);
     console.error("MR0C Gmail SMTP delivery failed:",error);
     return NextResponse.json({error:"Gửi OTP qua Gmail thất bại. Kiểm tra SMTP_USER và App Password."},{status:502});
   } finally { transporter.close(); }
-  return NextResponse.json({ok:true,request_id:row.id,expires_at:expiresAt,message:"Đã gửi mã xác minh đến Gmail."});
+  return NextResponse.json({ok:true,request_id:row.id,expires_at:expiresAt,message:"Đã gửi mã đăng nhập đến Gmail Server Owner."});
 }
 
 function rowCode(code:string, device:string){return device+"|"+code;}
