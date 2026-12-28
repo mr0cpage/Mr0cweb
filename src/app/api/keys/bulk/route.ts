@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,22 @@ export async function DELETE(request: NextRequest) {
       { error: `Chỉ có thể xóa tối đa ${MAX_BULK_DELETE} Key mỗi lần.` },
       { status: 400 }
     );
+  }
+
+  if (gate.admin!.role === "subadmin") {
+    const { data: links, error: linksError } = await gate.admin!.db
+      .from("license_key_products").select("license_id,product_id").in("license_id", ids);
+    if (linksError) return NextResponse.json({ error: "Không thể xác minh quyền sản phẩm của các Key." }, { status: 500 });
+    const grouped = new Map<string, string[]>();
+    for (const link of links ?? []) {
+      const list = grouped.get(link.license_id) ?? [];
+      list.push(link.product_id);
+      grouped.set(link.license_id, list);
+    }
+    const unauthorized = ids.some((id) => !canAccessProductIds(gate.admin!, grouped.get(id) ?? []));
+    if (unauthorized) {
+      return NextResponse.json({ error: "Danh sách có Key ngoài phạm vi sản phẩm được giao hoặc không có sản phẩm." }, { status: 403 });
+    }
   }
 
   const { data: deleted, error } = await gate.admin!.db
