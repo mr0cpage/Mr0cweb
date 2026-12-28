@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { requireAdmin } from "@/lib/admin";
+import { canAccessProductIds } from "@/lib/product-access";
 
 export const dynamic = "force-dynamic";
 const fail = (error:string,status=400) => NextResponse.json({error},{status});
@@ -53,13 +54,16 @@ export async function GET(req:NextRequest) {
   if(view==="products") {
     const {data:items,error}=await db.from("products").select("id,product_id,name,current_version,is_active,health_check_url,health_status,health_checked_at,health_http_status,health_last_error").order("name",{ascending:true});
     if(error)return fail("Không tải được sản phẩm.",500);
-    const ids=(items||[]).map((x:any)=>x.product_id);
+    const visibleItems = (items || []).filter((item: any) =>
+      canAccessProductIds(gate.admin!, [String(item.product_id || "")])
+    );
+    const ids=visibleItems.map((x:any)=>x.product_id);
     const [releases,events]=await Promise.all([
       ids.length?db.from("product_releases").select("product_id,version,is_latest").in("product_id",ids).eq("is_latest",true):Promise.resolve({data:[],error:null}),
       ids.length?db.from("security_events").select("summary,severity,created_at,details").eq("event_type","product_health_check").order("created_at",{ascending:false}).limit(100):Promise.resolve({data:[],error:null})
     ]);
     const latest=new Map((releases.data||[]).map((r:any)=>[r.product_id,r.version]));
-    const products=(items||[]).map((p:any)=>({...p,latest_release:latest.get(p.product_id)||null,recent_errors:(events.data||[]).filter((e:any)=>e.details?.product_id===p.product_id&&e.severity!=="info").slice(0,3).map((e:any)=>({summary:e.summary,severity:e.severity,created_at:e.created_at}))}));
+    const products=visibleItems.map((p:any)=>({...p,latest_release:latest.get(p.product_id)||null,recent_errors:(events.data||[]).filter((e:any)=>e.details?.product_id===p.product_id&&e.severity!=="info").slice(0,3).map((e:any)=>({summary:e.summary,severity:e.severity,created_at:e.created_at}))}));
     return NextResponse.json({products});
   }
   return fail("Mục dữ liệu không hợp lệ.");
