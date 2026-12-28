@@ -8,6 +8,9 @@ function validDate(v: unknown) { if(!v) return null; const d=new Date(String(v))
 
 export async function GET(req: NextRequest) {
  const gate=await requireAdmin("keys.manage"); if(gate.response)return gate.response;
+ if (gate.admin!.role === "subadmin") {
+  return NextResponse.json({error:"Modder không được truy cập dữ liệu tổng hợp toàn hệ thống."},{status:403});
+ }
  const db=gate.admin!.db, section=req.nextUrl.searchParams.get("section")||"all";
  const result: Record<string,unknown>={};
  if(section==="all"||section==="gifts"){
@@ -46,6 +49,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req:NextRequest) {
  const gate=await requireAdmin("keys.manage"); if(gate.response)return gate.response;
+ if (gate.admin!.role === "subadmin") {
+  return NextResponse.json({error:"Modder không được quản lý dữ liệu tổng hợp toàn hệ thống."},{status:403});
+ }
  const db=gate.admin!.db, b=await req.json().catch(()=>({}));
  const action=clean(b.action,40);
  if(action==="gift"){
@@ -83,6 +89,9 @@ export async function POST(req:NextRequest) {
 
 export async function PATCH(req:NextRequest) {
  const gate=await requireAdmin("keys.manage"); if(gate.response)return gate.response;
+ if (gate.admin!.role === "subadmin") {
+  return NextResponse.json({error:"Modder không được quản lý dữ liệu tổng hợp toàn hệ thống."},{status:403});
+ }
  const b=await req.json().catch(()=>({})), id=clean(b.id,80), type=clean(b.type,20), active=b.is_active;
  if(!id)return NextResponse.json({error:"Thiếu ID."},{status:400});
  const table=type==="gift"?"mroc_gift_codes":type==="referral"?"mroc_referral_codes":type==="event"?"mroc_events":"manager_announcements";
