@@ -58,12 +58,19 @@ export async function POST(request: NextRequest) {
   if (grantError || !grant || grant.used_at || grant.user_id !== user.id || new Date(grant.expires_at).getTime() < Date.now()) {
     return NextResponse.json({ error: "Mã hoàn tất SSH đã hết hạn hoặc không khớp tài khoản." }, { status: 403 });
   }
-  if (!grant.key_fingerprint.startsWith("DEVICE:")) {
-    const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
-      .eq("user_id", grant.user_id).eq("role", grant.role).eq("fingerprint", grant.key_fingerprint)
-      .eq("active", true).is("revoked_at", null).maybeSingle();
-    if (!activeKey) return NextResponse.json({ error: "Bạn đang log lậu. SSH Key đã bị thu hồi." }, { status: 403 });
+  // Every privileged grant must be bound to an active SSH public key
+  // and the exact enrolled device. No DEVICE: shortcut is allowed.
+  const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
+    .eq("user_id", grant.user_id).eq("role", grant.role).eq("fingerprint", grant.key_fingerprint)
+    .eq("active", true).is("revoked_at", null).maybeSingle();
+  if (!activeKey) return NextResponse.json({ error: "Bạn đang log lậu. SSH Key chưa đăng ký hoặc đã bị thu hồi." }, { status: 403 });
+  if (!grant.device_id_hash) {
+    return NextResponse.json({ error: "Phiên đăng nhập chưa được gắn Device ID hợp lệ." }, { status: 403 });
   }
+  const { data: activeDevice } = await db.from("manager_auth_devices").select("id")
+    .eq("user_id", grant.user_id).eq("role", grant.role).eq("device_id_hash", grant.device_id_hash)
+    .is("revoked_at", null).maybeSingle();
+  if (!activeDevice) return NextResponse.json({ error: "Device ID chưa đăng ký hoặc đã bị thu hồi." }, { status: 403 });
 
   const expectedRole = grant.role === "server" ? "admin" : "admin_owner";
   if (grant.role === "owner") {
