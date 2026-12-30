@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const views: Record<string, { table: string; columns: string; order?: string }> = {
     security: { table: "security_events", columns: "id,event_type,severity,summary,actor_id,created_at", order: "created_at" },
     releases: { table: "product_releases", columns: "id,product_id,version,title,notes,is_latest,min_supported_version,released_at", order: "released_at" },
-    api: { table: "api_access_keys", columns: "id,name,key_prefix,scopes,rate_limit_per_minute,is_active,expires_at,last_used_at,created_at,revoked_at", order: "created_at" },
+    api: { table: "api_access_keys", columns: "id,name,key_prefix,scopes,rate_limit_per_minute,is_active,expires_at,last_used_at,created_at,revoked_at", order: "created_at" },\n    "product-api-links": { table: "manager_product_api_links", columns: "id,product_id,token_prefix,status,created_at,revoked_at,last_used_at", order: "created_at" },
     webhooks: { table: "webhook_endpoints", columns: "id,name,endpoint_url,events,is_active,created_at,updated_at", order: "created_at" },
     deliveries: { table: "webhook_deliveries", columns: "id,endpoint_id,event_type,response_status,success,attempt_count,response_excerpt,last_error,next_attempt_at,delivered_at,created_at", order: "created_at" },
     tasks: { table: "scheduled_tasks", columns: "id,name,task_type,schedule,timezone,config,is_active,last_run_at,next_run_at,last_status,created_at", order: "created_at" },
@@ -55,6 +55,21 @@ export async function POST(request: NextRequest) {
     actor_id: userId,
     details: { action },
   });
+
+  if (action === "create-product-api-link") {
+    const product_id = String(body.product_id || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(product_id)) return fail("Product ID không hợp lệ.");
+    const { data: product, error: productError } = await db.from("products").select("product_id").eq("product_id", product_id).maybeSingle();
+    if (productError || !product) return fail("Không tìm thấy sản phẩm.", 404);
+    const token = randomBytes(36).toString("base64url");
+    const { data, error } = await db.from("manager_product_api_links").insert({
+      product_id, token_hash: createHash("sha256").update(token).digest("hex"),
+      token_prefix: token.slice(0, 10) + "…", created_by: userId, status: "active"
+    }).select("id,product_id,token_prefix,status,created_at").single();
+    if (error) return fail(error.message, 500);
+    await db.from("admin_activity_logs").insert({ action: "create", entity_type: "product_api_link", entity_id: data.id, summary: "Tạo API Link cho sản phẩm " + product_id, actor_id: userId });
+    return NextResponse.json({ link: data, secret: token }, { status: 201 });
+  }
 
   if (action === "create-api-key") {
     const name = String(body.name || "").trim().slice(0, 80);
@@ -172,6 +187,13 @@ export async function PATCH(request: NextRequest) {
     actor_id: userId,
     details: { action: String(body.action || "") },
   });
+  if (body.action === "revoke-product-api-link" && typeof body.id === "string") {
+    const { data, error } = await db.from("manager_product_api_links").update({ status: "revoked", revoked_at: new Date().toISOString() }).eq("id", body.id).eq("status", "active").select("id").maybeSingle();
+    if (error) return fail(error.message, 500);
+    if (!data) return fail("API Link không tồn tại hoặc đã thu hồi.", 404);
+    await db.from("admin_activity_logs").insert({ action: "revoke", entity_type: "product_api_link", entity_id: body.id, summary: "Thu hồi Product API Link", actor_id: userId });
+    return NextResponse.json({ ok: true });
+  }
   if (body.action === "revoke-api-key" && typeof body.id === "string") {
     const { error } = await db.from("api_access_keys").update({ is_active: false, revoked_at: new Date().toISOString() }).eq("id", body.id);
     if (error) return fail(error.message, 500);
