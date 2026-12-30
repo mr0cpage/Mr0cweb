@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({error:"Chưa cấu hình SMTP_USER và SMTP_APP_PASSWORD trên Vercel để gửi mã OTP."},{status:503});
   }
   const deliveryEmail=(process.env.MR0C_ROOT_AUTH_EMAIL||"").trim().toLowerCase();
-  if(!deliveryEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail))
+  if(!deliveryEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail))
     return NextResponse.json({error:"Chưa cấu hình MR0C_ROOT_AUTH_EMAIL là Gmail Server Owner."},{status:503});
   const db=createServiceClient();
   const since=new Date(Date.now()-10*60_000).toISOString();
