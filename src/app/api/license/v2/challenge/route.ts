@@ -35,11 +35,12 @@ export async function POST(request: NextRequest) {
 
     const raw = await request.json().catch(() => ({}));
     const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-    const key = cleanString(body.key, 100).toUpperCase();
-    const productId = cleanString(body.product_id, 64).toLowerCase();
-    const deviceId = cleanString(body.device_id, 128);
+    const key = cleanString(body.key).toUpperCase();
+    const productId = cleanString(body.product_id).toLowerCase();
+    const deviceId = cleanString(body.device_id);
 
-    if (!key || !deviceId || !isValidProductId(productId)) {
+    if (!key || key.length > 100 || !deviceId || deviceId.length > 128 ||
+        !productId || productId.length > 64 || !isValidProductId(productId)) {
       return NextResponse.json(
         { valid: false, code: "missing_params", message: "Thiếu hoặc sai key, product_id hoặc device_id." },
         { status: 400, headers }
