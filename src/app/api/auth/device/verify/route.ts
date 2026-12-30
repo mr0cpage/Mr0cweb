@@ -17,7 +17,7 @@ export async function POST(request:NextRequest){
  const role=body.role==="server"?"server":body.role==="owner"?"owner":"";
  const deviceId=typeof body.device_id==="string"?body.device_id.trim().toLowerCase().replace(/\s+/g," "):"";
  const sshPublicKey=typeof body.ssh_public_key==="string"?body.ssh_public_key.trim().slice(0,2000):"";
- if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[a-zA-Z0-9@!#₫%^&*_+=?-]{12}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||!/^MR0C-[A-F0-9]{36}$/i.test(deviceId))
+ if((requestId&&!/^[0-9a-f-]{36}$/i.test(requestId))||!/^[a-zA-Z0-9@!#₫%^&*_+=?,-]{12}$/.test(code)||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(email)||!role||!/^MR0C-[A-F0-9]{36}$/i.test(deviceId))
   return NextResponse.json({error:"Request ID, Gmail, vai trò, mã 12 ký tự hoặc mã thiết bị không hợp lệ."},{status:400});
  const db=createServiceClient(),dHash=deviceHash(deviceId);
  let lookup=db.from("manager_device_auth_requests").select("id,role,user_id,username,email,device_id_hash,device_label,code_hash,expires_at,attempts,used_at")
