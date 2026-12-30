@@ -84,6 +84,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const staleCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { error: cleanupError } = await db
+      .from("license_auth_challenges")
+      .delete()
+      .lt("expires_at", staleCutoff);
+    if (cleanupError) {
+      console.warn("License challenge cleanup:", cleanupError.message);
+    }
+
     const challenge = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + LICENSE_CHALLENGE_TTL_SECONDS * 1000).toISOString();
 
