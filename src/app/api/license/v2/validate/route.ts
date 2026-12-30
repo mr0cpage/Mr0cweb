@@ -40,16 +40,17 @@ export async function POST(request: NextRequest) {
 
     const raw = await request.json().catch(() => ({}));
     const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-    const key = cleanString(body.key, 100).toUpperCase();
-    const productId = cleanString(body.product_id, 64).toLowerCase();
-    const deviceId = cleanString(body.device_id, 128);
-    const deviceName = cleanString(body.device_name, 80) || null;
-    const challengeId = cleanString(body.challenge_id, 64);
-    const challenge = cleanString(body.challenge, 128);
-    const proof = cleanString(body.proof, 128);
+    const key = cleanString(body.key).toUpperCase();
+    const productId = cleanString(body.product_id).toLowerCase();
+    const deviceId = cleanString(body.device_id);
+    const deviceName = cleanString(body.device_name).slice(0, 80) || null;
+    const challengeId = cleanString(body.challenge_id);
+    const challenge = cleanString(body.challenge);
+    const proof = cleanString(body.proof);
 
-    if (!key || !deviceId || !isValidProductId(productId) ||
-        !challengeId || !challenge || !/^[A-Za-z0-9_-]{43}$/.test(proof)) {
+    if (!key || key.length > 100 || !deviceId || deviceId.length > 128 ||
+        !isValidProductId(productId) || !challengeId || !/^[0-9a-f-]{36}$/i.test(challengeId) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !/^[A-Za-z0-9_-]{43}$/.test(proof)) {
       return NextResponse.json(
         { valid: false, code: "missing_params", message: "Thông tin xác thực không hợp lệ." },
         { status: 400, headers }
