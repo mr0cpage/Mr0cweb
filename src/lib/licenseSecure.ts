@@ -25,8 +25,8 @@ export function safeEqualText(left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function cleanString(value: unknown, maxLength: number): string {
-  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+export function cleanString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 export function isValidProductId(value: string): boolean {
