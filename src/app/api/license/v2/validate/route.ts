@@ -49,7 +49,8 @@ export async function POST(request: NextRequest) {
     const proof = cleanString(body.proof);
 
     if (!key || key.length > 100 || !deviceId || deviceId.length > 128 ||
-        !isValidProductId(productId) || !challengeId || !/^[0-9a-f-]{36}$/i.test(challengeId) ||
+        !isValidProductId(productId) || !challengeId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(challengeId) ||
         !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !/^[A-Za-z0-9_-]{43}$/.test(proof)) {
       return NextResponse.json(
         { valid: false, code: "missing_params", message: "Thông tin xác thực không hợp lệ." },
