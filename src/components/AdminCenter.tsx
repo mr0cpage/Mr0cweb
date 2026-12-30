@@ -70,7 +70,8 @@ export default function AdminCenter({ products, activeTab, onTabChange, hideNavi
  const tabInfo:Record<string,{title:string;description:string}>={
   security:{title:"Nhật ký bảo mật",description:"Các sự kiện bảo mật được hệ thống ghi nhận; thông tin IP nhạy cảm không hiển thị tại đây."},
   releases:{title:"Phiên bản sản phẩm",description:"Tạo bản phát hành mới và đặt phiên bản hiện hành cho sản phẩm đã chọn."},
-  api:{title:"Khóa API",description:"Tạo khóa truy cập API với giới hạn tốc độ và phạm vi quyền. Mã bí mật chỉ hiển thị một lần."},\n  "product-api-links":{title:"API Link sản phẩm",description:"Tạo API Link riêng cho từng sản phẩm. Link chỉ xác thực License Key của đúng sản phẩm và có thể thu hồi bất cứ lúc nào."},
+  api:{title:"Khóa API",description:"Tạo khóa truy cập API với giới hạn tốc độ và phạm vi quyền. Mã bí mật chỉ hiển thị một lần."},
+  "product-api-links":{title:"API Link sản phẩm",description:"Tạo API Link riêng cho từng sản phẩm. Link chỉ xác thực License Key của đúng sản phẩm và có thể thu hồi bất cứ lúc nào."},
   webhooks:{title:"Webhook",description:"Kết nối máy chủ nhận sự kiện từ MR0C. Chỉ sử dụng địa chỉ HTTPS công khai và kiểm tra bằng nút gửi thử."},
   deliveries:{title:"Lịch sử gửi Webhook",description:"Kiểm tra phản hồi HTTP, số lần thử và gửi lại các sự kiện thất bại."},
   tasks:{title:"Lịch tự động",description:"Lên lịch sao lưu, dọn dữ liệu hoặc báo cáo bằng biểu thức cron 5 trường."},
