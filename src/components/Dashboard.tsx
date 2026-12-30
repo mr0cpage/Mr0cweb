@@ -178,6 +178,11 @@ export default function Dashboard() {
   const [prodVersion, setProdVersion] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [productStatusFilter, setProductStatusFilter] = useState("all");
+  const [apiProduct, setApiProduct] = useState<Product | null>(null);
+  const [apiLinks, setApiLinks] = useState<any[]>([]);
+  const [apiToken, setApiToken] = useState("");
+  const [apiLink, setApiLink] = useState("");
+  const [apiBusy, setApiBusy] = useState(false);
 
   // Quản lý thiết bị
   const [devices, setDevices] = useState<DeviceRow[]>([]);
@@ -338,6 +343,56 @@ export default function Dashboard() {
     }
     setProducts(data.products || []);
   }, [productQuery, productStatusFilter]);
+
+  async function openProductApi(product: Product) {
+    setApiProduct(product); setApiToken(""); setApiLink(""); setApiLinks([]); setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(product.id) + "/api-link", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tải được API sản phẩm.");
+      setApiLinks(data.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không tải được API sản phẩm.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function createProductApi(rotate = false) {
+    if (!apiProduct) return;
+    if (rotate && !confirm("Tạo API Link mới sẽ thu hồi API Link đang hoạt động. Tiếp tục?")) return;
+    setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rotate ? { rotate: true } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tạo được API Link.");
+      setApiToken(data.token || ""); setApiLink(data.api_link || "");
+      flash("Đã tạo API Link cho " + apiProduct.name + ".");
+      const refreshed = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { cache: "no-store" });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok) setApiLinks(refreshedData.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không tạo được API Link.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function revokeProductApi() {
+    if (!apiProduct || !confirm("Thu hồi API Link đang hoạt động của sản phẩm này?")) return;
+    setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không thu hồi được API Link.");
+      setApiToken(""); setApiLink(""); flash("Đã thu hồi " + (data.revoked || 0) + " API Link.");
+      const refreshed = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { cache: "no-store" });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok) setApiLinks(refreshedData.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không thu hồi được API Link.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function copyApiValue(value: string) {
+    try { await navigator.clipboard.writeText(value); flash("Đã sao chép."); }
+    catch { window.prompt("Sao chép nội dung này:", value); }
+  }
 
   const loadDevices = useCallback(async () => {
     const params = new URLSearchParams();
@@ -2158,6 +2213,37 @@ export default function Dashboard() {
                 </form>
               )}
 
+              {apiProduct && (
+                <section className="create-panel">
+                  <div className="panel-head">
+                    <div><h3>API sản phẩm: {apiProduct.name}</h3><p className="muted"><code>{apiProduct.product_id}</code> · Chỉ xác thực License Key</p></div>
+                    <button type="button" className="plain" onClick={() => { setApiProduct(null); setApiToken(""); setApiLink(""); }}>Đóng</button>
+                  </div>
+                  {apiToken && apiLink && (
+                    <div style={{ marginBottom: 14 }}>
+                      <strong>API Link mới — chỉ hiển thị một lần</strong>
+                      <p className="muted">Hãy lưu lại ngay. Token gốc không được lưu trong cơ sở dữ liệu.</p>
+                      <label>API Link</label>
+                      <div className="actions"><code style={{ overflowWrap: "anywhere" }}>{apiLink}</code><button type="button" className="secondary" onClick={() => copyApiValue(apiLink)}><Copy size={15}/> Sao chép</button></div>
+                      <label>API Token</label>
+                      <div className="actions"><code style={{ overflowWrap: "anywhere" }}>{apiToken}</code><button type="button" className="secondary" onClick={() => copyApiValue(apiToken)}><Copy size={15}/> Sao chép</button></div>
+                    </div>
+                  )}
+                  <div className="actions" style={{ marginBottom: 14 }}>
+                    <button type="button" className="primary" disabled={apiBusy} onClick={() => createProductApi(false)}><Plus size={15}/> Tạo API Link</button>
+                    <button type="button" className="secondary" disabled={apiBusy || !apiLinks.some((x) => x.status === "active")} onClick={() => createProductApi(true)}>Tạo lại / đổi Token</button>
+                    <button type="button" className="danger" disabled={apiBusy || !apiLinks.some((x) => x.status === "active")} onClick={revokeProductApi}>Thu hồi API</button>
+                  </div>
+                  <div className="table-wrap"><table>
+                    <thead><tr><th>Token</th><th>Trạng thái</th><th>Tạo lúc</th><th>Dùng gần nhất</th></tr></thead>
+                    <tbody>{apiLinks.length === 0 ? <tr><td colSpan={4}>Chưa có API Link.</td></tr> : apiLinks.map((link) => (
+                      <tr key={link.id}><td><code>{link.token_prefix}••••••••</code></td><td><span className={"badge " + (link.status === "active" ? "active" : "revoked")}>{link.status === "active" ? "Active" : "Revoked"}</span></td><td>{fmt(link.created_at)}</td><td>{fmt(link.last_used_at)}</td></tr>
+                    ))}</tbody>
+                  </table></div>
+                  {apiBusy && <p className="muted">Đang xử lý...</p>}
+                </section>
+              )}
+
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -2208,6 +2294,7 @@ export default function Dashboard() {
                         <td>{fmt(p.created_at)}</td>
                         <td>
                           <div className="actions">
+                            <button type="button" className="icon-btn" title="Quản lý API sản phẩm" disabled={!isOwner} onClick={() => openProductApi(p)}><Link2 size={14} /></button>
                             <button
                               type="button"
                               className="icon-btn"
