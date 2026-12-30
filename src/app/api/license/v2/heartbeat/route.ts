@@ -38,9 +38,9 @@ export async function POST(request: NextRequest) {
 
     const raw = await request.json().catch(() => ({}));
     const body = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-    const sessionToken = cleanString(body.session_token, 128);
-    const nonce = cleanString(body.nonce, 128);
-    const signature = cleanString(body.signature, 128);
+    const sessionToken = cleanString(body.session_token);
+    const nonce = cleanString(body.nonce);
+    const signature = cleanString(body.signature);
     const timestampMs = typeof body.timestamp_ms === "number" ? body.timestamp_ms : NaN;
 
     if (!/^[A-Za-z0-9_-]{43}$/.test(sessionToken) ||
