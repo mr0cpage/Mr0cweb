@@ -346,6 +346,28 @@ for each row
 when (new.is_active is false and old.is_active is distinct from new.is_active)
 execute function public.mroc_revoke_license_sessions_for_product();
 
+create or replace function public.mroc_revoke_license_sessions_for_global_ban()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+  update public.license_sessions
+  set revoked_at = coalesce(revoked_at, now())
+  where device_id = new.device_id and revoked_at is null;
+  return new;
+end;
+$function$;
+
+drop trigger if exists mroc_license_session_global_ban on public.global_device_bans;
+create trigger mroc_license_session_global_ban
+after insert on public.global_device_bans
+for each row
+execute function public.mroc_revoke_license_sessions_for_global_ban();
+
+revoke all on function public.mroc_revoke_license_sessions_for_global_ban() from public, anon, authenticated;
+
 revoke all on function public.mroc_issue_license_session(text, text, text, text, integer) from public, anon, authenticated;
 revoke all on function public.mroc_touch_license_session(text, text, bigint, integer) from public, anon, authenticated;
 revoke all on function public.mroc_revoke_license_sessions_for_key() from public, anon, authenticated;
