@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
   const { data: row, error: insertError } = await db.from("manager_email_login_otps").insert({
     user_id: user.id,
     account_email: user.email.toLowerCase(),
-    delivery_email: rootEmail,
+    delivery_email: user.email.toLowerCase(),
     code_hash: hash(code),
     ip_hash: ipHash,
     expires_at: expiresAt,
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
   try {
     await transporter.sendMail({
       from: `MR0C Manager <${process.env.SMTP_USER}>`,
-      to: rootEmail,
+      to: user.email,
       subject: "MR0C Manager — mã đăng nhập 12 ký tự",
       text: `Có yêu cầu đăng nhập tài khoản ${status.username} (${status.role}).\n\nMã xác minh: ${code}\n\nMã có hiệu lực trong 5 phút và chỉ dùng một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
       html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:14px"><h2>MR0C Manager</h2><p>Yêu cầu đăng nhập tài khoản <b>${status.username}</b> · ${status.role}</p><p>Mã xác minh 12 ký tự:</p><div style="font-size:25px;font-weight:700;letter-spacing:3px;padding:18px 12px;background:#f3f4f6;border-radius:8px;text-align:center;word-break:break-all">${htmlCode}</div><p>Mã hết hạn sau 5 phút và chỉ sử dụng một lần.</p><p style="color:#666;font-size:13px">Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.</p></div>`,
@@ -116,9 +116,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     await db.from("manager_email_login_otps").delete().eq("id", row.id);
     console.error("MR0C login OTP email failed:", (error as { code?: string })?.code || "SEND_FAILED");
-    return NextResponse.json({ error: "Không gửi được mã đến Gmail Server Owner. Kiểm tra SMTP trên Vercel." }, { status: 502 });
+    return NextResponse.json({ error: "Không gửi được mã đến email tài khoản. Kiểm tra SMTP trên Vercel." }, { status: 502 });
   } finally {
     transporter.close();
   }
-  return NextResponse.json({ ok: true, request_id: row.id, expires_at: expiresAt, delivery_email: rootEmail });
+  return NextResponse.json({ ok: true, request_id: row.id, expires_at: expiresAt, delivery_email: user.email });
 }
