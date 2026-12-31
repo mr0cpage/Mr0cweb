@@ -14,7 +14,7 @@ const validDeviceId = (v: string) => /^MR0C-[A-F0-9]{36}$/.test(v.toUpperCase())
 const lower = "abcdefghjkmnpqrstuvwxyz";
 const upper = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const digits = "23456789";
-const symbols = Array.from("@!#₫%^&*_-+=?");
+const symbols = Array.from("!*@&^÷<₫-");
 function makeOtp() {
   const pick = (pool: string[]) => pool[randomInt(pool.length)];
   const chars = [pick(Array.from(lower)), pick(Array.from(upper)), pick(Array.from(digits)), pick(symbols)];
