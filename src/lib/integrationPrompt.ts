@@ -14,6 +14,16 @@ export const PRODUCT_INTEGRATION_PROMPT = `=====================================
 MR0C LICENSE MANAGER — PRODUCT INTEGRATION PROMPT (GENERIC TEMPLATE)
 ================================================================================
 
+SECURITY PROTOCOL UPDATE:
+For new integrations, use the v2 challenge/session flow:
+- POST /api/license/v2/challenge
+- POST /api/license/v2/validate
+- POST /api/license/v2/heartbeat
+Read public/AI_LICENSE_V2_INTEGRATION.txt for exact HMAC canonical messages,
+Base64URL encoding, nonce rules and response-signature verification.
+The older /api/license/validate endpoint is compatibility-only for existing
+clients. Do not use v1 for a new integration.
+
 This is a ready-to-send prompt for an AI coding assistant (Claude, Grok,
 ChatGPT, Cursor, etc.). Fill in Section A below, then send this ENTIRE file
 together with your product's existing source code.
@@ -89,7 +99,7 @@ Follow these rules exactly:
 
 1. Read and analyze the ENTIRE existing source code before making any change.
    Find the application's real startup/initialization point.
-2. Integrate the License API described in Section B into the application.
+2. Integrate the v2 challenge/session flow from the SECURITY PROTOCOL UPDATE and public/AI_LICENSE_V2_INTEGRATION.txt. Keep Section B's product_id, device_id and entitlement rules unchanged.
 3. Use EXACTLY the PRODUCT ID provided in Section A as the product_id sent
    to the API. Do not invent, rename, auto-generate, or hardcode a different
    product_id anywhere in the code.
@@ -106,9 +116,14 @@ Follow these rules exactly:
 5. Build (or extend) a license input / activation UI appropriate to this
    application: an input field for the key, an "Activate" action, and a
    clear status/result display.
-6. Call POST /api/license/validate with the fields from Section B and parse
-   the JSON response.
-7. If "valid" is false for any reason — including wrong product
+6. Request a short-lived challenge, compute the HMAC-SHA256 proof with the
+   normalized license key, then call POST /api/license/v2/validate. Verify the
+   response HMAC before unlocking protected functionality. Follow the exact
+   canonical messages in public/AI_LICENSE_V2_INTEGRATION.txt.
+7. Start the 90-second challenge flow and maintain the issued short-lived
+   session with a signed heartbeat every 90 seconds. If a heartbeat fails or
+   its response signature is invalid, do not continue protected functionality.
+   If "valid" is false for any reason — including wrong product
    (product_not_entitled), expired, revoked, or device_limit exceeded — the
    application must be treated as NOT licensed for this product. Show the
    server's "message" when present, otherwise a mapped generic message per
@@ -119,8 +134,9 @@ Follow these rules exactly:
 9. Preserve every existing feature of the application exactly as it is today.
    Do not remove, rename, or break anything that already works.
 10. NEVER place a Supabase Service Role Key, admin password, or any other
-    server-side secret in client-side code. The license key itself is the
-    only credential the client ever sends.
+    server-side secret in client-side code. The license key is sent only in
+    the JSON body over HTTPS, never in a URL. The session_key returned by v2
+    is a short-lived per-session signing key; keep it in memory where possible.
 11. Return the COMPLETE content of every file you modify and every new file
     you create. No partial snippets, no "...", no omitted sections, no
     placeholders left for the user to fill in (other than the PRODUCT_ID

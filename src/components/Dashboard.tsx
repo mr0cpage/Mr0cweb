@@ -120,7 +120,7 @@ export default function Dashboard() {
   const [loginOtpRequestId, setLoginOtpRequestId] = useState("");
   const [loginOtpCode, setLoginOtpCode] = useState("");
   const [password, setPassword] = useState("");
-  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password">("device");
+  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password"|"email">("device");
   const [sshRole, setSshRole] = useState<"server"|"owner">("server");
   const [sshUsername, setSshUsername] = useState("");
   const [sshLoginCode, setSshLoginCode] = useState("");
@@ -645,7 +645,36 @@ export default function Dashboard() {
     e.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      if (loginMode === "password") {
+      if (loginMode === "email") {
+        if (!loginOtpRequestId) {
+          const response = await fetch("/api/auth/email-otp/request", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: email.trim() })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "Không gửi được mã đăng nhập.");
+          setLoginOtpRequestId(data.request_id || "");
+          setNotice("Đã gửi mã đăng nhập 12 ký tự đến email tài khoản. Mã có hiệu lực trong 5 phút.");
+          return;
+        }
+        const response = await fetch("/api/auth/email-otp/verify", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ request_id: loginOtpRequestId, code: loginOtpCode })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Mã đăng nhập không hợp lệ.");
+        const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: data.token_hash, type: "magiclink"
+        });
+        if (verifyError) throw verifyError;
+        const role = String(verified.user?.app_metadata?.role || "");
+        if (role !== "admin_sub") {
+          await supabase.auth.signOut();
+          throw new Error("Email + mã hiện áp dụng cho tài khoản Modder. Server Owner dùng Device ID + SSH Key.");
+        }
+        setLoginOtpRequestId("");
+        setLoginOtpCode("");
+      } else if (loginMode === "password") {
         const loginValue = email.trim();
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
         const { data: passwordSession, error: authError } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
@@ -1271,9 +1300,10 @@ export default function Dashboard() {
           <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
-          <p className="muted">Tài khoản quản trị phải xác minh Device ID và SSH Public Key lấy từ Termux trước khi vào hệ thống.</p>
+          <p className="muted">Server Owner xác minh Device ID + SSH Key. Modder có thể đăng nhập bằng email và mã 12 ký tự hoặc mật khẩu.</p>
           <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
             <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");setNotice("");}}>Device ID + SSH Key</button>
+            <button type="button" className={loginMode==="email"?"primary":"plain"} onClick={()=>{setLoginMode("email");setLoginOtpRequestId("");setLoginOtpCode("");setError("");setNotice("");}}>Modder · Email + mã</button>
             <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");setNotice("");}}>Modder · Mật khẩu</button>
           </div>
           <p className="muted" style={{fontSize:13,marginTop:-4,marginBottom:12}}>Quên mật khẩu? <a href="/reset-key" target="_blank" rel="noopener">Gửi yêu cầu khôi phục</a></p>
@@ -1324,6 +1354,16 @@ export default function Dashboard() {
                 <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
               </>}
               <p className="tiny muted">Device ID, Gmail và SSH Public Key phải khớp yêu cầu đăng nhập. Thiết bị hoặc khóa bị thu hồi sẽ bị từ chối.</p>
+            </> : loginMode === "email" ? <>
+              <label>Email hoặc Username Modder
+                <input type="text" value={email} onChange={e=>{setEmail(e.target.value);setLoginOtpRequestId("");setLoginOtpCode("");}} placeholder="email hoặc username" autoComplete="username" required/>
+              </label>
+              {loginOtpRequestId && <>
+                <label>Mã đăng nhập 12 ký tự
+                  <input type="text" value={loginOtpCode} onChange={e=>setLoginOtpCode(e.target.value.slice(0,12))} maxLength={12} autoComplete="one-time-code" placeholder="Nhập mã trong email" required/>
+                </label>
+                <button type="button" className="plain" disabled={busy} onClick={()=>{setLoginOtpRequestId("");setLoginOtpCode("");setNotice("");}}>Yêu cầu mã mới</button>
+              </>}
             </> : <>
               <label>Email hoặc Username Modder
                 <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
@@ -1333,8 +1373,8 @@ export default function Dashboard() {
               </label>
             </>}
             {error && <p className="error">{error}</p>}
-            <button className="primary full" disabled={busy || (loginMode==="device" && !!deviceRequestId && deviceCode.length!==12)}>
-              {busy?"Đang xác thực...":loginMode==="device"?(deviceRequestId?"Xác minh Device ID + SSH Key":"Gửi mã xác minh Gmail"):"Đăng nhập Modder"}
+            <button className="primary full" disabled={busy || (loginMode==="device" && !!deviceRequestId && deviceCode.length!==12) || (loginMode==="email" && !!loginOtpRequestId && loginOtpCode.length!==12)}>
+              {busy?"Đang xác thực...":loginMode==="device"?(deviceRequestId?"Xác minh Device ID + SSH Key":"Gửi mã xác minh Gmail"):loginMode==="email"?(loginOtpRequestId?"Xác minh mã đăng nhập":"Gửi mã đăng nhập 12 ký tự"):"Đăng nhập Modder"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
