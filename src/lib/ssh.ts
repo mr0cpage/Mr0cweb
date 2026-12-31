@@ -20,7 +20,7 @@ function encodeSshString(value: Buffer): Buffer {
 }
 
 export function parseEd25519PublicKey(value: string): { normalized: string; blob: Buffer; fingerprint: string } | null {
-  const parts = value.trim().split(/\\s+/);
+  const parts = value.trim().split(/\s+/);
   if (parts.length < 2 || parts[0] !== "ssh-ed25519") return null;
   let blob: Buffer;
   try { blob = Buffer.from(parts[1], "base64"); } catch { return null; }
@@ -39,9 +39,9 @@ function decodeSignatureFile(encoded: string): Buffer {
   const text = outer.toString("utf8");
   if (text.startsWith("-----BEGIN SSH SIGNATURE-----")) {
     const body = text
-      .replace(/^-----BEGIN SSH SIGNATURE-----\\s*/, "")
-      .replace(/\\s*-----END SSH SIGNATURE-----\\s*$/, "")
-      .replace(/\\s+/g, "");
+      .replace(/^-----BEGIN SSH SIGNATURE-----\s*/, "")
+      .replace(/\s*-----END SSH SIGNATURE-----\s*$/, "")
+      .replace(/\s+/g, "");
     return Buffer.from(body, "base64");
   }
   return outer;
