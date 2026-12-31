@@ -11,16 +11,16 @@ const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const lower = "abcdefghijklmnopqrstuvwxyz";
 const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const digits = "0123456789";
-const symbols = "@!#₫%^&*+-=?";
-const all = lower + upper + digits + symbols;
+const symbols = Array.from("-!*@&^÷<₫");
+const all = [...lower, ...upper, ...digits, ...symbols];
 const makeCode = () => {
   const chars = [
     lower[randomInt(lower.length)],
     upper[randomInt(upper.length)],
     digits[randomInt(digits.length)],
-    Array.from(symbols)[randomInt(Array.from(symbols).length)],
+    symbols[randomInt(symbols.length)],
   ];
-  while (chars.length < 12) chars.push(Array.from(all)[randomInt(Array.from(all).length)]);
+  while (chars.length < 12) chars.push(all[randomInt(all.length)]);
   for (let i = chars.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   const code = makeCode();
+  const htmlCode = code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
   const { data: row, error: insertError } = await db.from("manager_email_login_otps").insert({
     user_id: user.id,
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
       to: rootEmail,
       subject: "MR0C Manager — mã đăng nhập 12 ký tự",
       text: `Có yêu cầu đăng nhập tài khoản ${status.username} (${status.role}).\n\nMã xác minh: ${code}\n\nMã có hiệu lực trong 5 phút và chỉ dùng một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:14px"><h2>MR0C Manager</h2><p>Yêu cầu đăng nhập tài khoản <b>${status.username}</b> · ${status.role}</p><p>Mã xác minh 12 ký tự:</p><div style="font-size:25px;font-weight:700;letter-spacing:3px;padding:18px 12px;background:#f3f4f6;border-radius:8px;text-align:center;word-break:break-all">${code}</div><p>Mã hết hạn sau 5 phút và chỉ sử dụng một lần.</p><p style="color:#666;font-size:13px">Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #ddd;border-radius:14px"><h2>MR0C Manager</h2><p>Yêu cầu đăng nhập tài khoản <b>${status.username}</b> · ${status.role}</p><p>Mã xác minh 12 ký tự:</p><div style="font-size:25px;font-weight:700;letter-spacing:3px;padding:18px 12px;background:#f3f4f6;border-radius:8px;text-align:center;word-break:break-all">${htmlCode}</div><p>Mã hết hạn sau 5 phút và chỉ sử dụng một lần.</p><p style="color:#666;font-size:13px">Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này.</p></div>`,
     });
   } catch (error) {
     await db.from("manager_email_login_otps").delete().eq("id", row.id);
