@@ -1,7 +1,11 @@
 ================================================================================
 MR0C LICENSE MANAGER — AI / DEVELOPER INTEGRATION GUIDE
-Version: 2.0
+Version: 2.1
 ================================================================================
+
+NEW INTEGRATIONS: use the v2 challenge/session protocol documented in
+AI_LICENSE_V2_INTEGRATION.txt. The v1 endpoint below remains available only
+for backward compatibility with existing products.
 
 This document is intended to be given to an AI assistant (Grok, Claude, ChatGPT,
 Cursor, etc.) or a human developer who needs to integrate license validation
