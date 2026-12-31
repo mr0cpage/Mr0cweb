@@ -1,8 +1,10 @@
 node_modules
 .next
 out
-.env
-.env.local
 .vercel
 *.log
 .DS_Store
+
+# Local and deployment environment files must never be committed.
+.env*
+!.env.example

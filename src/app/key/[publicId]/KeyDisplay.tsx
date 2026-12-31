@@ -1,18 +1,106 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
-  licenseKey: string;
-  revoked: boolean;
-  expired: boolean;
+  publicId: string;
 };
 
-export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
+const TERMINAL_CODES = new Set(["revoked", "expired", "missing_key", "missing_link", "invalid_attempt"]);
+
+export default function KeyDisplay({ publicId }: Props) {
+  const [licenseKey, setLicenseKey] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [gateMessage, setGateMessage] = useState("");
+  const [needsOpenLink, setNeedsOpenLink] = useState(false);
+  const checkingRef = useRef(false);
+  const stoppedRef = useRef(false);
+  const pollRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    stoppedRef.current = false;
+    checkingRef.current = false;
+
+    const stopPolling = () => {
+      stoppedRef.current = true;
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+
+    const checkUnlock = async () => {
+      if (checkingRef.current || stoppedRef.current) return;
+      checkingRef.current = true;
+      try {
+        const response = await fetch(`/api/key/${encodeURIComponent(publicId)}/unlock`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.ok === true && typeof data.key === "string" && !data.revoked && !data.expired) {
+          setLicenseKey(data.key);
+          setRevoked(false);
+          setExpired(false);
+          setNeedsOpenLink(false);
+          setGateMessage("");
+          stopPolling();
+          return;
+        }
+
+        const code = typeof data.code === "string" ? data.code : "";
+        if (code === "revoked") {
+          setRevoked(true);
+          setExpired(false);
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Key đã bị khóa.");
+          stopPolling();
+          return;
+        }
+        if (code === "expired") {
+          setRevoked(false);
+          setExpired(true);
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Key đã hết hạn.");
+          stopPolling();
+          return;
+        }
+        if (TERMINAL_CODES.has(code)) {
+          setNeedsOpenLink(false);
+          setGateMessage(data.message || "Liên kết Get Key không còn hợp lệ.");
+          stopPolling();
+          return;
+        }
+
+        setNeedsOpenLink(code === "not_opened");
+        setGateMessage(code === "not_opened"
+          ? "Nhấn nút bên dưới để mở Link4m. Thời gian chờ sẽ bắt đầu sau khi bạn mở liên kết này."
+          : code === "wait"
+            ? "Đang xác minh lượt mở Link4m..."
+            : data.message || "Chưa xác minh được lượt Get Key.");
+      } catch {
+        setGateMessage("Không thể kết nối máy chủ để xác minh.");
+      } finally {
+        checkingRef.current = false;
+      }
+    };
+
+    void checkUnlock();
+    pollRef.current = window.setInterval(() => {
+      void checkUnlock();
+    }, 3000);
+
+    return () => {
+      stopPolling();
+    };
+  }, [publicId]);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
   async function handleCopy() {
+    if (!licenseKey) return;
     setCopyFailed(false);
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -58,12 +146,28 @@ export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
           <div className="status-banner">{revoked ? "KEY ĐÃ BỊ KHÓA" : "KEY ĐÃ HẾT HẠN"}</div>
         )}
 
-        <div className="key-row">
-          <code className="key-text">{licenseKey}</code>
-          <button type="button" className="copy-btn" onClick={handleCopy}>
-            {copied ? "Đã copy" : "Copy"}
-          </button>
-        </div>
+        {licenseKey ? (
+          <div className="key-row">
+            <code className="key-text">{licenseKey}</code>
+            <button type="button" className="copy-btn" onClick={handleCopy}>
+              {copied ? "Đã copy" : "Copy"}
+            </button>
+          </div>
+        ) : (
+          <div className="gate-box">
+            <p className="gate-message">{gateMessage || "Đang xác minh lượt Get Key..."}</p>
+            {needsOpenLink && (
+              <a
+                className="open-link-btn"
+                href={`/api/key/${encodeURIComponent(publicId)}/go`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                MỞ LINK4M
+              </a>
+            )}
+          </div>
+        )}
 
         <div className="toast-slot">
           {copied && <div className="toast">KEY COPIED!</div>}
@@ -173,6 +277,32 @@ export default function KeyDisplay({ licenseKey, revoked, expired }: Props) {
           letter-spacing: 0.5px;
         }
 
+        .gate-box {
+          width: 100%;
+          margin-top: 8px;
+          padding: 16px;
+          border-radius: 14px;
+          border: 1px solid rgba(255, 143, 154, 0.4);
+          background: rgba(6, 10, 18, 0.7);
+        }
+        .gate-message { margin: 0; color: #ff8f9a; font-size: 13px; font-weight: 700; }
+        .open-link-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          margin-top: 14px;
+          min-height: 44px;
+          padding: 0 22px;
+          border-radius: 10px;
+          color: #06110e;
+          background: linear-gradient(90deg, #5eead4, #a78bfa);
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: 0.8px;
+          text-decoration: none;
+          box-shadow: 0 0 18px rgba(94, 234, 212, 0.18);
+        }
+        .open-link-btn:active { transform: scale(0.97); }
         .key-row {
           width: 100%;
           display: flex;

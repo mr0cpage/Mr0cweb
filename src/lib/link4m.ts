@@ -4,6 +4,24 @@
 
 const LINK4M_ENDPOINT = "https://link4m.co/api-shorten/v2";
 const REQUEST_TIMEOUT_MS = 10_000;
+const LINK4M_ALLOWED_DOMAINS = ["link4m.com", "link4m.co", "link4m.org", "link4m.net"] as const;
+
+export function isAllowedLink4mUrl(raw: string, requireHttps = true): boolean {
+  let target: URL;
+  try {
+    target = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (target.username || target.password) return false;
+  if (requireHttps) {
+    if (target.protocol !== "https:") return false;
+  } else if (target.protocol !== "https:" && target.protocol !== "http:") {
+    return false;
+  }
+  const host = target.hostname.toLowerCase();
+  return LINK4M_ALLOWED_DOMAINS.some((domain) => host === domain || host.endsWith("." + domain));
+}
 
 export type Link4mResult =
   | { ok: true; shortUrl: string }

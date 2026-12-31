@@ -1,0 +1,161 @@
+MR0C SV KEY — SECURE LICENSE SESSION V2
+=======================================
+
+This protocol is additive. The existing POST /api/license/validate endpoint remains available for older integrations. New integrations should use the v2 flow below.
+
+BASE URL
+--------
+Production: https://svmanager.indevs.in
+The product_id must be the exact Product ID configured in MR0C Manager. Do not guess or substitute product IDs.
+
+SECURITY FLOW
+-------------
+1. Request a short-lived challenge.
+2. Prove possession of the license key using HMAC-SHA256.
+3. The server checks the license, product, expiry, device binding and global device ban.
+4. The server issues a short-lived session token and a per-session signing key.
+5. The client sends signed heartbeats. The server checks the session and re-checks the current license/device/product state.
+6. The session expires after five minutes without a valid heartbeat. The recommended heartbeat interval is 90 seconds.
+
+1. CREATE CHALLENGE
+-------------------
+POST /api/license/v2/challenge
+Content-Type: application/json
+
+{
+  "key": "USER_LICENSE_KEY",
+  "product_id": "EXACT_PRODUCT_ID",
+  "device_id": "STABLE_DEVICE_ID"
+}
+
+Success response:
+
+{
+  "valid": true,
+  "challenge_id": "UUID",
+  "challenge": "BASE64URL_RANDOM_VALUE",
+  "expires_at": "SERVER_TIMESTAMP",
+  "server_time_ms": 0
+}
+
+The challenge expires after 90 seconds and is single-use.
+
+2. PROVE THE KEY AND ISSUE A SESSION
+------------------------------------
+The client computes:
+
+message =
+  "MR0C-LICENSE-CHALLENGE-V1\n" +
+  challenge + "\n" +
+  product_id + "\n" +
+  device_id
+
+proof = BASE64URL(HMAC-SHA256(key, UTF8(message)))
+
+Then send:
+
+POST /api/license/v2/validate
+Content-Type: application/json
+
+{
+  "key": "USER_LICENSE_KEY",
+  "product_id": "EXACT_PRODUCT_ID",
+  "device_id": "STABLE_DEVICE_ID",
+  "device_name": "OPTIONAL_DEVICE_NAME",
+  "challenge_id": "UUID_FROM_STEP_1",
+  "challenge": "CHALLENGE_FROM_STEP_1",
+  "proof": "BASE64URL_HMAC_PROOF"
+}
+
+On success the server returns the existing license fields plus:
+
+{
+  "valid": true,
+  "session_token": "BASE64URL_SESSION_TOKEN",
+  "session_key": "BASE64URL_PER_SESSION_SIGNING_KEY",
+  "session_expires_at": "SERVER_TIMESTAMP",
+  "heartbeat_interval_seconds": 90,
+  "server_time_ms": 0,
+  "signature": "BASE64URL_HMAC_SIGNATURE"
+}
+
+Validate-response signature canonical message:
+
+"MR0C-LICENSE-VALIDATE-RESPONSE-V1\n" +
+session_token + "\n" +
+session_expires_at + "\n" +
+(expires_at or empty string) + "\n" +
+product_id + "\n" +
+device_id
+
+signature = BASE64URL(HMAC-SHA256(session_key, UTF8(canonical_message)))
+
+The client must verify the signature and valid=true before unlocking protected functionality. Keep session_token and session_key in memory where possible. Never treat a malformed response or failed signature as success.
+
+3. HEARTBEAT
+------------
+Every 90 seconds, create a fresh random nonce (at least 16 random bytes encoded as Base64URL) and timestamp_ms using the server_time_ms offset returned by the server.
+
+message =
+  "MR0C-LICENSE-HEARTBEAT-V1\n" +
+  "POST\n" +
+  "/api/license/v2/heartbeat\n" +
+  timestamp_ms + "\n" +
+  nonce
+
+signature = BASE64URL(HMAC-SHA256(session_key, UTF8(message)))
+
+POST /api/license/v2/heartbeat
+Content-Type: application/json
+
+{
+  "session_token": "SESSION_TOKEN",
+  "timestamp_ms": 0,
+  "nonce": "FRESH_BASE64URL_NONCE",
+  "signature": "BASE64URL_HMAC_SIGNATURE"
+}
+
+Success response:
+
+{
+  "valid": true,
+  "session_expires_at": "SERVER_TIMESTAMP",
+  "heartbeat_interval_seconds": 90,
+  "server_time_ms": 0,
+  "signature": "BASE64URL_HMAC_SIGNATURE"
+}
+
+Heartbeat-response signature canonical message:
+
+"MR0C-LICENSE-HEARTBEAT-RESPONSE-V1\n" +
+session_expires_at + "\n" +
+server_time_ms
+
+The server rejects reused nonces, invalid HMAC signatures, expired sessions, revoked keys/devices, disabled products, global device bans and expired licenses. A valid heartbeat extends the session by up to five minutes, never beyond the license expiry.
+
+ERROR HANDLING
+--------------
+- challenge_invalid / challenge_replayed: request a fresh challenge.
+- challenge_proof_invalid: reject activation.
+- invalid_signature: reject heartbeat.
+- replay_detected: generate a new nonce and retry only after checking the response.
+- session_expired / revoked / device_revoked / device_banned / expired / product_disabled: stop protected functionality and require fresh activation where appropriate.
+- rate_limited: wait for Retry-After.
+- server_error: fail closed; do not invent a valid response.
+
+IMPLEMENTATION RULES
+--------------------
+- Use the existing stable device_id and exact configured product_id.
+- Keep the license key in the JSON request body, never in a URL or query string.
+- Use HTTPS only.
+- Do not embed SUPABASE_SERVICE_ROLE_KEY or any server master key in the client.
+- Do not use a fixed client-side master key.
+- SHA-256 is used for server-side token/challenge hashes. HMAC-SHA256 authenticates challenge proofs, heartbeat requests and responses.
+- Base64URL is the transport encoding for random values and signatures.
+- TLS provides transport encryption. Do not replace it with a home-made XOR keystream; XOR stream encryption without a secure authenticated construction is not a safe substitute.
+- The server is authoritative for license validity, product entitlement, device limits and expiry.
+- This v2 flow does not require a persistent WebSocket. Vercel serverless uses short HTTP heartbeat requests instead.
+- Existing v1 clients can continue using /api/license/validate until they are migrated to v2.
+
+END
+===

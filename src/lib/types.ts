@@ -40,6 +40,8 @@ export type LicenseKey = {
   created_at: string;
   created_by?: string | null;
   notes?: string | null;
+  key_type?: "standard" | "giveaway";
+  key_label?: "NORMAL" | "VIP" | "TEST" | "BETA" | "TRANSFER" | "KEYGIVE";
   products?: Product[];
   product_ids?: string[];
   devices_used?: number;

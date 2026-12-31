@@ -7,11 +7,28 @@ import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
 import GetkeyCustomPanel from "@/components/GetkeyCustomPanel";
+import ResetKeyCenter from "@/components/ResetKeyCenter";
+import WorkspaceHub from "@/components/WorkspaceHub";
+import GlobalCommandPalette from "@/components/GlobalCommandPalette";
+import InternalHub from "@/components/InternalHub";
+import InternalMessageToast from "@/components/InternalMessageToast";
+import SupportHub from "@/components/SupportHub";
+import FeatureCenter from "@/components/FeatureCenter";
+import EcosystemCenter from "@/components/EcosystemCenter";
+import GovernanceCenter from "@/components/GovernanceCenter";
+import PluginMarketplace from "@/components/PluginMarketplace";
+import DatabaseExplorer from "@/components/DatabaseExplorer";
+import NewsBoard from "@/components/NewsBoard";
+import OwnerManager from "@/components/OwnerManager";
+import ManagerExpansion from "@/components/ManagerExpansion";
+import ManagerPlatformStudio from "@/components/ManagerPlatformStudio";
+import FeatureSuite from "@/components/FeatureSuite";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
 } from "@/lib/integrationPrompt";
 import {
+  Sparkles,
   KeyRound,
   Plus,
   Search,
@@ -35,9 +52,11 @@ import {
   Power,
   ShieldOff,
   Link2,
+  Users,
+  Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "getkey-custom" | "admin";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "getkey-custom" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform" | "featureSuite";
 
 type DeviceRow = {
   id: string;
@@ -47,6 +66,7 @@ type DeviceRow = {
   first_seen_at: string;
   last_seen_at: string;
   revoked: boolean;
+  banned: boolean;
   revoked_at: string | null;
   license_key: string | null;
   license_status: string | null;
@@ -93,25 +113,41 @@ export default function Dashboard() {
   const [session, setSession] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
+  const [giveawayKeys, setGiveawayKeys] = useState<LicenseKey[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
+  const [loginOtpRequestId, setLoginOtpRequestId] = useState("");
+  const [loginOtpCode, setLoginOtpCode] = useState("");
   const [password, setPassword] = useState("");
-  const [loginMode, setLoginMode] = useState<"device" | "password">("device");
-  const [deviceRole, setDeviceRole] = useState<"server" | "owner">("server");
+  const [loginMode, setLoginMode] = useState<"ssh"|"device"|"password"|"email">("device");
+  const [sshRole, setSshRole] = useState<"server"|"owner">("server");
+  const [sshUsername, setSshUsername] = useState("");
+  const [sshLoginCode, setSshLoginCode] = useState("");
+  const [sshPublicKey, setSshPublicKey] = useState("");
+  const [sshLoginPending, setSshLoginPending] = useState(false);
+  const [ownerSshStep, setOwnerSshStep] = useState(false);
+  const [deviceRole, setDeviceRole] = useState<"server"|"owner">("server");
   const [deviceUsername, setDeviceUsername] = useState("");
   const [deviceEmail, setDeviceEmail] = useState("");
   const [deviceId, setDeviceId] = useState("");
   const [issuedDeviceCode, setIssuedDeviceCode] = useState("");
   const [deviceCode, setDeviceCode] = useState("");
   const [deviceRequestId, setDeviceRequestId] = useState("");
-  const [sshPublicKey, setSshPublicKey] = useState("");
-  const [sshLoginPending, setSshLoginPending] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [tab, setTab] = useState<Tab>("keys");
+  const [managementTab, setManagementTab] = useState("maintenance");
+  const [hubInitialSection, setHubInitialSection] = useState("gifts");
+  const [openIdentityProfile, setOpenIdentityProfile] = useState(false);
+  const [access, setAccess] = useState<{isOwner:boolean;role:string;permissions:string[]}|null>(null);
+  const isOwner = access?.isOwner === true;
+  const isOwnerAccount = access?.role === "manager_owner";
+  const canManageModders = isOwner || isOwnerAccount;
+  const impliedPermissions: Record<string,string> = { "keys.view":"keys.manage", "products.view":"products.manage", "devices.view":"devices.manage", "getkey.view":"getkey.manage", "shortlinks.view":"shortlinks.manage" };
+  const hasPermission = (permission:string) => isOwner || !!access?.permissions.includes(permission) || (!!impliedPermissions[permission] && !!access?.permissions.includes(impliedPermissions[permission]));
   const [showCreate, setShowCreate] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,6 +161,16 @@ export default function Dashboard() {
   const [seconds, setSeconds] = useState("0");
   const [permanent, setPermanent] = useState(false);
   const [deviceLimit, setDeviceLimit] = useState("1");
+  const [newKeyLabel, setNewKeyLabel] = useState("NORMAL");
+  const [giveawayProduct, setGiveawayProduct] = useState("");
+  const [giveawayQuantity, setGiveawayQuantity] = useState("1");
+  const [giveawayDays, setGiveawayDays] = useState("7");
+  const [giveawayHours, setGiveawayHours] = useState("0");
+  const [giveawayMinutes, setGiveawayMinutes] = useState("0");
+  const [giveawaySeconds, setGiveawaySeconds] = useState("0");
+  const [giveawayDeviceLimit, setGiveawayDeviceLimit] = useState("1");
+  const [giveawayPermanent, setGiveawayPermanent] = useState(false);
+  const [transferTargets, setTransferTargets] = useState<Record<string, string>>({});
 
   // Product form
   const [prodName, setProdName] = useState("");
@@ -133,6 +179,11 @@ export default function Dashboard() {
   const [prodVersion, setProdVersion] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [productStatusFilter, setProductStatusFilter] = useState("all");
+  const [apiProduct, setApiProduct] = useState<Product | null>(null);
+  const [apiLinks, setApiLinks] = useState<any[]>([]);
+  const [apiToken, setApiToken] = useState("");
+  const [apiLink, setApiLink] = useState("");
+  const [apiBusy, setApiBusy] = useState(false);
 
   // Quản lý thiết bị
   const [devices, setDevices] = useState<DeviceRow[]>([]);
@@ -159,10 +210,10 @@ export default function Dashboard() {
   const [genResults, setGenResults] = useState<GenerateResult[]>([]);
   const [genWarning, setGenWarning] = useState("");
 
-  // Bulk delete (Danh sách giấy phép tab)
+  // Bulk delete (Danh sách Key tab)
   const [selectedKeyIds, setSelectedKeyIds] = useState<Set<string>>(new Set());
 
-  // Tạo giấy phép hàng loạt
+  // Tạo Key hàng loạt
   const [bulkQuantity, setBulkQuantity] = useState("10");
   const [bulkProducts, setBulkProducts] = useState<string[]>([]);
   const [bulkDeviceLimit, setBulkDeviceLimit] = useState("1");
@@ -198,27 +249,50 @@ export default function Dashboard() {
     });
     return () => subscription.unsubscribe();
   }, [supabase]);
+
   useEffect(() => {
     const authRole = (session as any)?.user?.app_metadata?.role;
-    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending) return;
+    if (!session || (authRole !== "admin" && authRole !== "admin_owner") || sshLoginPending || ownerSshStep) return;
     let active = true;
     let loggingOut = false;
     const checkSshSession = async () => {
       try {
         const response = await fetch("/api/auth/ssh/status", { cache: "no-store" });
-        if (!response.ok && active && !loggingOut && (response.status === 401 || response.status === 403)) {
-          loggingOut = true;
+        if (!response.ok && active && !loggingOut) {
           const data = await response.json().catch(() => ({}));
-          setError(data.error || "Phiên SSH đã bị thu hồi.");
-          await supabase.auth.signOut();
-          if (active) { setSession(null); setKeys([]); setProducts([]); }
+          if (response.status === 401 || response.status === 403) {
+            loggingOut = true;
+            setError(data.error || "Bạn đang log lậu. Phiên SSH đã bị thu hồi.");
+            await supabase.auth.signOut();
+            if (active) {
+              setSession(null);
+              setAccess(null);
+              setKeys([]);
+              setProducts([]);
+            }
+          }
         }
       } catch {}
     };
     void checkSshSession();
     const timer = window.setInterval(() => { void checkSshSession(); }, 2000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [session, supabase, sshLoginPending]);
+  }, [session, supabase, sshLoginPending, ownerSshStep]);
+
+  useEffect(() => {
+    if (!session) { setAccess(null); return; }
+    if (ownerSshStep) return; // Owner has a password session but has not completed SSH yet.
+    let active = true;
+    fetch("/api/internal/access").then(async res => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tải được quyền tài khoản.");
+      if (active) {
+        setAccess({ isOwner: data.isOwner === true, role: data.role || (data.isOwner ? "owner" : "subadmin"), permissions: data.permissions || [] });
+        if (data.isOwner !== true && !(data.permissions || []).includes("keys.view") && !(data.permissions || []).includes("keys.manage")) setTab((data.permissions || []).includes("modders.manage") ? "modders" : "internal");
+      }
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Không tải được quyền."); });
+    return () => { active = false; };
+  }, [session, ownerSshStep]);
 
   const loadKeys = useCallback(async () => {
     const params = new URLSearchParams();
@@ -228,7 +302,7 @@ export default function Dashboard() {
     const res = await fetch("/api/keys?" + params.toString());
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || "Không tải được license keys.");
+      setError(data.error || "Không tải được Key.");
       return;
     }
     const nextKeys: LicenseKey[] = data.keys || [];
@@ -245,6 +319,19 @@ export default function Dashboard() {
     });
   }, [statusFilter, productFilter, query]);
 
+  const loadGiveawayKeys = useCallback(async () => {
+    const res = await fetch("/api/keys?type=giveaway");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { flash(data.error || "Không tải được Keygive.", true); return; }
+    setGiveawayKeys(data.keys || []);
+  }, []);
+
+  useEffect(() => {
+    if (session && tab === "admin" && managementTab === "keygive") {
+      void loadGiveawayKeys();
+    }
+  }, [session, tab, managementTab, loadGiveawayKeys]);
+
   const loadProducts = useCallback(async () => {
     const params = new URLSearchParams();
     if (productQuery.trim()) params.set("q", productQuery.trim());
@@ -257,6 +344,56 @@ export default function Dashboard() {
     }
     setProducts(data.products || []);
   }, [productQuery, productStatusFilter]);
+
+  async function openProductApi(product: Product) {
+    setApiProduct(product); setApiToken(""); setApiLink(""); setApiLinks([]); setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(product.id) + "/api-link", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tải được API sản phẩm.");
+      setApiLinks(data.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không tải được API sản phẩm.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function createProductApi(rotate = false) {
+    if (!apiProduct) return;
+    if (rotate && !confirm("Tạo API Link mới sẽ thu hồi API Link đang hoạt động. Tiếp tục?")) return;
+    setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rotate ? { rotate: true } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không tạo được API Link.");
+      setApiToken(data.token || ""); setApiLink(data.api_link || "");
+      flash("Đã tạo API Link cho " + apiProduct.name + ".");
+      const refreshed = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { cache: "no-store" });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok) setApiLinks(refreshedData.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không tạo được API Link.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function revokeProductApi() {
+    if (!apiProduct || !confirm("Thu hồi API Link đang hoạt động của sản phẩm này?")) return;
+    setApiBusy(true);
+    try {
+      const res = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Không thu hồi được API Link.");
+      setApiToken(""); setApiLink(""); flash("Đã thu hồi " + (data.revoked || 0) + " API Link.");
+      const refreshed = await fetch("/api/products/" + encodeURIComponent(apiProduct.id) + "/api-link", { cache: "no-store" });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok) setApiLinks(refreshedData.links || []);
+    } catch (err) { flash(err instanceof Error ? err.message : "Không thu hồi được API Link.", true); }
+    finally { setApiBusy(false); }
+  }
+
+  async function copyApiValue(value: string) {
+    try { await navigator.clipboard.writeText(value); flash("Đã sao chép."); }
+    catch { window.prompt("Sao chép nội dung này:", value); }
+  }
 
   const loadDevices = useCallback(async () => {
     const params = new URLSearchParams();
@@ -272,11 +409,11 @@ export default function Dashboard() {
   }, [deviceQuery, deviceProductFilter]);
 
   useEffect(() => {
-    if (session) {
-      loadKeys();
-      loadProducts();
+    if (session && access) {
+      if (hasPermission("keys.view")) loadKeys();
+      if (hasPermission("products.view")) loadProducts();
     }
-  }, [session, loadKeys, loadProducts]);
+  }, [session, access, loadKeys, loadProducts]);
 
   const loadShortlinks = useCallback(async () => {
     const params = new URLSearchParams();
@@ -474,11 +611,71 @@ export default function Dashboard() {
     }, 5000);
   }
 
+  // Owner step 2: verify the SSH login code against the password session, then leave the gate.
+  async function completeOwnerSsh(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data: { session: current } } = await supabase.auth.getSession();
+      if (!current?.access_token) throw new Error("Phiên mật khẩu đã hết hạn. Đăng nhập lại.");
+      const response = await fetch("/api/auth/ssh/complete", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grant_token: sshLoginCode.trim(), access_token: current.access_token }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Mã SSH không hợp lệ.");
+      setOwnerSshStep(false);
+      setSshLoginCode("");
+      setNotice("Đăng nhập Owner thành công.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không xác minh được SSH.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOwnerSsh() {
+    await supabase.auth.signOut();
+    setOwnerSshStep(false);
+    setSshLoginCode("");
+    setError("");
+  }
+
   async function login(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      if (loginMode === "password") {
+      if (loginMode === "email") {
+        if (!loginOtpRequestId) {
+          const response = await fetch("/api/auth/email-otp/request", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: email.trim() })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "Không gửi được mã đăng nhập.");
+          setLoginOtpRequestId(data.request_id || "");
+          setNotice("Đã gửi mã đăng nhập 12 ký tự đến email tài khoản. Mã có hiệu lực trong 5 phút.");
+          return;
+        }
+        const response = await fetch("/api/auth/email-otp/verify", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ request_id: loginOtpRequestId, code: loginOtpCode })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Mã đăng nhập không hợp lệ.");
+        const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: data.token_hash, type: "magiclink"
+        });
+        if (verifyError) throw verifyError;
+        const role = String(verified.user?.app_metadata?.role || "");
+        if (role !== "admin_sub") {
+          await supabase.auth.signOut();
+          throw new Error("Email + mã hiện áp dụng cho tài khoản Modder. Server Owner dùng Device ID + SSH Key.");
+        }
+        setLoginOtpRequestId("");
+        setLoginOtpCode("");
+      } else if (loginMode === "password") {
         const loginValue = email.trim();
         const loginEmail = loginValue.includes("@") ? loginValue : loginValue.toLowerCase() + "@accounts.mroc.internal";
         const { data: passwordSession, error: authError } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
@@ -568,6 +765,7 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         product_ids: selectedProducts,
+        key_label: newKeyLabel,
         device_limit: Number(deviceLimit),
         permanent,
         days: permanent ? 0 : Number(days),
@@ -589,9 +787,86 @@ export default function Dashboard() {
       setSeconds("0");
       setPermanent(false);
       setDeviceLimit("1");
+      setNewKeyLabel("NORMAL");
       await loadKeys();
     }
     setBusy(false);
+  }
+
+  async function createGiveaway(e: React.FormEvent) {
+    e.preventDefault();
+    if (!giveawayProduct) { flash("Hãy chọn sản phẩm áp dụng.", true); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key_type: "giveaway",
+          product_ids: [giveawayProduct],
+          quantity: Number(giveawayQuantity),
+          device_limit: Number(giveawayDeviceLimit),
+          permanent: giveawayPermanent,
+          days: giveawayPermanent ? 0 : Number(giveawayDays),
+          hours: giveawayPermanent ? 0 : Number(giveawayHours),
+          minutes: giveawayPermanent ? 0 : Number(giveawayMinutes),
+          seconds: giveawayPermanent ? 0 : Number(giveawaySeconds),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Tạo Keygive thất bại.", true); return; }
+      const count = (data.keys || []).length;
+      flash("Đã tạo " + count + " Keygive.");
+      setGiveawayQuantity("1");
+      await loadGiveawayKeys();
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi tạo Keygive.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setKeyLabel(item: LicenseKey, keyLabel: string) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-label", id: item.id, key_label: keyLabel }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Không đổi được nhãn Key.", true); return; }
+      flash("Đã cập nhật nhãn Key.");
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi cập nhật nhãn.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transferKey(item: LicenseKey) {
+    const target = transferTargets[item.id];
+    if (!target) { flash("Hãy chọn sản phẩm đích.", true); return; }
+    if (!confirm("Chuyển Key " + item.key + " sang sản phẩm đã chọn?")) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/keys/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ license_id: item.id, target_product_id: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) { flash(data.error || "Chuyển sản phẩm thất bại.", true); return; }
+      flash(data.message || "Đã chuyển sản phẩm.");
+      setTransferTargets((v) => ({ ...v, [item.id]: "" }));
+      await loadKeys();
+    } catch {
+      flash("Lỗi mạng khi chuyển sản phẩm.", true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function toggleKey(item: LicenseKey) {
@@ -609,6 +884,7 @@ export default function Dashboard() {
     else {
       flash(item.status === "active" ? "Đã khóa Key." : "Đã mở khóa Key.");
       await loadKeys();
+      if (item.key_type === "giveaway") await loadGiveawayKeys();
     }
     setBusy(false);
   }
@@ -766,8 +1042,8 @@ export default function Dashboard() {
   }
 
   async function revokeDevice(d: DeviceRow) {
-    if (!confirm(`Thu hồi thiết bị ${d.device_id}? Thiết bị này sẽ không thể xác thực License nữa.`))
-      return;
+    const action = d.banned ? "bỏ cấm" : "cấm";
+    if (!confirm(`${action === "cấm" ? "Cấm" : "Bỏ cấm"} thiết bị ${d.device_id} trên TOÀN BỘ sản phẩm và License?`)) return;
     setBusy(true);
     const res = await fetch("/api/devices/revoke", {
       method: "POST",
@@ -777,29 +1053,7 @@ export default function Dashboard() {
     const data = await res.json();
     if (!res.ok) flash(data.error, true);
     else {
-      flash("Đã thu hồi thiết bị.");
-      await loadDevices();
-    }
-    setBusy(false);
-  }
-
-  async function revokeAllDevicesOfLicense(d: DeviceRow) {
-    if (
-      !confirm(
-        `Thu hồi TẤT CẢ thiết bị của License ${d.license_key ?? d.license_id}?`
-      )
-    )
-      return;
-    setBusy(true);
-    const res = await fetch("/api/devices/revoke-all", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ license_id: d.license_id }),
-    });
-    const data = await res.json();
-    if (!res.ok) flash(data.error, true);
-    else {
-      flash(`Đã thu hồi ${data.revoked_count} thiết bị.`);
+      flash(data.banned ? "Đã cấm thiết bị trên toàn hệ thống." : "Đã bỏ cấm thiết bị trên toàn hệ thống.");
       await loadDevices();
     }
     setBusy(false);
@@ -833,10 +1087,10 @@ export default function Dashboard() {
     });
     const data = await res.json();
     if (!res.ok) {
-      flash(data.error || "Tạo License hàng loạt thất bại.", true);
+      flash(data.error || "Tạo Key hàng loạt thất bại.", true);
     } else {
       setBulkResult(data);
-      flash(`Đã tạo ${data.success_count} License (thất bại: ${data.failed_count}).`);
+      flash(`Đã tạo ${data.success_count} Key (thất bại: ${data.failed_count}).`);
       await loadKeys();
     }
     setBusy(false);
@@ -990,7 +1244,20 @@ export default function Dashboard() {
   }
 
   function navTo(t: Tab) {
-    setTab(t);
+    if (t === "admin" || t === "workspace" || t === "owners" || t === "plugins" || t === "database") { if (!isOwner) return; }
+    if (t === "ecosystem" && !access) return;
+    if ((t === "modders" || t === "subadmins") && !canManageModders) return;
+    if (t === "internal" && !hasPermission("chat.use")) return;
+    if (t === "support" && !hasPermission("support.manage")) return;
+    if (t === "news" && !isOwner && !hasPermission("news.manage")) return;
+    const needed: Partial<Record<Tab,string>> = { keys:"keys.view", products:"products.view", bulk:"keys.manage", devices:"devices.view", shortlinks:"shortlinks.view", getkey:"getkey.view", guide:"keys.view" };
+    if (needed[t] && !hasPermission(needed[t]!)) return;
+    if (t === "workspace") {
+      setManagementTab("workspace");
+      setTab("admin");
+    } else {
+      setTab(t);
+    }
     setSidebarOpen(false);
   }
 
@@ -1007,6 +1274,26 @@ export default function Dashboard() {
     );
   }
 
+  if (session && ownerSshStep) {
+    return (
+      <main className="login-shell">
+        <section className="login-card">
+          <div className="brand-icon"><KeyRound /></div>
+          <p className="eyebrow">MR0C SECURITY</p>
+          <h1>Xác thực SSH · Thiết bị quản trị</h1>
+          <p className="muted">Email OTP chỉ xác minh hộp thư. Mở Termux trên thiết bị đã đăng ký, hoàn tất xác minh SSH rồi nhập mã đăng nhập 8 số tại đây.</p>
+          <form className="stack" onSubmit={completeOwnerSsh}>
+            <input inputMode="numeric" maxLength={8} value={sshLoginCode} onChange={(e) => setSshLoginCode(e.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="00000000" autoComplete="one-time-code" required />
+            {error && <div style={{ color: "#fca5a5" }}>{error}</div>}
+            {notice && <div>{notice}</div>}
+            <button type="submit" className="primary" disabled={busy || sshLoginCode.length !== 8}>{busy ? "Đang xác minh..." : "Xác minh SSH"}</button>
+            <button type="button" className="plain" onClick={cancelOwnerSsh}>Hủy và đăng xuất</button>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   if (!session) {
     return (
       <main className="login-shell">
@@ -1014,9 +1301,10 @@ export default function Dashboard() {
           <div className="brand-icon"><KeyRound /></div>
           <p className="eyebrow">MR0C SECURITY</p>
           <h1>License Manager</h1>
-          <p className="muted">Tài khoản quản trị phải xác minh Device ID và SSH Public Key lấy từ Termux trước khi vào hệ thống.</p>
+          <p className="muted">Server Owner xác minh Device ID + SSH Key. Modder có thể đăng nhập bằng email và mã 12 ký tự hoặc mật khẩu.</p>
           <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
             <button type="button" className={loginMode==="device"?"primary":"plain"} onClick={()=>{setLoginMode("device");setError("");setNotice("");}}>Device ID + SSH Key</button>
+            <button type="button" className={loginMode==="email"?"primary":"plain"} onClick={()=>{setLoginMode("email");setLoginOtpRequestId("");setLoginOtpCode("");setError("");setNotice("");}}>Modder · Email + mã</button>
             <button type="button" className={loginMode==="password"?"primary":"plain"} onClick={()=>{setLoginMode("password");setError("");setNotice("");}}>Modder · Mật khẩu</button>
           </div>
           <p className="muted" style={{fontSize:13,marginTop:-4,marginBottom:12}}>Quên mật khẩu? <a href="/reset-key" target="_blank" rel="noopener">Gửi yêu cầu khôi phục</a></p>
@@ -1067,6 +1355,16 @@ export default function Dashboard() {
                 <button type="button" className="plain" disabled={busy} onClick={()=>{setDeviceRequestId("");setDeviceCode("");setNotice("");}}>Gửi mã mới</button>
               </>}
               <p className="tiny muted">Device ID, Gmail và SSH Public Key phải khớp yêu cầu đăng nhập. Thiết bị hoặc khóa bị thu hồi sẽ bị từ chối.</p>
+            </> : loginMode === "email" ? <>
+              <label>Email hoặc Username Modder
+                <input type="text" value={email} onChange={e=>{setEmail(e.target.value);setLoginOtpRequestId("");setLoginOtpCode("");}} placeholder="email hoặc username" autoComplete="username" required/>
+              </label>
+              {loginOtpRequestId && <>
+                <label>Mã đăng nhập 12 ký tự
+                  <input type="text" value={loginOtpCode} onChange={e=>setLoginOtpCode(e.target.value.slice(0,12))} maxLength={12} autoComplete="one-time-code" placeholder="Nhập mã trong email" required/>
+                </label>
+                <button type="button" className="plain" disabled={busy} onClick={()=>{setLoginOtpRequestId("");setLoginOtpCode("");setNotice("");}}>Yêu cầu mã mới</button>
+              </>}
             </> : <>
               <label>Email hoặc Username Modder
                 <input type="text" value={email} onChange={e=>setEmail(e.target.value)} placeholder="username" autoComplete="username" required/>
@@ -1076,8 +1374,8 @@ export default function Dashboard() {
               </label>
             </>}
             {error && <p className="error">{error}</p>}
-            <button className="primary full" disabled={busy || (loginMode==="device" && !!deviceRequestId && deviceCode.length!==12)}>
-              {busy?"Đang xác thực...":loginMode==="device"?(deviceRequestId?"Xác minh Device ID + SSH Key":"Gửi mã xác minh Gmail"):"Đăng nhập Modder"}
+            <button className="primary full" disabled={busy || (loginMode==="device" && !!deviceRequestId && deviceCode.length!==12) || (loginMode==="email" && !!loginOtpRequestId && loginOtpCode.length!==12)}>
+              {busy?"Đang xác thực...":loginMode==="device"?(deviceRequestId?"Xác minh Device ID + SSH Key":"Gửi mã xác minh Gmail"):loginMode==="email"?(loginOtpRequestId?"Xác minh mã đăng nhập":"Gửi mã đăng nhập 12 ký tự"):"Đăng nhập Modder"}
             </button>
           </form>
           <a href="/support" className="plain full" style={{textAlign:"center",textDecoration:"none"}}>Trung tâm hỗ trợ người dùng</a>
@@ -1114,13 +1412,17 @@ export default function Dashboard() {
         </div>
 
         <div className="side-label">KHÔNG GIAN LÀM VIỆC</div>
+        {access && <button type="button" className={"nav" + (tab === "ecosystem" ? " active" : "")} onClick={() => navTo("ecosystem")}><Sparkles size={17} /> MR0C Ecosystem</button>}
+        {hasPermission("keys.view") && (
         <button
           type="button"
           className={"nav" + (tab === "overview" || tab === "keys" ? " active" : "")}
           onClick={() => navTo("keys")}
         >
-          <Layers3 size={17} /> Danh sách giấy phép
+          <Layers3 size={17} /> Danh sách Key
         </button>
+        )}
+        {hasPermission("products.view") && (
         <button
           type="button"
           className={"nav" + (tab === "products" ? " active" : "")}
@@ -1128,13 +1430,17 @@ export default function Dashboard() {
         >
           <Package size={17} /> Sản phẩm
         </button>
+        )}
+        {hasPermission("keys.manage") && (
         <button
           type="button"
           className={"nav" + (tab === "bulk" ? " active" : "")}
           onClick={() => navTo("bulk")}
         >
-          <Layers3 size={17} /> Tạo giấy phép hàng loạt
+          <Layers3 size={17} /> Tạo Key hàng loạt
         </button>
+        )}
+        {hasPermission("devices.view") && (
         <button
           type="button"
           className={"nav" + (tab === "devices" ? " active" : "")}
@@ -1142,6 +1448,8 @@ export default function Dashboard() {
         >
           <Smartphone size={17} /> Quản lý thiết bị
         </button>
+        )}
+        {hasPermission("shortlinks.view") && (
         <button
           type="button"
           className={"nav" + (tab === "shortlinks" ? " active" : "")}
@@ -1149,6 +1457,8 @@ export default function Dashboard() {
         >
           <Link2 size={17} /> Quản lý liên kết rút gọn
         </button>
+        )}
+        {hasPermission("getkey.view") && (
         <button
           type="button"
           className={"nav" + (tab === "getkey" ? " active" : "")}
@@ -1156,6 +1466,8 @@ export default function Dashboard() {
         >
           <Link2 size={17} /> Quản lí link getkey
         </button>
+        )}
+        {isOwner && (
         <button
           type="button"
           className={"nav" + (tab === "getkey-custom" ? " active" : "")}
@@ -1163,13 +1475,51 @@ export default function Dashboard() {
         >
           <ShieldCheck size={17} /> Getkey Custom
         </button>
+        )}
+        {isOwner && (
+        <button
+          type="button"
+          className={"nav" + (tab === "expansion" ? " active" : "")}
+          onClick={() => navTo("expansion")}
+        >
+          <Sparkles size={17} /> Expansion Center
+        </button>
+        )}
+        {access && (
+        <button
+          type="button"
+          className={"nav" + (tab === "featureSuite" ? " active" : "")}
+          onClick={() => navTo("featureSuite")}
+        >
+          <Sparkles size={17} /> Feature Suite
+        </button>
+        )}
+        {access && <a className="nav" href="/ai" style={{ textDecoration: "none" }}><Sparkles size={17} /> MR0C AI Workspace</a>}
+        {isOwner && <a className="nav" href="/super-owner/ai-control" style={{ textDecoration: "none" }}><ShieldCheck size={17} /> AI Control Center</a>}
+        {isOwner && (
+        <button
+          type="button"
+          className={"nav" + (tab === "platform" ? " active" : "")}
+          onClick={() => navTo("platform")}
+        >
+          <Layers3 size={17} /> Platform Studio
+        </button>
+        )}
+        {isOwner && (
+          <a className="nav" href="/reset-key-settings" style={{ textDecoration: "none" }}>
+            <KeyRound size={17} /> Cấu hình email Reset Key
+          </a>
+        )}
+        {isOwner && (
         <button
           type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
-          <ShieldCheck size={17} /> Công cụ quản trị
+          <ShieldCheck size={17} /> Quản lý
         </button>
+        )}
+        {hasPermission("keys.view") && (
         <button
           type="button"
           className={"nav" + (tab === "guide" ? " active" : "")}
@@ -1177,7 +1527,26 @@ export default function Dashboard() {
         >
           <BookOpen size={17} /> Hướng dẫn tích hợp
         </button>
+        )}
 
+        {(isOwner || hasPermission("news.manage")) && (
+          <button type="button" className={"nav" + (tab === "news" ? " active" : "")} onClick={() => navTo("news")}>
+            <Newspaper size={17} /> Bảng tin MR0C
+          </button>
+        )}
+        {hasPermission("chat.use") && (
+          <button type="button" className={"nav" + (tab === "internal" ? " active" : "")} onClick={() => navTo("internal")}>
+            <Users size={17} /> Nhóm nội bộ
+          </button>
+        )}
+        {hasPermission("support.manage") && (
+          <button type="button" className={"nav" + (tab === "support" ? " active" : "")} onClick={() => navTo("support")}>
+            <Users size={17} /> Ticket Support
+          </button>
+        )}
+        <a className="nav" href="/support" style={{textDecoration:"none"}}><Users size={17}/> Web hỗ trợ công khai</a>
+        {isOwner && <button type="button" className={"nav" + (tab === "owners" ? " active" : "")} onClick={() => navTo("owners")}><ShieldCheck size={17} /> Quản lý Owner</button>}
+        {canManageModders && <button type="button" className={"nav" + (tab === "modders" ? " active" : "")} onClick={() => navTo("modders")}><Users size={17} /> Quản lý Modder</button>}
         <div className="side-bottom">
           <div className="secure">
             <ShieldCheck size={18} />
@@ -1193,12 +1562,44 @@ export default function Dashboard() {
         </div>
       </aside>
 
+      <GlobalCommandPalette onNavigate={navTo} />
+      {access && hasPermission("chat.use") && <InternalMessageToast onOpen={() => navTo("internal")} />}
       <section className="main">
         <header className="topbar">
           <div>
             <p className="eyebrow">
-              {tab === "admin"
-                ? "QUẢN TRỊ / TRUNG TÂM ĐIỀU KHIỂN"
+              {tab === "platform"
+                ? "MR0C / PLATFORM STUDIO"
+                : tab === "expansion"
+                ? "MR0C / EXPANSION CENTER"
+                : tab === "plugins"
+                ? "MR0C / PLUGIN MARKETPLACE"
+                : tab === "database"
+                ? "MR0C / DATABASE EXPLORER"
+                : tab === "governance"
+                ? "MR0C / GOVERNANCE CENTER"
+                : tab === "ecosystem"
+                ? "MR0C / CREATIVE ECOSYSTEM"
+                : tab === "news"
+                ? "MR0C COMMUNITY / BẢNG TIN"
+                : tab === "workspace"
+                ? "MR0C / WORKSPACE"
+                : tab === "featureSuite"
+                ? "MR0C / FEATURE SUITE"
+                : tab === "owners"
+                ? "QUẢN TRỊ / OWNER"
+                : tab === "modders"
+                ? "QUẢN TRỊ / MODDER"
+                : tab === "support"
+                ? "HỖ TRỢ / QUẢN LÝ TICKET"
+                : tab === "internal"
+                ? "NHÓM NỘI BỘ / CHAT RIÊNG"
+                : tab === "subadmins"
+                ? "QUẢN TRỊ / QUẢN LÝ CẤP DƯỚI"
+                : tab === "admin"
+                ? "QUẢN LÝ / TRUNG TÂM ĐIỀU KHIỂN"
+                : tab === "getkey-custom"
+                ? "GETKEY / CẤU HÌNH TÙY CHỈNH"
                 : tab === "getkey"
                 ? "GETKEY / KHO LIÊN KẾT"
                 : tab === "shortlinks"
@@ -1206,18 +1607,48 @@ export default function Dashboard() {
                 : tab === "products"
                 ? "DANH MỤC / SẢN PHẨM"
                 : tab === "bulk"
-                  ? "GIẤY PHÉP / TẠO HÀNG LOẠT"
+                  ? "KEY / TẠO HÀNG LOẠT"
                   : tab === "devices"
                     ? "THIẾT BỊ / QUẢN LÝ"
                     : tab === "guide"
                       ? "TÀI LIỆU / TÍCH HỢP"
-                      : "TỔNG QUAN / GIẤY PHÉP"}
+                      : "TỔNG QUAN / KEY"}
             </p>
             <h1>
-              {tab === "getkey-custom"
-                ? "Getkey Custom"
+              {tab === "platform"
+                ? "Developer, Content & Data Studio"
+                : tab === "expansion"
+                ? "Business & Operations Studio"
+                : tab === "plugins"
+                ? "Plugin Marketplace"
+                : tab === "database"
+                ? "Database Explorer"
+                : tab === "governance"
+                ? "Security & Operations Center"
+                : tab === "ecosystem"
+                ? "MR0C Creative Ecosystem"
+                : tab === "news"
+                ? "Bảng tin MR0C"
+                : tab === "workspace"
+                ? "Không gian làm việc"
+                : tab === "featureSuite"
+                ? "Bộ tính năng mở rộng"
+                : tab === "owners"
+                ? "Quản lý Owner"
+                : tab === "modders"
+                ? "Quản lý Modder"
+                : tab === "overview"
+                ? "Tổng quan hệ thống"
+                : tab === "support"
+                ? "Ticket Support"
+                : tab === "internal"
+                ? "Nhóm nội bộ"
+                : tab === "subadmins"
+                ? "Quản lý cấp dưới"
                 : tab === "admin"
-                ? "Trung tâm quản trị"
+                ? "Quản lý"
+                : tab === "getkey-custom"
+                ? "Getkey Custom"
                 : tab === "getkey"
                 ? "Quản lí link getkey"
                 : tab === "shortlinks"
@@ -1225,13 +1656,37 @@ export default function Dashboard() {
                 : tab === "products"
                 ? "Quản lý sản phẩm"
                 : tab === "bulk"
-                  ? "Tạo giấy phép hàng loạt"
+                  ? "Tạo Key hàng loạt"
                   : tab === "devices"
                     ? "Quản lý thiết bị"
                     : tab === "guide"
                       ? "Hướng dẫn tích hợp"
-                      : "Quản lý License Key"}
+                      : "Quản lý Key"}
             </h1>
+            <p className="page-description">{({
+              overview: "Tổng quan nhanh về tình trạng Key, sản phẩm và hoạt động gần đây.",
+              keys: "Tìm, lọc, tạo và quản lý trạng thái Key trong một nơi.",
+              products: "Quản lý danh mục sản phẩm, cấu hình và trạng thái hoạt động.",
+              bulk: "Tạo nhiều Key theo cùng cấu hình; kiểm tra dữ liệu trước khi cấp.",
+              shortlinks: "Theo dõi kho liên kết rút gọn và trạng thái gắn với Key.",
+              getkey: "Quản lý nguồn link GetKey, phân loại theo sản phẩm và theo dõi tồn kho.",
+              devices: "Xem thiết bị đã liên kết với Key và quản lý quyền truy cập thiết bị.",
+              expansion: "Công cụ vận hành, khách hàng, gói dịch vụ và dữ liệu kinh doanh.",
+              featureSuite: "Quản lý các nhóm tính năng mở rộng của MR0C.",
+              workspace: "Không gian làm việc riêng cho bảng công việc, checklist, thông báo và tài nguyên.",
+              platform: "Quản lý tài nguyên developer, tích hợp, dữ liệu và nội dung.",
+              admin: "Trung tâm cấu hình, vận hành và kiểm soát hệ thống MR0C.",
+              guide: "Tài liệu hướng dẫn tích hợp và sử dụng các chức năng MR0C.",
+              ecosystem: "Điểm truy cập các module và công cụ trong hệ sinh thái MR0C.",
+              news: "Đăng tải và theo dõi thông báo, cập nhật và sự kiện.",
+              support: "Tiếp nhận, phân công và xử lý yêu cầu hỗ trợ.",
+              internal: "Trao đổi và phối hợp công việc trong nhóm nội bộ.",
+              owners: "Quản lý tài khoản Owner, trạng thái và phạm vi quyền được ủy quyền.",
+              plugins: "Duyệt, cài đặt và quản lý các tiện ích mở rộng được hỗ trợ.",
+              database: "Xem cấu trúc bảng và thông tin schema ở chế độ kiểm tra.",
+              modders: "Quản lý tài khoản Modder, trạng thái và quyền truy cập liên quan.",
+              subadmins: "Quản lý tài khoản quản trị cấp dưới và quyền truy cập."
+            } as Record<string, string>)[tab] || "Khu vực quản lý và cấu hình hệ thống."}</p>
           </div>
           <div className="admin-pill">
             <span className="dot" /> Admin
@@ -1244,6 +1699,8 @@ export default function Dashboard() {
               {error || notice}
             </div>
           )}
+
+
 
           {/* ---------- KEYS / OVERVIEW ---------- */}
           {(tab === "keys" || tab === "overview") && (
@@ -1285,24 +1742,24 @@ export default function Dashboard() {
 
               <div className="toolbar">
                 <div>
-                  <h2>Danh sách giấy phép</h2>
+                  <h2>Danh sách Key</h2>
                   <p className="muted">
                     Tạo và kiểm soát quyền sử dụng theo từng sản phẩm.
                   </p>
                 </div>
-                <button
+                {hasPermission("keys.manage") && (<button
                   className="primary"
                   type="button"
                   onClick={() => setShowCreate(!showCreate)}
                 >
                   <Plus size={17} /> Tạo Key mới
-                </button>
+                </button>)}
               </div>
 
               {showCreate && (
                 <form className="create-panel" onSubmit={createKey}>
                   <div className="panel-head">
-                    <h3>Tạo License Key</h3>
+                    <h3>Tạo Key</h3>
                     <button
                       type="button"
                       className="plain"
@@ -1342,6 +1799,17 @@ export default function Dashboard() {
                           </label>
                         ))}
                     </div>
+                  </div>
+
+                  <div className="field" style={{ marginBottom: 14 }}>
+                    <label>Nhãn Key</label>
+                    <select value={newKeyLabel} onChange={(e) => setNewKeyLabel(e.target.value)}>
+                      <option value="NORMAL">NORMAL</option>
+                      <option value="VIP">VIP</option>
+                      <option value="TEST">TEST</option>
+                      <option value="BETA">BETA</option>
+                      <option value="TRANSFER">TRANSFER · Cho phép chuyển sản phẩm</option>
+                    </select>
                   </div>
 
                   <div className="form-grid">
@@ -1437,7 +1905,7 @@ export default function Dashboard() {
                 <div className="search-box">
                   <Search size={16} />
                   <input
-                    placeholder="Tìm kiếm License Key..."
+                    placeholder="Tìm kiếm Key..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && loadKeys()}
@@ -1511,7 +1979,7 @@ export default function Dashboard() {
                           aria-label="Chọn tất cả"
                         />
                       </th>
-                      <th>License Key</th>
+                      <th>Key</th>
                       <th>Sản phẩm</th>
                       <th>Trạng thái</th>
                       <th>Thiết bị</th>
@@ -1526,7 +1994,7 @@ export default function Dashboard() {
                     {keys.length === 0 && (
                       <tr>
                         <td colSpan={10}>
-                          <div className="empty">Chưa có license key nào.</div>
+                          <div className="empty">Chưa có Key nào.</div>
                         </td>
                       </tr>
                     )}
@@ -1542,6 +2010,14 @@ export default function Dashboard() {
                         </td>
                         <td>
                           <span className="mono">{item.key}</span>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 5 }}>
+                            <span className={"badge " + (item.key_type === "giveaway" ? "product" : item.key_label === "TRANSFER" ? "pending" : "active")}>{item.key_type === "giveaway" ? "KEYGIVE" : (item.key_label || "NORMAL")}</span>
+                            {item.key_type !== "giveaway" && hasPermission("keys.manage") && (
+                              <select aria-label={"Nhãn của " + item.key} value={item.key_label || "NORMAL"} disabled={busy} onChange={(e) => void setKeyLabel(item, e.target.value)}>
+                                <option value="NORMAL">NORMAL</option><option value="VIP">VIP</option><option value="TEST">TEST</option><option value="BETA">BETA</option><option value="TRANSFER">TRANSFER</option>
+                              </select>
+                            )}
+                          </div>
                         </td>
                         <td>
                           {(item.products ?? []).map((p) => (
@@ -1611,6 +2087,7 @@ export default function Dashboard() {
                               title={
                                 item.status === "active" ? "Khóa" : "Mở khóa"
                               }
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => toggleKey(item)}
                             >
                               {item.status === "active" ? (
@@ -1623,6 +2100,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Gia hạn"
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => {
                                 setRenewKey(item);
                                 setRDays("30");
@@ -1638,6 +2116,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title="Đổi giới hạn thiết bị"
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => {
                                 setEditLimitKey(item);
                                 setNewLimit(String(item.device_limit));
@@ -1645,10 +2124,20 @@ export default function Dashboard() {
                             >
                               <Smartphone size={14} />
                             </button>
+                            {item.key_type !== "giveaway" && item.key_label === "TRANSFER" && hasPermission("keys.manage") && (
+                              <>
+                                <select aria-label={"Sản phẩm đích cho " + item.key} value={transferTargets[item.id] || ""} onChange={(e) => setTransferTargets((v) => ({ ...v, [item.id]: e.target.value }))} disabled={busy}>
+                                  <option value="">Chọn sản phẩm đích</option>
+                                  {products.filter((p) => p.is_active && !(item.product_ids || []).includes(p.product_id)).map((p) => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}
+                                </select>
+                                <button type="button" className="icon-btn" title="Chuyển sản phẩm" disabled={busy || !transferTargets[item.id]} onClick={() => void transferKey(item)}><Package size={14}/></button>
+                              </>
+                            )}
                             <button
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
+                              disabled={!hasPermission("keys.manage")}
                               onClick={() => removeKey(item)}
                             >
                               <Trash2 size={14} />
@@ -1684,13 +2173,13 @@ export default function Dashboard() {
                   >
                     <Download size={17} /> DOWNLOAD PRODUCT INTEGRATION PROMPT
                   </button>
-                  <button
+                  {isOwner && (<button
                     className="primary"
                     type="button"
                     onClick={() => setShowProductForm(!showProductForm)}
                   >
                     <Plus size={17} /> Thêm sản phẩm
-                  </button>
+                  </button>)}
                 </div>
               </div>
 
@@ -1778,6 +2267,37 @@ export default function Dashboard() {
                 </form>
               )}
 
+              {apiProduct && (
+                <section className="create-panel">
+                  <div className="panel-head">
+                    <div><h3>API sản phẩm: {apiProduct.name}</h3><p className="muted"><code>{apiProduct.product_id}</code> · Chỉ xác thực License Key</p></div>
+                    <button type="button" className="plain" onClick={() => { setApiProduct(null); setApiToken(""); setApiLink(""); }}>Đóng</button>
+                  </div>
+                  {apiToken && apiLink && (
+                    <div style={{ marginBottom: 14 }}>
+                      <strong>API Link mới — chỉ hiển thị một lần</strong>
+                      <p className="muted">Hãy lưu lại ngay. Token gốc không được lưu trong cơ sở dữ liệu.</p>
+                      <label>API Link</label>
+                      <div className="actions"><code style={{ overflowWrap: "anywhere" }}>{apiLink}</code><button type="button" className="secondary" onClick={() => copyApiValue(apiLink)}><Copy size={15}/> Sao chép</button></div>
+                      <label>API Token</label>
+                      <div className="actions"><code style={{ overflowWrap: "anywhere" }}>{apiToken}</code><button type="button" className="secondary" onClick={() => copyApiValue(apiToken)}><Copy size={15}/> Sao chép</button></div>
+                    </div>
+                  )}
+                  <div className="actions" style={{ marginBottom: 14 }}>
+                    <button type="button" className="primary" disabled={apiBusy} onClick={() => createProductApi(false)}><Plus size={15}/> Tạo API Link</button>
+                    <button type="button" className="secondary" disabled={apiBusy || !apiLinks.some((x) => x.status === "active")} onClick={() => createProductApi(true)}>Tạo lại / đổi Token</button>
+                    <button type="button" className="danger" disabled={apiBusy || !apiLinks.some((x) => x.status === "active")} onClick={revokeProductApi}>Thu hồi API</button>
+                  </div>
+                  <div className="table-wrap"><table>
+                    <thead><tr><th>Token</th><th>Trạng thái</th><th>Tạo lúc</th><th>Dùng gần nhất</th></tr></thead>
+                    <tbody>{apiLinks.length === 0 ? <tr><td colSpan={4}>Chưa có API Link.</td></tr> : apiLinks.map((link) => (
+                      <tr key={link.id}><td><code>{link.token_prefix}••••••••</code></td><td><span className={"badge " + (link.status === "active" ? "active" : "revoked")}>{link.status === "active" ? "Active" : "Revoked"}</span></td><td>{fmt(link.created_at)}</td><td>{fmt(link.last_used_at)}</td></tr>
+                    ))}</tbody>
+                  </table></div>
+                  {apiBusy && <p className="muted">Đang xử lý...</p>}
+                </section>
+              )}
+
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -1828,10 +2348,12 @@ export default function Dashboard() {
                         <td>{fmt(p.created_at)}</td>
                         <td>
                           <div className="actions">
+                            <button type="button" className="icon-btn" title="Quản lý API sản phẩm" disabled={!isOwner} onClick={() => openProductApi(p)}><Link2 size={14} /></button>
                             <button
                               type="button"
                               className="icon-btn"
                               title="Đổi tên"
+                              disabled={!isOwner}
                               onClick={() => renameProduct(p)}
                             >
                               <Pencil size={14} />
@@ -1840,6 +2362,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn"
                               title={p.is_active ? "Vô hiệu hóa" : "Kích hoạt"}
+                              disabled={!isOwner}
                               onClick={() => toggleProduct(p)}
                             >
                               <Power size={14} />
@@ -1848,6 +2371,7 @@ export default function Dashboard() {
                               type="button"
                               className="icon-btn danger"
                               title="Xóa"
+                              disabled={!isOwner}
                               onClick={() => deleteProduct(p)}
                             >
                               <Trash2 size={14} />
@@ -1867,9 +2391,9 @@ export default function Dashboard() {
             <>
               <div className="toolbar">
                 <div>
-                  <h2>Bulk License Generator</h2>
+                  <h2>Tạo Key hàng loạt</h2>
                   <p className="muted">
-                    Tạo nhiều License Key cùng lúc, Key ngẫu nhiên và không
+                    Tạo nhiều Key cùng lúc, Key ngẫu nhiên và không
                     trùng lặp (tối đa 500 key/lần).
                   </p>
                 </div>
@@ -2049,7 +2573,7 @@ export default function Dashboard() {
                     <table>
                       <thead>
                         <tr>
-                          <th>License Key</th>
+                          <th>Key</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2078,7 +2602,7 @@ export default function Dashboard() {
               <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
                 <h2>Tự động tạo Shortlink qua Link4m</h2>
                 <p className="muted">
-                  Lấy các License Key chưa có Shortlink, tạo trang hiển thị Key riêng
+                  Lấy các Key chưa có Shortlink, tạo trang hiển thị Key riêng
                   (<code>/key/...</code>) rồi rút gọn qua Link4m. Cần cấu hình biến môi
                   trường <code>LINK4M_API_TOKEN</code> trên Vercel trước khi dùng.
                 </p>
@@ -2137,7 +2661,7 @@ export default function Dashboard() {
                     <table>
                       <thead>
                         <tr>
-                          <th>License Key</th>
+                          <th>Key</th>
                           <th>Kết quả</th>
                           <th>Short URL</th>
                         </tr>
@@ -2202,17 +2726,17 @@ export default function Dashboard() {
               </div>
 
               <div className="toolbar">
-                <div><h2>Danh sách License và trạng thái link</h2><p className="muted">Chỉ các key chưa có bản ghi Shortlink mới nằm trong nhóm chưa liên kết.</p></div>
+                <div><h2>Danh sách Key và trạng thái link</h2><p className="muted">Chỉ các key chưa có bản ghi Shortlink mới nằm trong nhóm chưa liên kết.</p></div>
               </div>
               <div className="filters">
-                <div className="search-box"><Search size={16} /><input placeholder="Tìm License Key..." value={shortlinkQuery} onChange={(e) => setShortlinkQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadShortlinks()} /></div>
+                <div className="search-box"><Search size={16} /><input placeholder="Tìm Key..." value={shortlinkQuery} onChange={(e) => setShortlinkQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadShortlinks()} /></div>
                 <select value={shortlinkFilter} onChange={(e) => setShortlinkFilter(e.target.value)} style={{ width: 190 }}>
                   <option value="all">Tất cả trạng thái</option><option value="linked">Đã có link</option><option value="unlinked">Chưa có link</option>
                 </select>
                 <button type="button" className="secondary" onClick={loadShortlinks}><RefreshCw size={15} /> Làm mới</button>
               </div>
               <div className="table-wrap">
-                <table><thead><tr><th>License Key</th><th>Trạng thái License</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
+                <table><thead><tr><th>Key</th><th>Trạng thái Key</th><th>Trạng thái Shortlink</th><th>Short URL</th><th>Trang Key đích</th><th>Ngày ghi nhận</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {shortlinkRows.length === 0 && <tr><td colSpan={7}><div className="empty">Không có dữ liệu phù hợp.</div></td></tr>}
                     {shortlinkRows.map((row) => <tr key={row.id}>
@@ -2296,9 +2820,7 @@ export default function Dashboard() {
                 <div>
                   <h2>Quản lý thiết bị</h2>
                   <p className="muted">
-                    Toàn bộ thiết bị đã đăng ký trên mọi License. Thu hồi
-                    riêng từng thiết bị mà không ảnh hưởng License hay thiết
-                    bị khác.
+                    Toàn bộ thiết bị đã đăng ký trên mọi License. Cấm một Device ID sẽ chặn thiết bị đó ở tất cả License và sản phẩm.
                   </p>
                 </div>
               </div>
@@ -2307,7 +2829,7 @@ export default function Dashboard() {
                 <div className="search-box">
                   <Search size={16} />
                   <input
-                    placeholder="Tìm Device ID, tên thiết bị hoặc License Key..."
+                    placeholder="Tìm Device ID, tên thiết bị hoặc Key..."
                     value={deviceQuery}
                     onChange={(e) => setDeviceQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && loadDevices()}
@@ -2340,7 +2862,7 @@ export default function Dashboard() {
                     <tr>
                       <th>Device ID</th>
                       <th>Tên thiết bị</th>
-                      <th>License Key</th>
+                      <th>Key</th>
                       <th>Sản phẩm</th>
                       <th>Đăng ký lúc</th>
                       <th>Xác thực cuối</th>
@@ -2372,29 +2894,21 @@ export default function Dashboard() {
                         <td>{fmt(d.last_seen_at)}</td>
                         <td>
                           <span
-                            className={"badge " + (d.revoked ? "revoked" : "active")}
+                            className={"badge " + (d.banned ? "revoked" : "active")}
                           >
-                            {d.revoked ? "Revoked" : "Active"}
+                            {d.banned ? "Bị cấm toàn hệ thống" : "Hoạt động"}
                           </span>
                         </td>
                         <td>
                           <div className="actions">
                             <button
                               type="button"
-                              className="icon-btn danger"
-                              title="Thu hồi thiết bị này"
-                              disabled={d.revoked}
+                              className={"icon-btn " + (d.banned ? "" : "danger")}
+                              title={d.banned ? "Bỏ cấm thiết bị trên toàn hệ thống" : "Cấm thiết bị trên toàn hệ thống"}
+                              disabled={busy}
                               onClick={() => revokeDevice(d)}
                             >
-                              <ShieldOff size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn danger"
-                              title="Thu hồi tất cả thiết bị của License này"
-                              onClick={() => revokeAllDevicesOfLicense(d)}
-                            >
-                              <Ban size={14} />
+                              {d.banned ? <ShieldCheck size={14} /> : <ShieldOff size={14} />}
                             </button>
                           </div>
                         </td>
@@ -2406,11 +2920,148 @@ export default function Dashboard() {
             </>
           )}
 
-          {/* ---------- GETKEY CUSTOM ---------- */}
-          {tab === "getkey-custom" && <GetkeyCustomPanel />}
+          {tab === "getkey-custom" && isOwner && <GetkeyCustomPanel />}
+          {tab === "expansion" && isOwner && <ManagerExpansion />}
+          {tab === "featureSuite" && access && <FeatureSuite role={access.role} />}
+          {tab === "platform" && isOwner && <ManagerPlatformStudio />}
+          {tab === "governance" && access && <GovernanceCenter role={access.role as "owner"|"manager_owner"|"subadmin"} />}
+          {tab === "plugins" && isOwner && <PluginMarketplace onOpen={(action) => {
+            if (action === "governance") { navTo("governance"); return; }
+            if (action === "devices") { navTo("devices"); return; }
+            const sections: Record<string,string> = { analytics:"analytics", tasks:"tasks", releases:"releases", workspace:"workspace", api:"api" };
+            if (sections[action]) { setManagementTab(sections[action]); navTo("admin"); }
+          }} />}
+          {tab === "database" && isOwner && <DatabaseExplorer /> }
+          {tab === "ecosystem" && access && <EcosystemCenter
+            role={access.role}
+            permissions={access.permissions}
+            onOpen={(action) => {
+              if (action === "governance") { setTab("governance"); setSidebarOpen(false); return; }
+              if (action === "plugins") { navTo("plugins"); return; }
+              if (action === "database") { navTo("database"); return; }
+              const adminSections: Record<string,string> = {
+                activity:"activity", workspace:"workspace", dashboard:"dashboard",
+                notifications:"notifications", analytics:"analytics", backup:"backup",
+                api:"api", system:"system", releases:"releases", tasks:"tasks", hub:"hub"
+              };
+              if (adminSections[action]) {
+                if (!isOwner) { flash("Module này cần quyền Server Owner.", true); return; }
+                setManagementTab(adminSections[action]);
+                setTab("admin");
+                return;
+              }
+              if (action === "support") { navTo("support"); return; }
+              if (action === "guide") { navTo("guide"); return; }
+              if (action === "identity") {
+                if (!hasPermission("chat.use")) { flash("Bạn chưa được cấp quyền hồ sơ cá nhân.", true); return; }
+                setOpenIdentityProfile(true); navTo("internal"); return;
+              }
+              flash("Module đang được kết nối với hệ thống hiện có.");
+            }}
+          />}
+          {tab === "news" && <NewsBoard />}
+          {tab === "support" && <SupportHub canChat={isOwner || access?.permissions.includes("support.chat") === true || access?.permissions.includes("support.manage") === true} canDelete={isOwner || access?.permissions.includes("support.delete") === true} />}
+          {tab === "internal" && <InternalHub mode="chat" initialProfileOpen={openIdentityProfile} />}
+          {tab === "owners" && isOwner && <OwnerManager />}
+          {tab === "modders" && canManageModders && <InternalHub mode="accounts" />}
+          {tab === "subadmins" && isOwner && <InternalHub mode="accounts" />}
 
-          {/* ---------- ADMIN TOOLS ---------- */}
-          {tab === "admin" && <><AdminTools products={products} /><AdminCenter products={products} /></>}
+          {/* ---------- ONE UNIFIED MANAGEMENT AREA ---------- */}
+          {tab === "admin" && isOwner && (
+            <section style={{ display: "grid", gap: 14 }}>
+              <div className="management-nav">
+                {([
+                  ["Tổng quan", [["dashboard","Bảng điều khiển"],["analytics","Thống kê"],["activity","Nhật ký hoạt động"],["notifications","Thông báo"]]],
+                  ["Vận hành", [["maintenance","Bảo trì"],["expiring","Key sắp hết hạn"],["search","Tìm kiếm nâng cao"],["history","Lịch sử GetKey"],["backup","Sao lưu / Khôi phục"]]],
+                  ["Key & sản phẩm", [["product-settings","Cài đặt sản phẩm"],["releases","Phiên bản sản phẩm"],["groups","Nhóm Key"],["categories","Danh mục sản phẩm"],["flags","Cờ tính năng"],["changelog","Lịch sử cập nhật"],["keygive","Keygive · Key quà"]]],
+                  ["Tích hợp & tự động", [["api","Khóa API"],["webhooks","Webhook"],["deliveries","Lịch sử gửi webhook"],["tasks","Lịch tự động"]]],
+                  ["Quản trị", [["security","Bảo mật"],["approvals","Xác nhận thao tác"],["resetkeys","Reset Key"],["system","Tình trạng hệ thống"],["modders","Quản lý Modder"],["workspace","Workspace"],["hub","MR0C Hub"]]],
+                  ["Cá nhân hóa", [["settings","Tùy chỉnh"]]]
+                ] as const).map(([group, items]) => (
+                  <div className="management-nav-group" key={group}>
+                    <span>{group}</span>
+                    <div>
+                      {items.map(([id, label]) => (
+                        <button key={id} type="button" className={managementTab === id ? "active" : ""} onClick={() => setManagementTab(id)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {["dashboard","maintenance","expiring","activity","search","history","analytics","notifications","backup","product-settings","settings"].includes(managementTab) && <AdminTools products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
+              {["security","releases","api","webhooks","deliveries","tasks","groups","categories","flags","changelog","approvals","system"].includes(managementTab) && <AdminCenter products={products} activeTab={managementTab} hideNavigation onTabChange={setManagementTab} />}
+              {managementTab === "resetkeys" && <ResetKeyCenter mode="requests" />}
+              {managementTab === "keygive" && (
+                <>
+                  <div className="panel" style={{ padding: 20, marginBottom: 18 }}>
+                    <div className="toolbar">
+                      <div>
+                        <h2>Tạo Keygive</h2>
+                        <p className="muted">Key quà tặng riêng, có thời hạn, giới hạn thiết bị và chỉ áp dụng cho một sản phẩm được chọn.</p>
+                      </div>
+                      <span className="badge product">KEYGIVE</span>
+                    </div>
+                    <form className="create-panel" onSubmit={createGiveaway}>
+                      <div className="form-grid">
+                        <label>Sản phẩm áp dụng
+                          <select value={giveawayProduct} onChange={(e) => setGiveawayProduct(e.target.value)} required>
+                            <option value="">-- Chọn sản phẩm --</option>
+                            {products.filter((p) => p.is_active).map((p) => <option key={p.product_id} value={p.product_id}>{p.name} ({p.product_id})</option>)}
+                          </select>
+                        </label>
+                        <label>Số lượng Key
+                          <input type="number" min={1} max={100} value={giveawayQuantity} onChange={(e) => setGiveawayQuantity(e.target.value)} required />
+                        </label>
+                        <label>Giới hạn thiết bị tối đa
+                          <input type="number" min={1} max={1000} value={giveawayDeviceLimit} onChange={(e) => setGiveawayDeviceLimit(e.target.value)} required />
+                        </label>
+                      </div>
+                      <div className="field">
+                        <label>Thời hạn sử dụng</label>
+                        <div className="duration-row">
+                          <label>Ngày<input type="number" min={0} value={giveawayDays} disabled={giveawayPermanent} onChange={(e) => setGiveawayDays(e.target.value)} /></label>
+                          <label>Giờ<input type="number" min={0} max={23} value={giveawayHours} disabled={giveawayPermanent} onChange={(e) => setGiveawayHours(e.target.value)} /></label>
+                          <label>Phút<input type="number" min={0} max={59} value={giveawayMinutes} disabled={giveawayPermanent} onChange={(e) => setGiveawayMinutes(e.target.value)} /></label>
+                          <label>Giây<input type="number" min={0} max={59} value={giveawaySeconds} disabled={giveawayPermanent} onChange={(e) => setGiveawaySeconds(e.target.value)} /></label>
+                        </div>
+                        <label className="checkbox-row"><input type="checkbox" checked={giveawayPermanent} onChange={(e) => setGiveawayPermanent(e.target.checked)} /> Key không hết hạn</label>
+                        <p className="muted" style={{ fontSize: 12 }}>Thời hạn bắt đầu tính từ lần kích hoạt hợp lệ đầu tiên.</p>
+                      </div>
+                      <div className="form-actions">
+                        <button className="primary" type="submit" disabled={busy || !hasPermission("keys.manage")}>{busy ? "Đang tạo..." : "Tạo Keygive"}</button>
+                      </div>
+                    </form>
+                  </div>
+                  <div className="toolbar">
+                    <div><h2>Danh sách Keygive</h2><p className="muted">Các key quà được lưu chung trong hệ thống License hiện tại.</p></div>
+                    <button className="secondary" type="button" onClick={() => void loadGiveawayKeys()}><RefreshCw size={15}/> Làm mới</button>
+                  </div>
+                  <div className="table-wrap"><table>
+                    <thead><tr><th>Keygive</th><th>Sản phẩm</th><th>Trạng thái</th><th>Thiết bị</th><th>Thời hạn</th><th>Kích hoạt</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                      {giveawayKeys.length === 0 && <tr><td colSpan={8}><div className="empty">Chưa có Keygive nào.</div></td></tr>}
+                      {giveawayKeys.map((item) => <tr key={item.id}>
+                        <td><span className="mono">{item.key}</span><div><span className="badge product">KEYGIVE</span></div></td>
+                        <td>{(item.products || []).map((p) => <span key={p.product_id} className="badge product">{p.name}</span>)}</td>
+                        <td><span className={"badge " + (item.status === "active" ? "active" : "revoked")}>{item.status === "active" ? "Active" : "Revoked"}</span>{!item.activated_at && item.status === "active" && <span className="badge pending">Chưa kích hoạt</span>}</td>
+                        <td>{item.devices_used || 0} / {item.device_limit}</td>
+                        <td>{formatDuration(item.duration_seconds, item.is_permanent)}</td>
+                        <td>{fmt(item.activated_at)}</td>
+                        <td>{item.is_permanent ? "Vĩnh viễn" : fmt(item.expires_at)}</td>
+                        <td><div className="actions"><button type="button" className="icon-btn" title="Sao chép" onClick={() => copyKey(item.key)}><Copy size={14}/></button><button type="button" className="icon-btn" title={item.status === "active" ? "Khóa" : "Mở khóa"} disabled={!hasPermission("keys.manage")} onClick={() => void toggleKey(item)}>{item.status === "active" ? <Ban size={14}/> : <Power size={14}/>}</button></div></td>
+                      </tr>)}
+                    </tbody>
+                  </table></div>
+                </>
+              )}
+  
+              {managementTab === "hub" && <FeatureCenter initialSection={hubInitialSection} />}
+              {managementTab === "modders" && <InternalHub mode="accounts" />}
+              {managementTab === "workspace" && <WorkspaceHub />}
+            </section>
+          )}
 
           {/* ---------- GUIDE ---------- */}
           {tab === "guide" && (
@@ -2443,7 +3094,7 @@ export default function Dashboard() {
               <div style={{ marginTop: 18 }}>
                 <h3>Prompt 2 — Add Key Entry Menu</h3>
                 <p className="muted">
-                  Hướng dẫn AI thêm màn hình nhập License Key trước menu game/sản phẩm.
+                  Hướng dẫn AI thêm màn hình nhập Key trước menu game/sản phẩm.
                   Chỉ hiện menu chính sau khi MR0C xác thực Key thành công.
                 </p>
                 <button
@@ -2593,6 +3244,12 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Global page scroll controls */}
+      <div aria-label="Điều hướng trang" style={{position:"fixed",right:18,bottom:"max(22px, env(safe-area-inset-bottom))",zIndex:120,display:"grid",gap:8}}>
+        <button type="button" aria-label="Cuộn lên" title="Cuộn lên" onClick={() => window.scrollBy({top:-Math.max(window.innerHeight*0.8,400),behavior:"smooth"})} style={{width:46,height:46,borderRadius:14,border:"1px solid var(--line2)",background:"var(--panel)",color:"var(--text)",boxShadow:"0 6px 24px rgba(0,0,0,.24)",fontSize:23,fontWeight:800,cursor:"pointer"}}>↑</button>
+        <button type="button" aria-label="Cuộn xuống" title="Cuộn xuống" onClick={() => window.scrollBy({top:Math.max(window.innerHeight*0.8,400),behavior:"smooth"})} style={{width:46,height:46,borderRadius:14,border:"1px solid var(--line2)",background:"var(--panel)",color:"var(--text)",boxShadow:"0 6px 24px rgba(0,0,0,.24)",fontSize:23,fontWeight:800,cursor:"pointer"}}>↓</button>
+      </div>
 
       {/* Edit limit modal */}
       {editLimitKey && (

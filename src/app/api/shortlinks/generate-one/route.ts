@@ -12,7 +12,7 @@ export const maxDuration = 30;
 // provider calls for the same key. Any ambiguous outcome stays blocked;
 // never automatically retry a request that may already have reached Link4m.
 export async function POST(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("shortlinks.manage");
   if (gate.response) return gate.response;
 
   const body = await request.json().catch(() => ({}));

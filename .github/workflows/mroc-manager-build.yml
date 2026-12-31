@@ -1,0 +1,59 @@
+name: MR0C Manager - GitHub Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mroc-40-feature-suite
+      - feature/mroc-ai-launch
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel
+
+      - name: Create Vercel project link
+        run: |
+          mkdir -p .vercel
+          printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
+
+      - name: Pull Production Environment
+        run: vercel pull --yes --environment=production --scope "$VERCEL_ORG_ID"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Production
+        run: |
+          node -e 'const v=process.env.NEXT_PUBLIC_SUPABASE_URL||""; const u=new URL(v); if(!["http:","https:"].includes(u.protocol)) process.exit(1); console.log("Supabase URL build config: valid ("+u.hostname+")");'
+          vercel build --prod --scope "$VERCEL_ORG_ID"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_SUPABASE_URL: https://gjfveyjqzsyymgiycmpr.supabase.co
+
+      - name: Production source protection scan
+        run: npm run security:scan
+
+      - name: Deploy Production
+        run: vercel deploy --prebuilt --prod --scope "$VERCEL_ORG_ID"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -1,0 +1,11 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
+import { createServiceClient } from "@/lib/supabase/server";
+export const dynamic="force-dynamic";
+const fail=(error:string,status=400)=>NextResponse.json({error},{status});
+const str=(v:unknown,n=6000)=>typeof v==="string"?v.trim().slice(0,n):"";
+const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
+async function params(ctx:{params:Promise<{id:string}>}){return await ctx.params;}
+async function access(req:NextRequest,id:string){const token=req.nextUrl.searchParams.get("token")||"";if(!/^[a-f0-9]{64}$/.test(token))return null;const db=createServiceClient();const {data}=await db.from("support_tickets").select("id,public_token_hash,requester_name,requester_email,product_name,category,subject,status,created_at,updated_at,closed_at").eq("id",id).maybeSingle();if(!data||data.public_token_hash!==hash(token))return null;return {db,ticket:data};}
+export async function GET(req:NextRequest,ctx:{params:Promise<{id:string}>}){const {id}=await params(ctx),a=await access(req,id);if(!a)return fail("Liên kết ticket không hợp lệ hoặc đã hết hiệu lực.",404);const {data:messages,error}=await a.db.from("support_ticket_messages").select("id,sender_type,sender_name,body,created_at").eq("ticket_id",id).order("created_at");if(error)return fail("Không tải được hội thoại.",500);return NextResponse.json({ticket:a.ticket,messages:messages||[]});}
+export async function POST(req:NextRequest,ctx:{params:Promise<{id:string}>}){const {id}=await params(ctx),a=await access(req,id);if(!a)return fail("Liên kết ticket không hợp lệ hoặc đã hết hiệu lực.",404);if(a.ticket.status==="closed")return fail("Ticket đã đóng. Hãy tạo ticket mới nếu cần hỗ trợ tiếp.",409);const b=await req.json().catch(()=>({})),body=str(b.message);if(body.length<2)return fail("Tin nhắn quá ngắn.");const {error}=await a.db.from("support_ticket_messages").insert({ticket_id:id,sender_type:"customer",sender_name:a.ticket.requester_name,body});if(error)return fail("Không gửi được tin nhắn.",500);await a.db.from("support_tickets").update({status:"open",updated_at:new Date().toISOString()}).eq("id",id);return NextResponse.json({ok:true},{status:201});}

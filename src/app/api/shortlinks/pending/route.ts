@@ -8,7 +8,7 @@ const MAX_LIMIT = 200;
 // eligible. Failed/ambiguous jobs are deliberately excluded to prevent
 // automatic duplicate calls to the external provider.
 export async function GET(request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin("shortlinks.view");
   if (gate.response) return gate.response;
 
   const requested = Number(request.nextUrl.searchParams.get("limit") ?? 20);

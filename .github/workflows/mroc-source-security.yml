@@ -1,0 +1,25 @@
+name: MR0C Source Security Scan
+on:
+  push:
+    branches:
+      - feature/mroc-ai-launch
+  pull_request:
+    branches:
+      - feature/mroc-ai-launch
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan source and public assets
+        run: node scripts/security-scan.mjs
