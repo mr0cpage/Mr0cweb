@@ -6,6 +6,7 @@ import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
+import GetkeyCustomPanel from "@/components/GetkeyCustomPanel";
 import {
   PRODUCT_INTEGRATION_PROMPT,
   PRODUCT_INTEGRATION_PROMPT_FILENAME,
@@ -36,7 +37,7 @@ import {
   Link2,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "getkey-custom" | "admin";
 
 type DeviceRow = {
   id: string;
@@ -1025,6 +1026,13 @@ export default function Dashboard() {
         </button>
         <button
           type="button"
+          className={"nav" + (tab === "getkey-custom" ? " active" : "")}
+          onClick={() => navTo("getkey-custom")}
+        >
+          <ShieldCheck size={17} /> Getkey Custom
+        </button>
+        <button
+          type="button"
           className={"nav" + (tab === "admin" ? " active" : "")}
           onClick={() => navTo("admin")}
         >
@@ -1074,7 +1082,9 @@ export default function Dashboard() {
                       : "TỔNG QUAN / GIẤY PHÉP"}
             </p>
             <h1>
-              {tab === "admin"
+              {tab === "getkey-custom"
+                ? "Getkey Custom"
+                : tab === "admin"
                 ? "Trung tâm quản trị"
                 : tab === "getkey"
                 ? "Quản lí link getkey"
@@ -2263,6 +2273,9 @@ export default function Dashboard() {
               </div>
             </>
           )}
+
+          {/* ---------- GETKEY CUSTOM ---------- */}
+          {tab === "getkey-custom" && <GetkeyCustomPanel />}
 
           {/* ---------- ADMIN TOOLS ---------- */}
           {tab === "admin" && <><AdminTools products={products} /><AdminCenter products={products} /></>}
