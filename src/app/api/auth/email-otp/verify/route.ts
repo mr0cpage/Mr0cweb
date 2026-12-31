@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const requestId = typeof body.request_id === "string" ? body.request_id : "";
   const code = typeof body.code === "string" ? body.code.trim() : "";
-  if (!/^[0-9a-f-]{36}$/i.test(requestId) || Array.from(code).length !== 12 || !/^[a-zA-Z0-9@!#₫%^&*+\-= ?]+$/.test(code.replace(/ /g, ""))) {
+  if (!/^[0-9a-f-]{36}$/i.test(requestId) || Array.from(code).length !== 12 || !/^[A-Za-z0-9!*@&^÷<₫-]{12}$/.test(code)) {
     return NextResponse.json({ error: "Mã đăng nhập 12 ký tự không hợp lệ." }, { status: 400 });
   }
   const db = createServiceClient();
