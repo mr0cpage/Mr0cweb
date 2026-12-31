@@ -6,6 +6,7 @@ import type { LicenseKey, Product } from "@/lib/types";
 import { formatDuration } from "@/lib/types";
 import AdminTools from "@/components/AdminTools";
 import AdminCenter from "@/components/AdminCenter";
+import GetkeyCustomPanel from "@/components/GetkeyCustomPanel";
 import ResetKeyCenter from "@/components/ResetKeyCenter";
 import WorkspaceHub from "@/components/WorkspaceHub";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
@@ -55,7 +56,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform" | "featureSuite";
+type Tab = "overview" | "keys" | "products" | "devices" | "bulk" | "guide" | "shortlinks" | "getkey" | "getkey-custom" | "admin" | "workspace" | "internal" | "subadmins" | "owners" | "modders" | "support" | "news" | "ecosystem" | "governance" | "plugins" | "database" | "expansion" | "platform" | "featureSuite";
 
 type DeviceRow = {
   id: string;
@@ -1469,6 +1470,15 @@ export default function Dashboard() {
         {isOwner && (
         <button
           type="button"
+          className={"nav" + (tab === "getkey-custom" ? " active" : "")}
+          onClick={() => navTo("getkey-custom")}
+        >
+          <ShieldCheck size={17} /> Getkey Custom
+        </button>
+        )}
+        {isOwner && (
+        <button
+          type="button"
           className={"nav" + (tab === "expansion" ? " active" : "")}
           onClick={() => navTo("expansion")}
         >
@@ -1588,6 +1598,8 @@ export default function Dashboard() {
                 ? "QUẢN TRỊ / QUẢN LÝ CẤP DƯỚI"
                 : tab === "admin"
                 ? "QUẢN LÝ / TRUNG TÂM ĐIỀU KHIỂN"
+                : tab === "getkey-custom"
+                ? "GETKEY / CẤU HÌNH TÙY CHỈNH"
                 : tab === "getkey"
                 ? "GETKEY / KHO LIÊN KẾT"
                 : tab === "shortlinks"
@@ -1635,6 +1647,8 @@ export default function Dashboard() {
                 ? "Quản lý cấp dưới"
                 : tab === "admin"
                 ? "Quản lý"
+                : tab === "getkey-custom"
+                ? "Getkey Custom"
                 : tab === "getkey"
                 ? "Quản lí link getkey"
                 : tab === "shortlinks"
@@ -2906,6 +2920,7 @@ export default function Dashboard() {
             </>
           )}
 
+          {tab === "getkey-custom" && isOwner && <GetkeyCustomPanel />}
           {tab === "expansion" && isOwner && <ManagerExpansion />}
           {tab === "featureSuite" && access && <FeatureSuite role={access.role} />}
           {tab === "platform" && isOwner && <ManagerPlatformStudio />}
