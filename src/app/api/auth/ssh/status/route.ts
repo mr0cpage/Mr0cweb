@@ -4,6 +4,8 @@ import { createAuthClient, createServiceClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const SESSION_TTL_MS = 30 * 86_400_000;
+
 export async function GET() {
   const auth = await createAuthClient();
   const [{ data: { user }, error }, { data: { session } }] = await Promise.all([
@@ -31,9 +33,8 @@ export async function GET() {
     return NextResponse.json({ error: "SSH session không tồn tại, đã hết hạn hoặc bị thu hồi." }, { status: 403 });
   }
 
-  // Keep an existing browser login valid when the Termux heartbeat process is
-  // not running. Re-check the enrolled SSH key and device on every status poll,
-  // so explicit key/device revocation still ends the session immediately.
+  // A browser visit renews the manager session for 30 days. Explicit key,
+  // device, and owner revocations below still invalidate it immediately.
   const { data: activeKey, error: keyError } = await db.from("manager_ssh_keys")
     .select("id").eq("user_id", user.id).eq("role", row.role)
     .eq("fingerprint", row.key_fingerprint).eq("active", true)
@@ -55,5 +56,14 @@ export async function GET() {
     return NextResponse.json({ error: "Device ID đã bị thu hồi hoặc không còn hợp lệ." }, { status: 403 });
   }
 
-  return NextResponse.json({ ok: true, monitoring: false });
+  const nextExpiry = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  const { error: renewError } = await db.from("manager_ssh_sessions")
+    .update({ expires_at: nextExpiry })
+    .eq("session_id", sessionId).eq("user_id", user.id)
+    .is("revoked_at", null);
+  if (renewError) {
+    return NextResponse.json({ error: "Không thể gia hạn phiên đăng nhập." }, { status: 503 });
+  }
+
+  return NextResponse.json({ ok: true, monitoring: false, expires_at: nextExpiry });
 }

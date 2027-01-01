@@ -19,8 +19,6 @@ export async function POST(request: NextRequest) {
   let accessTokenForClaims = accessToken;
 
   if (accessToken) {
-    // Validate the browser-issued JWT against Supabase Auth using the project's
-    // server-side service credential, not a potentially stale public anon key.
     const { data, error } = await db.auth.getUser(accessToken);
     if (error || !data.user) {
       console.error("[ssh/complete] Supabase access-token verification failed:", error?.message ?? "user_not_found");
@@ -28,7 +26,6 @@ export async function POST(request: NextRequest) {
     }
     user = data.user;
   } else {
-    // Keep compatibility with existing SSH clients that establish the SSR cookie.
     const auth = await createAuthClient();
     const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
       auth.auth.getUser(), auth.auth.getSession()
@@ -58,8 +55,6 @@ export async function POST(request: NextRequest) {
   if (grantError || !grant || grant.used_at || grant.user_id !== user.id || new Date(grant.expires_at).getTime() < Date.now()) {
     return NextResponse.json({ error: "Mã hoàn tất SSH đã hết hạn hoặc không khớp tài khoản." }, { status: 403 });
   }
-  // Every privileged grant must be bound to an active SSH public key
-  // and the exact enrolled device. No DEVICE: shortcut is allowed.
   const { data: activeKey } = await db.from("manager_ssh_keys").select("id")
     .eq("user_id", grant.user_id).eq("role", grant.role).eq("fingerprint", grant.key_fingerprint)
     .eq("active", true).is("revoked_at", null).maybeSingle();
@@ -92,7 +87,7 @@ export async function POST(request: NextRequest) {
   const { error: sessionInsertError } = await db.from("manager_ssh_sessions").insert({
     session_id: sessionId, user_id: user.id, role: grant.role, key_fingerprint: grant.key_fingerprint, device_id_hash: grant.device_id_hash || null,
     monitor_token_hash: monitorTokenHash, last_heartbeat_at: null,
-    expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
+    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString()
   });
   if (sessionInsertError) return NextResponse.json({ error: "Không thể kích hoạt phiên SSH." }, { status: 500 });
   return NextResponse.json({ ok: true, ...(monitorToken ? { monitor_token: monitorToken } : {}) });
